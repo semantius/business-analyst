@@ -25,7 +25,7 @@ We need a system to track every vehicle in our fleet, its maintenance
 and its drivers. Build my Fleet Management module with Semantius.
 ```
 
-Your agent asks what you need and whether you know similar products, researches the leading products, shows you the entities and the decisions, then builds it. Research takes minutes, not seconds. You need a Semantius instance; the free tier is enough to start.
+Your agent asks what you need and whether you know similar products, researches the leading products, shows you the entities, asks the decisions one at a time, then builds it. Research takes minutes, not seconds. You need a Semantius instance; the free tier is enough to start.
 
 ## License
 
