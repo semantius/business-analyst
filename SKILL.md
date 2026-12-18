@@ -66,42 +66,12 @@ official pages takes minutes, not seconds. Say so before starting.
    model revisited. No hit: continue to research; the overlap
    check runs again in step 6 with the researched entities.
 4. **Research.** Read `references/research-process.md` in this
-   skill's directory and follow it; it is the same process that
-   produces the ready-made playbooks, and it carries the rules
-   for the table, the draft and the review. In short: pick five
-   to six leading products for the domain,
-   from the market segment the request names; when it names none,
-   take the leaders of the mid-market. Verify each vendor and
-   product still exists under that name; products get acquired,
-   renamed and shut down, and a dead or renamed product poisons
-   the model. Read official product and documentation pages only,
-   not review sites or comparison blogs, and keep the source URL
-   for every claim. Build the entity table: candidate entities as
-   rows, products as columns, each cell what that product actually
-   has, with inference marked as inference and "not established in
-   the pages checked" never written as absence. Then read the
-   table three ways:
-   - Common core: entities most products keep, whatever each calls
-     them. These become the entity list.
-   - Fake entities: statuses, report views, computed totals and
-     configuration that catalogs and marketing pages dress up as
-     entities. A status is a field, a map or score is a view or a
-     computed value, a total is computed, never entered.
-   - Genuine divergences: places where products model the same
-     thing differently in a way that changes the entity list.
-     These become the decisions in step 7, nothing else does.
-   Draft the result in the same shape a playbook carries: entity
-   list (the scope when every recommended answer is taken),
-   similar products line naming the researched products, model
-   notes that are facts only, and decisions. Rules for the draft:
-   entities are called entities; a note never states what a
-   decision answer switches on or off; an answer never adds an
-   entity duplicating one already listed; two answers giving the
-   same entities under different names are a naming choice, not a
-   decision; each answer names the entities it adds or removes;
-   the recommended answer comes first and defines the default
-   entity list; trademark names are used only to say the model
-   follows similar products, never as endorsement.
+   skill's directory and follow it in full: five to six leading
+   products, entity table, common core, fake entities, genuine
+   divergences, draft and review rules all live there, in one
+   place. Intake specifics the reference does not carry: products
+   the user named in step 2 are in the research set, and the
+   outcome the user named is the goal the model must serve.
 5. **Show the short result.** Entities, similar products, and the
    decisions, in one message. Offer the full table with sources
    in one line for anyone who wants to check the research; do not
