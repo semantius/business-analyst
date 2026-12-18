@@ -82,7 +82,11 @@ vendor uses is a naming failure, however logical it reads.
   switches on or off, and holds under every answer. Background is
   not a note.
 - Decisions: numbered questions, lettered answers a, b, c,
-  recommended answer first and marked in line. Each answer names
+  recommended answer first and marked in line. Each decision
+  carries one short facts line of research evidence, which
+  products do what, so the question message carries its own
+  context when asked one at a time; without it the asking agent
+  must invent the facts or leave them out. Each answer names
   the entities it adds or removes and the modeling facts it sets.
   When a recommended answer holds only unless the request asks
   otherwise, say so in the mark: "(recommended, unless the prompt
