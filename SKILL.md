@@ -3,8 +3,7 @@ name: business-analyst
 description: >-
   Build a free line-of-business (LOB) system module on Semantius for any
   domain. Use for requests to build a free business application, LOB app,
-  internal tool or department system, in any wording, when no ready-made
-  playbook covers the domain. Researches five to six leading products,
+  internal tool or department system, in any wording, in any domain. Researches five to six leading products,
   asks the decisions where they diverge, then builds.
 dependencies:
   - use-semantius
@@ -21,11 +20,6 @@ decisions, then build. Whether the module already exists on your
 instance is unknown until the module-exists check below. If it
 exists, extend it; if not, build it new.
 
-If a ready-made playbook exists for the domain, hand over to it
-instead of researching again: its research is already reviewed.
-Step 3 checks for one before any research starts. Research here
-only when no playbook covers the domain, or the user asks for
-fresh research.
 
 Requirements, checked first in step 1. Nothing is built before
 they are met, and anything missing is offered together, not one
@@ -63,14 +57,9 @@ official pages takes minutes, not seconds. Say so before starting.
    name, slug its short form) and let the user confirm or correct
    them; no catalog fixes them, and step 3 needs them to check
    before research starts.
-3. **Playbook and module check, before research.** Research takes
-   minutes; do not spend them when the work already exists.
-   Check github.com/semantius for a playbook for this domain:
-   repositories with the topic `semantius-playbook`, excluding
-   this skill itself, which also carries that topic. A playbook
-   for the domain exists: offer to install it and hand over;
-   research fresh only when the user asks for it. Then run the
-   exact module check with the confirmed name and slug,
+3. **Module check, before research.** Research takes minutes; do
+   not spend them when the module already exists. Run the exact
+   module check with the confirmed name and slug,
    `bun scripts/check-module.ts "<Module Name>" <module-slug> ""`
    from this skill's directory. Exact hit: extend that module,
    never rebuild, and skip research unless the user wants the
