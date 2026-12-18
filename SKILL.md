@@ -118,6 +118,9 @@ official pages takes minutes, not seconds. Say so before starting.
    facts shown earlier are lost by the time the question is read.
    Form, recommended answer first and marked in line:
    1. Vendor as its own entity, or a name on the application?
+      Facts: Provider or Vendor is an entity in SAP LeanIX, Ardoq
+         and Bizzdesign Alfabet; ServiceNow keeps vendor on cost
+         lines.
       a. Vendor entity (recommended) → Vendor stays in the entity
          list
       b. Name only → removes Vendor; vendor name fields on the
