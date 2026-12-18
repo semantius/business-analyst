@@ -1,9 +1,9 @@
 # Research process: entities, decisions, notes, similar products
 
-One process, two uses. It produces the researched entry for a
-ready-made playbook (done in advance, reviewed, frozen into
-playbooks.json) and it runs live inside the business-analyst skill
-for a domain no playbook covers. Improvements land here once and
+One process, two uses. It runs live inside the business-analyst
+skill for any domain, and it is the process behind the researched
+entries of the ready-made playbooks, done in advance, reviewed,
+frozen into playbooks.json. Improvements land here once and
 benefit both. Do not keep a second copy of this process elsewhere;
 link to this file.
 
@@ -117,9 +117,9 @@ vendor uses is a naming failure, however logical it reads.
 
 ## 5. Publish or build, then learn
 
-Playbook path: the entry is approved, generated, pushed, and live
-files verified byte-identical to generated output. Live path: the
-short result is shown, the full table offered, decisions asked,
-then built. Either way the result is tested after publishing or
+Live path: the short result is shown, the full table offered,
+decisions asked, then built. Playbook path: the entry is
+approved, generated, pushed, and live files verified
+byte-identical to generated output. Either way the result is tested after publishing or
 building, and findings that generalize come back into this file
 as process rules, not one-file edits.
