@@ -2,7 +2,7 @@
 
 Free line-of-business (LOB) system skill: give it to Meta Muse, Grok Bot or Claude Code and your agent researches the leading products, asks you the decisions where they diverge, and builds your system for you.
 
-Need a system for your department, but no ready-made template covers it, or the templates do not fit? Your agent does the business analyst work first: it checks five to six leading products from their official pages, separates what they agree on from where they diverge, and asks you only the diverging decisions. Then it builds the system as a module on [Semantius](https://www.semantius.com), the agent-first operational data platform (free tier, or self-host it and keep your data). No per-seat license, no vendor lock-in: the records, rules and permissions are yours.
+Need a system for your department? Your agent does the business analyst work first: it checks five to six leading products from their official pages, separates what they agree on from where they diverge, and asks you only the diverging decisions. Then it builds the system as a module on [Semantius](https://www.semantius.com), the agent-first operational data platform (free tier, or self-host it and keep your data). No per-seat license, no vendor lock-in: the records, rules and permissions are yours.
 
 ## What you get
 
