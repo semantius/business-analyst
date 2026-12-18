@@ -2,9 +2,10 @@
 name: business-analyst
 description: >-
   Build a free line-of-business (LOB) system module on Semantius for any
-  domain. Use for requests to build a free business application, LOB app,
-  internal tool or department system, in any wording, in any domain. Researches five to six leading products,
-  asks the decisions where they diverge, then builds.
+  domain. Use for requests to build a business application, LOB app,
+  internal tool or department system, in any wording. Researches five
+  to six leading products, asks the decisions where they diverge, then
+  builds.
 dependencies:
   - use-semantius
 ---
