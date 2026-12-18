@@ -102,9 +102,14 @@ official pages takes minutes, not seconds. Say so before starting.
    We recommend deciding: the tailored model fits better." If the
    request answered all of them, ask nothing. A reply that takes
    the recommended options, or no reply at all, applies every
-   recommended answer to the open decisions. Deciding = walk the
-   open decisions, numbered questions, lettered answers a, b, c,
-   recommended answer first and marked in line, for example:
+   recommended answer to the open decisions. Deciding = one
+   decision per message, in order: the question, the facts behind
+   it (which products do what), and its lettered options in the
+   same message, then wait for the answer before the next. Never
+   present all decisions at once and never ask for reply codes
+   like 1a 2b; each question carries its own context, because
+   facts shown earlier are lost by the time the question is read.
+   Form, recommended answer first and marked in line:
    1. Vendor as its own entity, or a name on the application?
       a. Vendor entity (recommended) → Vendor stays in the entity
          list
