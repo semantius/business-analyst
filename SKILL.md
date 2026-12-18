@@ -72,11 +72,14 @@ official pages takes minutes, not seconds. Say so before starting.
    place. Intake specifics the reference does not carry: products
    the user named in step 2 are in the research set, and the
    outcome the user named is the goal the model must serve.
-5. **Show the short result.** Entities, similar products, and the
-   decisions, in one message. Offer the full table with sources
-   in one line for anyone who wants to check the research; do not
-   force it on users who only want the decisions. Name what the
-   research could not verify, plainly, as limits, not as flaws.
+5. **Show the short result.** Entities and similar products in
+   one message, plus the decision count and their topics only,
+   never the questions or their facts: those come one at a time
+   in step 7, each with its own context. Offer the full table
+   with sources in one line for anyone who wants to check the
+   research; do not force it on users who only want the
+   decisions. Name what the research could not verify, plainly,
+   as limits, not as flaws.
 6. **Module-exists check.** Tell the user "Checking your instance
    for an existing module…". Then, from this skill's directory,
    run `bun scripts/check-module.ts "<Module Name>" <module-slug>
@@ -90,9 +93,13 @@ official pages takes minutes, not seconds. Say so before starting.
 7. **Decisions.** The researched entities decide the scope;
    fields, lifecycle states, who takes each step, lists and the
    instance comparison are left to use-semantius. Ask only the
-   decisions. Do not present entities, relationships, states,
-   cardinalities or roles; use-semantius shows the entity list
-   once, before anything is created. First read the initial
+   decisions. Do not present relationships, states,
+   cardinalities or roles, and do not re-present the entity list
+   from step 5; use-semantius shows it once more, adjusted by
+   the answers, before anything is created. The decisions are
+   the scope: after them, no second scope question. In
+   particular, never ask all-entities versus core-entities; that
+   split re-decides what the answers already decided. First read the initial
    request and the intake answers against the decisions: a
    decision already answered, in either direction, is taken as
    answered and is not asked again. Then ask upfront, counting
