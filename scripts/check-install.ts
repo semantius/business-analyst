@@ -1,5 +1,5 @@
-// Deterministic install check for this playbook, KISS and reliable
-// first. Updates use-semantius and this playbook via `npx skills`
+// Deterministic install check for this skill, KISS and reliable
+// first. Updates use-semantius and this skill via `npx skills`
 // when available (named skills, project lock dirs plus global once;
 // usage counted, latest versions), then verifies install provenance,
 // Semantius CLI and Bun. Missing npx or skill returns a hint verdict
@@ -108,7 +108,7 @@ if (lists.length === 0 || lists.every((l) => l.error || l.status !== 0)) {
               ? `${name} present but untracked (hand-installed or global without lock); updates will go unnoticed`
               : name === "use-semantius"
                 ? "use-semantius not installed via npx skills"
-                : "playbook not installed via npx skills; updates will go unnoticed",
+                : "skill not installed via npx skills; updates will go unnoticed",
             command: `npx skills add ${source}`,
           },
     );
@@ -128,7 +128,7 @@ verdicts.push(
       },
 );
 
-// Bun present (runs this playbook's scripts).
+// Bun present (runs this skill's scripts).
 const bun = run("bun", ["--version"]);
 verdicts.push(
   bun.status === 0
