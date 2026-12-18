@@ -128,8 +128,11 @@ official pages takes minutes, not seconds. Say so before starting.
 8. **Build** per use-semantius, as the module name and slug
    confirmed in step 2, exactly that name and slug, with the
    entity list adjusted by the decision answers, the model notes
-   and the similar products line handed over as the scope.
-   Verify: module verification ends "Nothing created or changed".
+   and the similar products line handed over as the decided
+   scope. Confirm that list with the user as yes, or add, drop
+   or rename. Never ask all-entities versus core-entities; that
+   re-decides scope the answers already settled. Verify: module
+   verification ends "Nothing created or changed".
 9. **Report the counts first.** The final response opens with the
    verification run's `first line:` unchanged: entities, fields,
    rules and relationships created. These numbers are the headline
