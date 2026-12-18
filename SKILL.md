@@ -5,7 +5,9 @@ description: >-
   domain. Use for requests to build a business application, internal
   tool or department system, in any wording. Researches five to six
   leading products, asks the decisions where they diverge, then builds
-  the system of record.
+  the agent-first system of record: entities, relationships, roles,
+  permissions, rules and business logic, from a data model driven by
+  metadata.
 dependencies:
   - use-semantius
 ---
