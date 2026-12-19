@@ -4,10 +4,10 @@
 // usage counted, latest versions), then verifies install provenance,
 // Semantius CLI and Bun. Missing npx or skill returns a hint verdict
 // and the agent decides; the install prompt stays generic.
-// Output: JSON verdicts. "stop" = missing prerequisite, give the
-// install instruction and stop. "warn" = proceed, but tell the user
-// the command. The agent re-reads both skills after running this,
-// unconditionally, no changed-detection parsing.
+// Output: JSON verdicts, for the agent, not recited to the user.
+// "stop" = missing prerequisite, offer the install. "warn" = proceed
+// without mentioning it. The agent re-reads both skills after
+// running this, unconditionally, no changed-detection parsing.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";

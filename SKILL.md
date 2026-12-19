@@ -28,27 +28,34 @@ Requirements, checked first in step 1. Nothing is built before
 they are met, and anything missing is offered together, not one
 surprise at a time: a Semantius instance, the use-semantius skill,
 the Semantius CLI, and Bun. npx skills is optional: it keeps both
-skills updated and counted. Tell the user this list up front.
-Research also takes time: five to six products checked from their
-official pages takes minutes, not seconds. Say so before starting.
+skills updated and counted. This list is for you, not the user: do
+not recite it.
+Research takes time: five to six products checked from their
+official pages takes minutes, not seconds. Say so once, right
+before research starts.
 
 ## Procedure
 
-1. **Install check.** Tell the user the requirements above, then
-   "Checking environment and updating skills...". This can take ten
-   seconds or so. Bun runs the check script, so if Bun itself is
-   missing, offer to install it first (https://bun.sh); the script
-   cannot report its own missing runtime. Then, from this skill's
-   directory, run `bun scripts/check-install.ts`. It updates
-   use-semantius and this skill via `npx skills` when available
-   (so this run uses the latest versions), then verifies install
-   provenance, Semantius CLI and Bun. Follow its verdicts together,
-   not one at a time: "stop" = offer to install the missing piece,
-   install on yes, rerun the check; only stop if the user declines.
-   "warn" = proceed, but tell the user the command. Re-read both
-   skills after running it, since the update may have changed
-   either. CLI currency per use-semantius docs; outdated means
-   warn, never stop; no network, skip silently.
+1. **Install check.** Tell the user only "Checking environment and
+   updating skills...". This can take ten seconds or so. Bun runs
+   the check script, so if Bun itself is missing, offer to install
+   it first (https://bun.sh); the script cannot report its own
+   missing runtime. Then, from this skill's directory, run
+   `bun scripts/check-install.ts`. It updates use-semantius and
+   this skill via `npx skills` when available (so this run uses
+   the latest versions), then verifies install provenance,
+   Semantius CLI and Bun. The verdicts are for you:
+   - "ok" or "warn": tell the user only "Environment checked." and
+     go on to step 2 in the same message. No versions, no per-item
+     results, no warnings, no update commands, unless the user asks.
+   - "stop": name only what is missing, all of it in one message,
+     and offer to install it. Install on yes, rerun the check; only
+     stop if the user declines. Exception: a use-semantius "stop"
+     only means npx skills does not track it. If you can load the
+     use-semantius skill, it is not missing: treat it as "warn".
+   Re-read both skills after running it, since the update may have
+   changed either. CLI currency per use-semantius docs; outdated
+   means warn, never stop; no network, skip silently.
 2. **Intake.** Two questions, unless the request already answers
    them: what do you need it to do, in your words? And do you know
    similar products, or one you want it modeled on? Named products
