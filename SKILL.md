@@ -108,38 +108,43 @@ other question tool or picker your agent has is fine to use.
    model revisited. No hit: continue to research; the overlap
    check runs again in step 6 with the researched entities.
 4. **Research.** Read `references/research-process.md` in this
-   skill's directory and follow it in full: separate paths write
-   separate sections of one `research.json`, memory first, then
-   vendor verification, entities per vendor, optional
-   verification, ways and answers, and `scripts/aggregate.ts`
-   combines them by fixed rules. Draft and review rules live
-   there, in one place. Intake specifics the
+   skill's directory and follow it in full: the domain model is
+   written from memory first, core, optional entities,
+   neighboring features, lists, platform labels, fixed bands and
+   the fixed set of modeling choices, then research checks it:
+   vendor verification, entities per vendor, packaging
+   verification, vendor answers for the choices, and
+   `scripts/aggregate.ts` combines them by fixed rules, with
+   completeness first and no question cap. Draft and review
+   rules live there, in one place. Intake specifics the
    reference does not carry: products the user named in step 2 are
    in the research set, and the outcome the user named is the goal
    the model must serve.
-5. **Show the short result.** Entities and similar products in
-   one message, plus the decision count and their topics only,
-   never the questions or their facts: those come one at a time
-   in step 7, each with its own context. Offer the full table
-   with sources in one line for anyone who wants to check the
-   research; do not force it on users who only want the
-   decisions. List the settled facts under "Settled, because all
-   products checked do the same", one short line each. Then the
-   variance report, in plain words, one line each when there are
-   any: things only memory named and no product has, things only
-   products have that memory never named, optional claims
-   the check contradicted, scope claims packaging evidence
-   contradicted (a neighboring feature products include, or an
-   inside capability products sell apart), scope conflicts such
-   as a core-scope thing marked optional, and things products
-   keep differently from the size, fields and change estimates,
-   lists or labels where the estimate said entity, or the
-   reverse. Then name in one line each, when there are any: what
-   else was settled without asking, which optional entities or
-   optional features are possible but not offered, and
-   what the research could not verify, plainly, as limits, not as
-   flaws. A
-   user who wants to decide one of these gets it as a decision.
+5. **Show the short result.** The complete model first, in one
+   message: core entities, optional entities, optional features,
+   lists, and platform labels, the boxes from the aggregate
+   result's `completeness`, each box named with its things, so
+   every thing the model holds is accounted for. Then similar
+   products, the decision count and their topics only, never the
+   questions or their facts: those come one at a time in step 7,
+   each with its own context. Offer the full table with sources
+   in one line for anyone who wants to check the research; do
+   not force it on users who only want the decisions. List the
+   settled facts under "Settled, because all products checked do
+   the same", one short line each. Then the completeness and
+   variance lines, in plain words, one line each when there are
+   any: things only products have that memory never named,
+   things only memory named and no product read found, choices
+   no product page checked, packaging claims nobody checked,
+   optional or scope claims the check contradicted, scope
+   conflicts such as a core-scope thing marked optional, and
+   things products keep differently from the bands, lists or
+   labels where the band rule said entity, or the reverse, with
+   the rule deciding the box unless the request named the thing.
+   Then name in one line each, when there are any: what else was
+   settled without asking, and what the research could not
+   verify, plainly, as limits, not as flaws. A user who wants to
+   decide one of these gets it as a decision.
 6. **Module-exists check.** Tell the user "Checking your instance
    for an existing module…". Then, from this skill's directory,
    run `bun scripts/check-module.ts "<Module Name>" <module-slug>
@@ -152,9 +157,10 @@ other question tool or picker your agent has is fine to use.
    use-semantius deduplication.
 7. **Decisions.** The decisions are the aggregate result's
    `optional_entities`, `optional_features` and `questions`, in
-   that order, unchanged. Each non-empty optional group is one
-   decision and counts toward the question cap as one, so the
-   two groups count as two.
+   that order, unchanged, all of them: there is no question cap
+   and no choice is decided silently past a limit. Each
+   non-empty optional group is one decision, so the two groups
+   count as two, plus every open modeling choice.
    The researched entities decide the scope;
    fields, lifecycle states, who takes each step, lists and the
    instance comparison are left to use-semantius. Ask only the
@@ -258,13 +264,17 @@ other question tool or picker your agent has is fine to use.
    confirmed in step 2, exactly that name and slug, with the
    entity list adjusted by the decision answers, the model notes
    and the similar products line handed over as the decided
-   scope. Hand over each entity's estimates with it: size,
-   common fields and change frequency from the aggregate result,
-   plus the lists and platform things as lists and labels, not
-   entities. Estimates are defaults, not facts: they set sample
-   volume, first fields and who may add values, and the user's
-   answers override them. Confirm that list with the user as yes, or add, drop
-   or rename. Never ask all-entities versus core-entities; that
+   scope. Hand over each entity's bands with it: size band,
+   name only or own fields with the common field names, and who
+   adds values, from the aggregate result, plus the lists as
+   lists and the platform labels as small entities with only a
+   name, never asked about. Bands are defaults, not facts: they
+   set sample volume, first fields and who may add values, and
+   the user's answers override them. Anything users add during
+   work is an entity even when small, because fixed choices on a
+   field can only be added by someone who changes the model.
+   Confirm that list with the user as yes, or add, drop or
+   rename. Never ask all-entities versus core-entities; that
    re-decides scope the answers already settled.
    The list is the only recap. Do not repeat the decision answers,
    neither after the last one ("Locked in: ...") nor above the

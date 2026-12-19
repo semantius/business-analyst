@@ -1,18 +1,23 @@
-// Aggregates one multi-path research file into entities, parts,
-// questions and a variance report.
+// Aggregates one multi-path research file into a completeness
+// report, entities, parts, questions and a variance report.
+//
+// The domain model is knowledge written from memory before search:
+// core, optional entities, neighboring features, lists, platform
+// labels, and the fixed set of modeling choices. Research checks
+// that model; it does not discover it from zero each run.
 //
 // The research paths each write one section of research.json and
 // never edit another path's section:
 //   request               what the user asked, and the things it names
-//   memory_entities       things from model memory, before any search,
-//                         each with scope and size, fields and change
-//                         estimates
+//   memory_entities       the domain model from memory, before any
+//                         search: scope, fixed bands, and choices
 //   memory_vendors        vendors from model memory, before any search
 //   vendor_verification   search check: each vendor still exists?
 //   vendor_entities       one entry per vendor, from that vendor's own
 //                         object list or data model page
-//   optional_verification search check of memory's optional claims
-//   ways                  modeling choices and each vendor's answer
+//   optional_verification search check of memory's packaging claims
+//   ways                  vendor answers only, for the choices the
+//                         memory path already wrote
 //
 // This script is the aggregation path. It is deterministic code, no
 // judgment: same research.json in, same result out. Where the
@@ -33,21 +38,30 @@
 //           feature or neighbor to core.
 //   dropped present in no vendor, not in memory, not request-named,
 //           or a vendor-only singleton under 20% coverage
-//   list    a memory thing the estimate rule sorts as a list, or a
+//   list    a memory thing the band rule sorts as a list, or a
 //           vendor-only thing every vendor keeps as a list of values
-//   platform a memory thing the estimate rule sorts as a label or
-//           platform feature, or a vendor-only platform thing
+//   platform a memory thing the band rule sorts as a label, or a
+//           vendor-only platform thing. Built as a small entity
+//           with only a name, never asked about.
 //
-// Estimate rule for memory things, replacing vendor kind judgment:
-//   list     size few or tens, no fields of its own, new values
-//            rarely or monthly
-//   platform size hundreds or thousands, no fields of its own:
-//            the tag case, a label, not a domain entity, not a list
-//   entity   everything else
+// Fixed bands for memory things, replacing free estimates and
+// vendor kind judgment:
+//   size     up_to_20 or more_than_20 values in a mid-sized org
+//   fields   name_only or own_fields, with common field names
+//   added_by never, admin, or users during daily work
+//   list     up_to_20, name_only, added_by never or admin: fixed
+//            choices on a field, which only someone who changes
+//            the model can add to
+//   platform more_than_20, name_only: the tag case
+//   entity   everything else. Anything users add during work is
+//            an entity even when small, never a list.
 // Vendor kinds no longer sort memory things. They confirm or
-// contradict the estimate rule, and disagreement is reported in
-// variance as kind_confirmed and kind_contradicted. Vendor-only
-// things have no estimates and keep kind sorting.
+// contradict the band rule, and disagreement is reported in
+// variance as kind_confirmed and kind_contradicted. The band and
+// scope rule decides the box and the contradiction is only noted,
+// unless the request names the thing: then the request wins and
+// a list or platform label is built as an entity in its scope
+// box. Vendor-only things have no bands and keep kind sorting.
 // Scope is memory's discovery claim: module is the same job as
 // the module being built, feature is an optional capability inside
 // it, neighbor is a neighboring job. Scope module with optional
@@ -58,12 +72,15 @@
 // A part is recommended when coverage is at least 40%.
 // Coverage counts verified vendors only. A vendor that verification
 // dropped contributes nothing, and is named in the variance report.
+//
+// There is no question cap. Completeness comes first: every memory
+// thing in exactly one box, then every open modeling choice as a
+// question. Ranking is presentation order only, main first, then
+// disagreement, then coverage. A choice is settled when at least
+// three vendors were checked and every checked vendor agrees.
 
 import { readFileSync } from "node:fs";
 
-// Each non-empty optional group counts as one of these: optional
-// entities first, optional features second.
-const MAX_QUESTIONS = 8;
 const CORE_COVERAGE = 0.6;
 const PART_COVERAGE = 0.2;
 const RECOMMENDED_PART_COVERAGE = 0.4;
@@ -72,8 +89,9 @@ const MIN_AGREE = 3;
 // From most to least flexible. Decides an even split on the main thing.
 const WAYS = ["template", "each", "own", "once", "with", "field"];
 const KINDS = ["entity", "list", "platform", "detail"];
-const SIZES = ["few", "tens", "hundreds", "thousands"];
-const CHANGES = ["rarely", "monthly", "daily", "constantly"];
+const SIZES = ["up_to_20", "more_than_20"];
+const FIELDS_KINDS = ["name_only", "own_fields"];
+const ADDED_BY = ["never", "admin", "users"];
 const SCOPES = ["module", "feature", "neighbor"];
 
 type Obj = Record<string, unknown>;
@@ -162,8 +180,16 @@ const mainName =
     ? (data.main as string).trim()
     : undefined;
 
-// Memory paths.
-type Estimates = { size: string; fields: string[]; change: string };
+// Memory paths. This section is the domain model: scope, fixed
+// bands and the fixed set of modeling choices, all written from
+// domain knowledge before search. Research checks it later.
+type Bands = {
+  size: string;
+  fields: string;
+  commonFields: string[];
+  addedBy: string;
+};
+type Choice = { is: string; label: string; with?: string };
 const memoryEntities = arr("memory_entities").map((o, i) => {
   const at = `memory_entities entry ${i + 1}`;
   const name = str(o, "name", at);
@@ -176,37 +202,91 @@ const memoryEntities = arr("memory_entities").map((o, i) => {
   else if (typeof o.scope === "string" && SCOPES.includes(low(o.scope)))
     scope = low(o.scope);
   else err(`${namedAt}: "scope" must be one of ${SCOPES.join(", ")}.`);
-  // Estimates are required. A file written before they existed is
-  // an error naming what is missing, never silently sorted by
-  // vendor kinds again.
-  let size = "";
-  if (!("size" in o)) err(`${namedAt}: missing estimate "size".`);
-  else if (typeof o.size === "string" && SIZES.includes(low(o.size)))
-    size = low(o.size);
-  else err(`${namedAt}: "size" must be one of ${SIZES.join(", ")}.`);
-  let change = "";
-  if (!("change" in o)) err(`${namedAt}: missing estimate "change".`);
-  else if (typeof o.change === "string" && CHANGES.includes(low(o.change)))
-    change = low(o.change);
-  else err(`${namedAt}: "change" must be one of ${CHANGES.join(", ")}.`);
-  const fields: string[] = [];
-  if (!("fields" in o)) err(`${namedAt}: missing estimate "fields".`);
-  else if (!Array.isArray(o.fields))
-    err(`${namedAt}: "fields" must be an array of field names.`);
-  else {
-    for (const f of o.fields) {
-      if (typeof f === "string" && f.trim()) {
-        if (fields.some((x) => key(x) === key(f)))
-          err(`${namedAt}: "fields" lists "${f.trim()}" twice.`);
-        else fields.push(f.trim());
-      } else err(`${namedAt}: every "fields" entry must be a non-empty string.`);
+  // Fixed bands are required. A file written with free estimates,
+  // or before bands existed, is an error naming what is missing,
+  // never silently sorted by vendor kinds again.
+  const band = (field: string, values: string[]): string => {
+    if (!(field in o)) {
+      err(`${namedAt}: missing band "${field}".`);
+      return "";
+    }
+    if (typeof o[field] === "string" && values.includes(low(o[field])))
+      return low(o[field]);
+    err(`${namedAt}: "${field}" must be one of ${values.join(", ")}.`);
+    return "";
+  };
+  const size = band("size", SIZES);
+  const fieldsKind = band("fields", FIELDS_KINDS);
+  const addedBy = band("added_by", ADDED_BY);
+  if ("change" in o)
+    err(
+      `${namedAt}: "change" is a free estimate; use band "added_by" ` +
+        `(never, admin, users).`,
+    );
+  const commonFields: string[] = [];
+  if (o.common_fields !== undefined) {
+    if (!Array.isArray(o.common_fields))
+      err(`${namedAt}: "common_fields" must be an array of field names.`);
+    else {
+      for (const f of o.common_fields) {
+        if (typeof f === "string" && f.trim()) {
+          if (commonFields.some((x) => key(x) === key(f)))
+            err(`${namedAt}: "common_fields" lists "${f.trim()}" twice.`);
+          else commonFields.push(f.trim());
+        } else
+          err(
+            `${namedAt}: every "common_fields" entry must be a non-empty string.`,
+          );
+      }
+    }
+  }
+  if (fieldsKind === "own_fields" && commonFields.length === 0)
+    err(
+      `${namedAt}: "fields" is "own_fields", so "common_fields" must ` +
+        `name the common fields.`,
+    );
+  if (fieldsKind === "name_only" && commonFields.length > 0)
+    err(
+      `${namedAt}: "fields" is "name_only" but "common_fields" is not empty.`,
+    );
+  // Modeling choices, fixed set from domain knowledge, usual way
+  // first. Optional per thing: a thing with no genuine choice
+  // carries none. Vendor answers later reference these choices;
+  // research never invents the choice set.
+  const choices: Choice[] = [];
+  if (o.choices !== undefined) {
+    if (!Array.isArray(o.choices) || o.choices.length < 2) {
+      err(`${namedAt}: "choices" must list at least two choices.`);
+    } else {
+      for (const [j, raw] of o.choices.entries()) {
+        const cat = `${namedAt} choice ${j + 1}`;
+        if (!isObj(raw)) {
+          err(`${cat} must be an object.`);
+          continue;
+        }
+        const is = low(raw.is);
+        if (!WAYS.includes(is))
+          err(`${cat}: "is" must be one of ${WAYS.join(", ")}.`);
+        const label = str(raw, "label", cat);
+        const withName = str(raw, "with", cat, false) || undefined;
+        if (is === "with" && !withName)
+          err(`${cat}: choice "with" must name the other thing in "with".`);
+        if (is !== "with" && withName)
+          err(`${cat}: "with" only belongs on a choice with "is": "with".`);
+        choices.push({ is, label, ...(withName ? { with: withName } : {}) });
+      }
+      if (new Set(choices.map((c) => c.is)).size !== choices.length)
+        err(`${namedAt}: two choices have the same "is".`);
+      if (new Set(choices.map((c) => key(c.label))).size !== choices.length)
+        err(`${namedAt}: two choices have the same label.`);
     }
   }
   return {
     name,
     optional: bool(o, "optional", at),
     scope,
-    estimates: { size, fields, change } as Estimates,
+    bands: { size, fields: fieldsKind, commonFields, addedBy } as Bands,
+    choices,
   };
 });
 const memoryVendors = arr("memory_vendors").map((o, i) =>
@@ -351,39 +431,33 @@ for (const [i, o] of arr("optional_verification").entries()) {
   optionalVerification.push({ thing, vendor, soldApart, url });
 }
 
-// Ways path: modeling choices with each vendor's page-confirmed answer.
-type Way = { is: string; label: string; with?: string };
+// Ways path: vendor answers only. The choices themselves live in
+// memory_entities, written from domain knowledge before search.
+// Each entry answers one memory thing's choices, per vendor, with
+// a page. An answer naming a choice memory never wrote is an
+// error: research checks the model, it does not extend it here.
 const waysSection: {
   thing: string;
-  ways: Way[];
   answers: { vendor: string; way: string; url: string }[];
 }[] = [];
 for (const [i, o] of arr("ways").entries()) {
   const at = `ways entry ${i + 1}`;
   const thing = str(o, "thing", at);
-  const ways: Way[] = [];
-  if (!Array.isArray(o.ways) || (o.ways as unknown[]).length < 2) {
-    err(`${at}: "ways" must list at least two ways.`);
-  } else {
-    for (const [j, raw] of (o.ways as unknown[]).entries()) {
-      const wat = `${at} way ${j + 1}`;
-      if (!isObj(raw)) {
-        err(`${wat} must be an object.`);
-        continue;
-      }
-      const is = low(raw.is);
-      if (!WAYS.includes(is))
-        err(`${wat}: "is" must be one of ${WAYS.join(", ")}.`);
-      const label = str(raw, "label", wat);
-      const withName = str(raw, "with", wat, false) || undefined;
-      if (is === "with" && !withName)
-        err(`${wat}: way "with" must name the other thing in "with".`);
-      ways.push({ is, label, ...(withName ? { with: withName } : {}) });
-    }
-    const seen = new Set(ways.map((w) => w.is));
-    if (seen.size !== ways.length)
-      err(`${at}: two ways have the same "is".`);
-  }
+  if ("ways" in o || "choices" in o)
+    err(
+      `${at}: choices belong in memory_entities, written before ` +
+        `search. This section holds vendor answers only.`,
+    );
+  const memoryThing = memoryEntities.find((e) => key(e.name) === key(thing));
+  if (thing && !memoryThing)
+    err(
+      `${at}: "${thing}" is not in memory_entities, so it has no ` +
+        `choices to answer.`,
+    );
+  else if (memoryThing && memoryThing.choices.length === 0)
+    err(
+      `${at}: "${thing}" has no choices in memory_entities to answer.`,
+    );
   const answers: { vendor: string; way: string; url: string }[] = [];
   if (o.answers !== undefined && !isObj(o.answers)) {
     err(`${at}: "answers" must be an object keyed by vendor.`);
@@ -397,8 +471,15 @@ for (const [i, o] of arr("ways").entries()) {
         continue;
       }
       const way = low(raw.way);
-      if (way !== "none" && !ways.some((w) => w.is === way))
-        err(`${aat}: "way" must be one of the ways, or "none".`);
+      if (
+        way !== "none" &&
+        memoryThing &&
+        !memoryThing.choices.some((c) => c.is === way)
+      )
+        err(
+          `${aat}: "way" "${way}" is not a choice memory wrote for ` +
+            `"${thing}", and not "none".`,
+        );
       const url = str(raw, "url", aat);
       const vendor = resolveVendor(rawVendor);
       if (!vendor) {
@@ -411,10 +492,12 @@ for (const [i, o] of arr("ways").entries()) {
         err(`${aat}: vendor "${rawVendor}" is not a verified vendor.`);
         continue;
       }
+      if (answers.some((a) => a.vendor === vendor))
+        err(`${aat}: two answers for vendor "${vendor}".`);
       answers.push({ vendor, way, url });
     }
   }
-  waysSection.push({ thing, ways, answers });
+  waysSection.push({ thing, answers });
 }
 dupCheck(waysSection.map((w) => w.thing), "ways");
 
@@ -437,7 +520,8 @@ type Thing = {
   present: Set<string>;
   kinds: Set<string>;
   vendorKinds: Map<string, Set<string>>;
-  estimates: Estimates | null;
+  bands: Bands | null;
+  choices: Choice[];
   objectNames: Map<string, string[]>;
 };
 const things = new Map<string, Thing>();
@@ -458,7 +542,8 @@ const thingFor = (name: string, priority: number): Thing => {
       present: new Set(),
       kinds: new Set(),
       vendorKinds: new Map(),
-      estimates: null,
+      bands: null,
+      choices: [],
       objectNames: new Map(),
     };
     things.set(k, t);
@@ -490,7 +575,8 @@ for (const e of memoryEntities) {
       : (e.scope === "feature" || e.scope === "neighbor") && !e.optional
         ? `scope ${e.scope} but optional false; treated as ${e.scope}`
         : null;
-  t.estimates = e.estimates;
+  t.bands = e.bands;
+  t.choices = e.choices;
 }
 for (const entry of vendorEntities) {
   for (const o of entry.objects) {
@@ -525,19 +611,28 @@ const coverage = (t: Thing): number =>
   vendors.length === 0 ? 0 : t.present.size / vendors.length;
 const kindOf = (t: Thing): string =>
   t.kinds.has("entity") ? "entity" : t.kinds.has("list") ? "list" : "entity";
-// The estimate rule. Memory things only; vendor-only and
-// request-only things have no estimates and keep kind sorting.
-const sortedAsOf = (t: Thing): "entity" | "list" | "platform" => {
-  const e = t.estimates;
-  if (!e) return kindOf(t) === "list" ? "list" : "entity";
-  if (e.fields.length > 0) return "entity";
-  if (e.size === "hundreds" || e.size === "thousands") return "platform";
-  if (e.change === "rarely" || e.change === "monthly") return "list";
-  return "entity";
+// The band rule. Memory things only; vendor-only and
+// request-only things have no bands and keep kind sorting.
+const bandSortedAsOf = (t: Thing): "entity" | "list" | "platform" => {
+  const b = t.bands;
+  if (!b) return kindOf(t) === "list" ? "list" : "entity";
+  if (b.fields === "own_fields") return "entity";
+  // name_only from here. Users adding values during work can
+  // never be a fixed list: small is an entity, large is a label
+  // built as a small entity with only a name.
+  if (b.size === "more_than_20") return "platform";
+  if (b.addedBy === "users") return "entity";
+  return "list";
 };
+// Request wins over the sort: a thing the request names is built
+// as an entity in its scope box, even when bands sort it as a
+// list or a platform label. The band sort is still reported.
+const sortedAsOf = (t: Thing): "entity" | "list" | "platform" =>
+  t.requestNamed ? "entity" : bandSortedAsOf(t);
 type Classified = Thing & {
   kind: string;
   sortedAs: "entity" | "list" | "platform";
+  bandSortedAs: "entity" | "list" | "platform";
   coverage: number;
   classification: "core" | "part" | "list" | "platform" | "dropped";
   recommendedPart: boolean;
@@ -552,9 +647,9 @@ const classified: Classified[] = [...things.values()].map((t) => {
   if (sortedAs === "list") classification = "list";
   else if (sortedAs === "platform") classification = "platform";
   else if (t.effectiveScope === "neighbor") classification = "part";
-  else if (t.requestNamed) classification = "core";
-  else if (t.effectiveScope === "module") classification = "core";
   else if (t.effectiveScope === "feature") classification = "part";
+  else if (t.effectiveScope === "module") classification = "core";
+  else if (t.requestNamed) classification = "core";
   else if (cov >= CORE_COVERAGE) classification = "core";
   else if (cov >= PART_COVERAGE) classification = "part";
   else classification = "dropped";
@@ -565,6 +660,7 @@ const classified: Classified[] = [...things.values()].map((t) => {
     ...t,
     kind,
     sortedAs,
+    bandSortedAs: bandSortedAsOf(t),
     coverage: cov,
     classification,
     recommendedPart:
@@ -619,13 +715,21 @@ const entitiesWhenRecommended = [
   )
   .map((t) => t.name);
 
-// Questions from the ways section. Majority of page-confirmed vendor
-// answers wins. Even split: most flexible way for the main thing,
-// fewest entities for the rest. Entity counts per way are computed:
-// field and with need none, own, once and each need the thing,
-// template needs a template and the thing.
-const wayEntities = (thing: string, w: Way): string[] => {
-  switch (w.is) {
+// Questions from the fixed choice set memory wrote. Every choice
+// is a question unless settled: at least MIN_AGREE vendors checked
+// and every checked vendor agrees, including agreeing the thing
+// does not exist ("none"). No cap: ranking is presentation order
+// only, main first, then disagreement, then coverage. Majority of
+// page-confirmed vendor answers is recommended. Even split: most
+// flexible choice for the main thing, fewest entities for the
+// rest, usual choice first when still tied. With no vendor
+// answers at all, the usual choice memory wrote first is
+// recommended and the question is still asked, named in
+// completeness as unchecked. Entity counts per choice are
+// computed: field and with need none, own, once and each need
+// the thing, template needs a template and the thing.
+const choiceEntities = (thing: string, c: Choice): string[] => {
+  switch (c.is) {
     case "field":
     case "with":
       return [];
@@ -636,98 +740,118 @@ const wayEntities = (thing: string, w: Way): string[] => {
   }
 };
 const thingByKey = new Map(classified.map((t) => [key(t.name), t]));
-const droppedQuestions: string[] = [];
+const answersByThing = new Map(
+  waysSection.map((w) => [key(w.thing), w.answers]),
+);
+// Choices on a list or platform label are never asked: sorting
+// settled what they are, and a platform label is built as a
+// small name-only entity without a decision. They are named, not
+// silently dropped. A request-named thing sorts as entity, so
+// its choices are asked.
+const choicesNotAsked: string[] = [];
 type Question = {
   thing: Classified;
-  ways: Way[];
+  choices: Choice[];
   votes: Map<string, string[]>;
   noneVendors: string[];
-  best: Way;
+  checked: number;
+  best: Choice | null;
   tie: boolean;
   settled: boolean;
+  settledWay: string | null;
+  disagreement: number;
 };
 const questionsAll: Question[] = [];
-for (const entry of waysSection) {
-  const thing = thingByKey.get(key(entry.thing));
-  if (!thing) {
-    droppedQuestions.push(entry.thing);
-    warnings.push(
-      `ways for "${entry.thing}" ignored: no path listed that thing.`,
-    );
+for (const thing of classified.filter((t) => t.choices.length > 0)) {
+  if (thing.classification === "list" || thing.classification === "platform") {
+    choicesNotAsked.push(thing.name);
     continue;
   }
-  if (
-    thing.classification === "dropped" ||
-    thing.classification === "list" ||
-    thing.classification === "platform"
-  ) {
-    droppedQuestions.push(thing.name);
-    continue;
-  }
-  const votes = new Map<string, string[]>(entry.ways.map((w) => [w.is, []]));
+  const answers = answersByThing.get(key(thing.name)) ?? [];
+  const votes = new Map<string, string[]>(
+    thing.choices.map((c) => [c.is, []]),
+  );
   const noneVendors: string[] = [];
-  for (const a of entry.answers) {
+  for (const a of answers) {
     if (a.way === "none") noneVendors.push(a.vendor);
     else votes.get(a.way)?.push(a.vendor);
   }
-  const top = Math.max(0, ...entry.ways.map((w) => votes.get(w.is)!.length));
-  const leaders = entry.ways.filter((w) => votes.get(w.is)!.length === top);
+  const checked = answers.length;
+  const counts = [
+    ...thing.choices.map((c) => votes.get(c.is)!.length),
+    noneVendors.length,
+  ];
+  const top = Math.max(0, ...counts);
+  const leaders = thing.choices.filter(
+    (c) => votes.get(c.is)!.length === top && top > 0,
+  );
+  const noneLeads = top > 0 && noneVendors.length === top;
+  const tie = top > 0 && leaders.length + (noneLeads ? 1 : 0) > 1;
   const isMain = mainName !== undefined && key(thing.name) === key(mainName);
-  const best =
-    top === 0
-      ? entry.ways[0]
-      : [...leaders].sort((a, b) =>
-          isMain
-            ? WAYS.indexOf(a.is) - WAYS.indexOf(b.is)
-            : wayEntities(thing.name, a).length -
-                wayEntities(thing.name, b).length ||
-              entry.ways.indexOf(a) - entry.ways.indexOf(b),
-        )[0];
-  // Settled: every vendor answered on a page, all the same way,
-  // at least MIN_AGREE of them, and no vendor lacks the thing.
-  const settled =
-    entry.answers.length >= vendors.length &&
-    noneVendors.length === 0 &&
-    leaders.length === 1 &&
-    top >= MIN_AGREE &&
-    top === entry.answers.length;
+  let best: Choice | null;
+  if (checked === 0) best = thing.choices[0];
+  else if (noneLeads && leaders.length === 0) best = null;
+  else
+    best = [...leaders].sort((a, b) =>
+      isMain
+        ? WAYS.indexOf(a.is) - WAYS.indexOf(b.is)
+        : choiceEntities(thing.name, a).length -
+            choiceEntities(thing.name, b).length ||
+          thing.choices.indexOf(a) - thing.choices.indexOf(b),
+    )[0];
+  const settledWay =
+    checked >= MIN_AGREE && top === checked
+      ? noneLeads
+        ? "none"
+        : leaders[0].is
+      : null;
   questionsAll.push({
     thing,
-    ways: entry.ways,
+    choices: thing.choices,
     votes,
     noneVendors,
+    checked,
     best,
-    tie: top > 0 && leaders.length > 1,
-    settled,
+    tie,
+    settled: settledWay !== null,
+    settledWay,
+    disagreement: checked === 0 ? 0 : checked - top,
   });
 }
-const ranked = questionsAll
+const asked = questionsAll
   .filter((q) => !q.settled)
   .sort((a, b) => {
     const aMain = mainName && key(a.thing.name) === key(mainName) ? 0 : 1;
     const bMain = mainName && key(b.thing.name) === key(mainName) ? 0 : 1;
     return (
       aMain - bMain ||
+      b.disagreement - a.disagreement ||
       b.thing.coverage - a.thing.coverage ||
       a.thing.name.localeCompare(b.thing.name)
     );
   });
-const room = Math.max(0, MAX_QUESTIONS - partsQuestionCount);
-const asked = ranked.slice(0, room);
-const pastLimit = ranked.slice(room);
 
 const questionOut = (q: Question) => ({
   about: q.thing.name,
-  recommended: q.best.label,
+  recommended: q.best ? q.best.label : "No such thing in the module",
   evenly_split: q.tie,
-  answers: [q.best, ...q.ways.filter((w) => w !== q.best)].map((w) => ({
-    answer: w.label,
-    is: w.is,
-    ...(w.with ? { with: w.with } : {}),
-    entities: wayEntities(q.thing.name, w),
-    vendors: q.votes.get(w.is)!,
+  vendors_checked: q.checked,
+  answers: [
+    ...(q.best ? [q.best] : []),
+    ...q.choices.filter((c) => c !== q.best),
+  ].map((c) => ({
+    answer: c.label,
+    is: c.is,
+    ...(c.with ? { with: c.with } : {}),
+    entities: choiceEntities(q.thing.name, c),
+    vendors: q.votes.get(c.is)!,
   })),
-  ...(q.noneVendors.length ? { vendors_without_it: q.noneVendors } : {}),
+  ...(q.noneVendors.length
+    ? {
+        vendors_without_it: q.noneVendors,
+        none_recommended: q.best === null,
+      }
+    : {}),
 });
 
 // Variance: disagreement per source, named, never blended away.
@@ -747,6 +871,8 @@ const optionalClaims = classified
     return {
       thing: t.name,
       status,
+      request_named: t.requestNamed,
+      box_decided_by: "band_and_scope_rule",
       checked: t.optionalChecked,
       sold_apart_or_left_out: t.optionalVerified,
       included: contradicted,
@@ -789,6 +915,8 @@ const scopeClaims = classified
       thing: t.name,
       scope: t.scope,
       effective_scope: t.effectiveScope,
+      request_named: t.requestNamed,
+      box_decided_by: "band_and_scope_rule",
       status,
       checked: t.optionalChecked,
       sold_apart_or_left_out: t.optionalVerified,
@@ -810,15 +938,21 @@ const scopeConflicts = classified
     conflict: t.scopeConflict,
   }));
 
-// Kind check: vendor kinds against the estimate rule, memory
+// Kind check: vendor kinds against the band rule, memory
 // things only. Detail objects are fields or settings, not a kind
 // claim, so they neither confirm nor contradict. A thing can be
 // in both lists when vendors split.
-const kindConfirmed: { thing: string; sorted_as: string; vendors: string[] }[] =
-  [];
+const kindConfirmed: {
+  thing: string;
+  sorted_as: string;
+  vendors: string[];
+}[] = [];
 const kindContradicted: {
   thing: string;
   sorted_as: string;
+  band_sorted_as: string;
+  request_named: boolean;
+  box_decided_by: string;
   vendor_kinds: Record<string, string[]>;
 }[] = [];
 for (const t of [...classified].filter((x) => x.inMemory).sort(byName)) {
@@ -829,15 +963,24 @@ for (const t of [...classified].filter((x) => x.inMemory).sort(byName)) {
       (k) => k !== "detail",
     );
     if (kinds.length === 0) continue;
-    if (kinds.every((k) => k === t.sortedAs)) agreeing.push(v);
+    if (kinds.every((k) => k === t.bandSortedAs)) agreeing.push(v);
     else disagreeing[v] = kinds.sort();
   }
   if (agreeing.length > 0)
-    kindConfirmed.push({ thing: t.name, sorted_as: t.sortedAs, vendors: agreeing });
+    kindConfirmed.push({
+      thing: t.name,
+      sorted_as: t.bandSortedAs,
+      vendors: agreeing,
+    });
   if (Object.keys(disagreeing).length > 0)
     kindContradicted.push({
       thing: t.name,
       sorted_as: t.sortedAs,
+      band_sorted_as: t.bandSortedAs,
+      request_named: t.requestNamed,
+      // Contradiction is noted only; the rule decides the box,
+      // unless the request names the thing.
+      box_decided_by: t.requestNamed ? "request" : "band_and_scope_rule",
       vendor_kinds: disagreeing,
     });
 }
@@ -852,6 +995,81 @@ const partOut = (t: Classified) => ({
   optional_from_memory: t.optionalFromMemory,
   request_named: t.requestNamed,
 });
+const bandOut = (t: Classified) => ({
+  size: t.bands?.size ?? null,
+  fields: t.bands?.fields ?? null,
+  common_fields: t.bands?.commonFields ?? null,
+  added_by: t.bands?.addedBy ?? null,
+});
+
+// Completeness, the headline. Every memory thing in exactly one
+// box; the box counts sum to the memory total. Vendor-only
+// candidates memory missed are named with coverage, never blended
+// into the model. Gaps in checking are named: memory things no
+// vendor read found, choices no vendor answered, packaging
+// claims nobody checked.
+const memoryClassified = classified.filter((t) => t.inMemory);
+const boxOf = (t: Classified): string =>
+  t.classification === "core"
+    ? "core"
+    : t.classification === "list"
+      ? "lists"
+      : t.classification === "platform"
+        ? "platform"
+        : t.effectiveScope === "neighbor"
+          ? "optional_features"
+          : "optional_entities";
+const boxes: Record<string, string[]> = {
+  core: [],
+  optional_entities: [],
+  optional_features: [],
+  lists: [],
+  platform: [],
+};
+for (const t of [...memoryClassified].sort(byName)) boxes[boxOf(t)].push(t.name);
+const accounted = Object.values(boxes).reduce((n, b) => n + b.length, 0);
+const completeness = {
+  memory_things: memoryClassified.length,
+  boxes,
+  box_counts: Object.fromEntries(
+    Object.entries(boxes).map(([k, v]) => [k, v.length]),
+  ),
+  accounted,
+  complete: accounted === memoryClassified.length,
+  vendor_only_candidates: classified
+    .filter((t) => !t.inMemory && !t.requestNamed && t.present.size > 0)
+    .sort(byName)
+    .map((t) => ({
+      name: t.name,
+      classification: t.classification,
+      coverage: round(t.coverage),
+      vendors_present: vendors.filter((v) => t.present.has(v)),
+    })),
+  request_only: classified
+    .filter((t) => t.requestNamed && !t.inMemory && t.present.size === 0)
+    .sort(byName)
+    .map((t) => t.name),
+  memory_zero_vendor_coverage: memoryClassified
+    .filter((t) => t.present.size === 0)
+    .sort(byName)
+    .map((t) => t.name),
+  choices_total: questionsAll.length + choicesNotAsked.length,
+  choices_settled: questionsAll.filter((q) => q.settled).length,
+  choices_open: asked.length,
+  choices_zero_vendor_answers: questionsAll
+    .filter((q) => q.checked === 0)
+    .map((q) => q.thing.name)
+    .sort(),
+  choices_not_asked_list_or_platform: [...choicesNotAsked].sort(),
+  packaging_claims_unchecked: memoryClassified
+    .filter(
+      (t) =>
+        (t.optionalFromMemory === true || t.effectiveScope !== "module") &&
+        t.optionalChecked === 0,
+    )
+    .sort(byName)
+    .map((t) => t.name),
+};
 
 console.log(
   JSON.stringify(
@@ -860,16 +1078,18 @@ console.log(
       request: requestText,
       ...(mainName ? { main: thingByKey.get(key(mainName))!.name } : {}),
       vendors,
+      completeness,
       question_count: partsQuestionCount + asked.length,
+      modeling_question_count: asked.length,
       entities_when_recommended: entitiesWhenRecommended,
+      core: [...core].sort(byName).map((t) => t.name),
       lists: lists.map((t) => ({
         name: t.name,
         scope: t.scope,
         effective_scope: t.effectiveScope,
         sorted_as: t.sortedAs,
-        size: t.estimates?.size ?? null,
-        fields: t.estimates?.fields ?? null,
-        change: t.estimates?.change ?? null,
+        band_sorted_as: t.bandSortedAs,
+        ...bandOut(t),
         coverage: round(t.coverage),
         vendors_present: vendors.filter((v) => t.present.has(v)),
       })),
@@ -878,9 +1098,9 @@ console.log(
         scope: t.scope,
         effective_scope: t.effectiveScope,
         sorted_as: t.sortedAs,
-        size: t.estimates?.size ?? null,
-        fields: t.estimates?.fields ?? null,
-        change: t.estimates?.change ?? null,
+        band_sorted_as: t.bandSortedAs,
+        built_as: "small entity with only a name, never asked about",
+        ...bandOut(t),
         coverage: round(t.coverage),
         vendors_present: vendors.filter((v) => t.present.has(v)),
       })),
@@ -891,13 +1111,14 @@ console.log(
         .filter((q) => q.settled)
         .map((q) => ({
           about: q.thing.name,
-          fact: q.best.label,
-          vendors: q.votes.get(q.best.is)!,
+          fact: q.best ? q.best.label : "No such thing in the module",
+          is: q.settledWay,
+          vendors_checked: q.checked,
+          vendors:
+            q.settledWay === "none"
+              ? q.noneVendors
+              : q.votes.get(q.settledWay!)!,
         })),
-      past_the_limit: pastLimit.map((q) => ({
-        ...questionOut(q),
-        answer: q.best.label,
-      })),
       dropped_singletons: droppedSingletons.map((t) => ({
         name: t.name,
         coverage: round(t.coverage),
@@ -907,10 +1128,11 @@ console.log(
         name: t.name,
         kind: t.kind,
         sorted_as: t.sortedAs,
-        size: t.estimates?.size ?? null,
-        fields: t.estimates?.fields ?? null,
-        change: t.estimates?.change ?? null,
+        band_sorted_as: t.bandSortedAs,
+        ...bandOut(t),
+        choices: t.choices,
         classification: t.classification,
+        box: t.inMemory ? boxOf(t) : null,
         in_memory: t.inMemory,
         optional_from_memory: t.optionalFromMemory,
         scope: t.scope,
@@ -929,6 +1151,10 @@ console.log(
         ),
       })),
       variance: {
+        contradiction_rule:
+          "Band and scope rule decides the box; vendor contradiction " +
+          "is noted only, unless the request names the thing, then " +
+          "the request wins over the band sort.",
         memory_only: classified
           .filter((t) => t.inMemory && t.present.size === 0)
           .sort(byName)
@@ -954,7 +1180,7 @@ console.log(
           .filter((t) => t.kinds.size > 1)
           .sort(byName)
           .map((t) => t.name),
-        dropped_questions: droppedQuestions,
+        choices_not_asked_list_or_platform: [...choicesNotAsked].sort(),
       },
       warnings,
     },
