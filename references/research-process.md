@@ -18,14 +18,15 @@ The result is always the same shape:
   built, each answer naming the entities it adds or removes,
   recommended answer first.
 - **Research notes**: the research file, the other names each
-  entity goes by, what was left out and why, and what could not be
+  entity goes by, the neighbors, and what could not be
   confirmed. For whoever checks the research, never for the build.
 
-The research rests on what you know about the leading products,
-one small fact at a time. Search adds what you missed and checks
-the few facts that decide something. A script does all the
-counting, so the same facts always give the same result. A page
-that does not load never removes anything.
+The research starts from what you know about this kind of work:
+the domain, not what vendors sell. The leading products only
+confirm it, one small fact at a time. Search adds what you missed
+and checks the few facts that decide something. A script does all
+the counting, so the same facts always give the same result. A
+page that does not load never removes anything.
 
 Everything goes into one file, `research.json`. After every step,
 run `bun scripts/research.ts research.json`, the script from the
@@ -33,56 +34,75 @@ skill's directory. It refuses a file with errors and names them
 all; otherwise its `status` is the next step. The head of the
 script explains every field.
 
-## 1. List the entities (`entities`)
+## 1. Describe the domain (`domain`)
 
-Start from what you know, before any search. Walk through the work
-from its first step to its last, in the order people do it, and
-list every thing that systems of this kind keep. Add the parts
-often sold separately or left out of simple setups, and everything
-the request names.
+Start from what you know about this kind of work, before any
+search. Describe the domain, not what vendors sell: their products
+reach into neighboring systems and into tools that hold no records
+of this work.
 
-One thing per entry. An order and an invoice are two entities,
-also when some products use one word or one entity for both: the
-vendors' answers show that later. Use the name most products use.
+- **`scope`**: one sentence saying where this work starts and where
+  it ends.
+- **`core`**: the entities without which the work in the request
+  cannot be done, in the order of the work.
+- **`parts`**: optional parts of this same work that some companies
+  do without. Give each the short name people use for it and the
+  entities it adds.
+- **`neighbors`**: related work that belongs to another system. It
+  is named, not built.
 
-Who is responsible for something is an entity, even though the
-people are users: the owner of an account, the team on a project.
-Not entities: notes, comments, tasks, files, user accounts,
-reports and custom fields, the platform has them; fields, names of
-states, and whether old values are kept, `use-semantius` decides
-those.
+An entity is something the people doing this work create records
+of and work on. One thing per entry: an order and an invoice are
+two entities, also when some products use one word or one entity
+for both. Who is responsible for something is an entity, even
+though the people are users: the owner of an account, the team on
+a project.
+
+Not entities: websites, channels for sending or publishing, tools,
+automation and reports hold no records of this work; notes,
+comments, tasks, files, user accounts and custom fields, the
+platform has them; fields, names of states, and whether old values
+are kept, `use-semantius` decides those.
 
 ```json
 {
+  "scope": "From a first contact with a prospect to a won or lost deal.",
   "request": { "track our deals": "Deal", "move them to a close": "Sales stage" },
   "main": "Sales stage",
-  "entities": [
+  "core": [
     { "name": "Account", "type": "record" },
     { "name": "Contact", "type": "record" },
     { "name": "Deal", "type": "record" },
     { "name": "Sales stage", "type": "record", "setup": true, "template_name": "Pipeline", "ways": ["once", "template"] },
-    { "name": "Quote", "type": "record", "part_of": "Deal" },
     { "name": "Lost reason", "type": "list" }
-  ]
+  ],
+  "parts": [
+    { "name": "Quotes", "entities": ["Quote", "Quote line"] },
+    { "name": "Sales targets", "entities": ["Sales target"] }
+  ],
+  "neighbors": ["Order processing", "Invoicing", "Customer support"]
 }
 ```
+
+For every core entity:
 
 - `type`: `record`, or `list` for a short list of values other
   entities pick from: reasons, sources, categories.
 - `setup`: true for what is set up first and then used many times:
   stages, scoring criteria, question sets. `template_name` is what
   a reusable set of them is called.
-- `part_of`: the entity it makes no sense without.
-- `request` covers the request word by word: what is tracked, what
-  is known about it, who is involved, and what is decided.
-- `main` is the one entity the user's goal turns on: the sales
-  stages in a CRM, the approval steps in purchasing.
 - `ways`: only for the main entity (at least two) and for what the
   request names: the ways systems of this kind really handle it,
   in the words of step 2. They make sure the user is asked about
   it, whatever the vendors turn out to do.
 
-## 2. Name the vendors and say what each does (`vendors`, `check_vendors`, `from_knowledge`)
+`request` covers the request word by word: what is tracked, what
+is known about it, who is involved, and what is decided. What the
+request names is core. `main` is the one core entity the user's
+goal turns on: the sales stages in a CRM, the approval steps in
+purchasing.
+
+## 2. Let the vendors confirm it (`vendors`, `check_vendors`, `from_knowledge`)
 
 Name five to six leading products for the domain in `vendors`,
 from what you know: from the market segment the request names;
@@ -98,24 +118,30 @@ name, and replace a product that is gone. When two products share
 one owner, keep both only when their models genuinely differ.
 
 Then say what each vendor does (`from_knowledge`). Take one vendor
-at a time and answer every entity for it with one word, from what
-you know, before any search:
+at a time, from what you know, before any search.
+
+In its `answers`, one word for every core entity:
 
 | Word | The vendor has it as |
 |---|---|
 | `own` | an entity of its own |
 | `field` | a value or fields on another entity |
-| `same as X` | one entity together with entity X |
+| `same as X` | one entity together with core entity X |
 | `once` | set up once for everyone |
 | `template` | set up in templates that are picked or copied |
 | `each` | set up separately each time |
-| `addon` | only an add-on, a higher plan or a separate product |
 | `no` | nothing: it does not have it |
 | `unsure` | you do not know |
 
 Setup entities take `once`, `template`, `each` or `field`; the
-others take `own`, `field` or `same as X`. Give your best
-knowledge; `unsure` is only for what you really do not know.
+others take `own`, `field` or `same as X`.
+
+In its `parts`, for every part: `included` (in the basic product),
+`addon` (an add-on, a higher plan or a separate product), `no` or
+`unsure`.
+
+Give your best knowledge; `unsure` is only for what you really do
+not know.
 
 ```json
 {
@@ -123,37 +149,53 @@ knowledge; `unsure` is only for what you really do not know.
     {
       "name": "Product A",
       "url": "https://...",
-      "answers": { "Account": "own", "Contact": "same as Account", "Deal": "own", "Sales stage": "template", "Quote": "addon", "Lost reason": "field" }
+      "answers": { "Account": "own", "Contact": "same as Account", "Deal": "own", "Sales stage": "template", "Lost reason": "field" },
+      "parts": { "Quotes": "addon", "Sales targets": "included" }
     }
   ]
 }
 ```
 
-## 3. Let search add and check (`object_lists`, `verify`)
+## 3. Let search add and check (`object_lists`, `review_details`, `verify`)
 
 **`object_lists`.** For at least three vendors, read the page that
 lists the product's objects: the index of its API reference, its
 data model page, or its list of modules. Try `llms.txt` on the
 product's developer site: it lists every page. Ask for every
 object name on the page, not for a summary. Enter them in the
-vendor's `objects`, each with the entity it belongs to, or
-`platform` or `detail`, and the page as `objects_url`. An object
-that fits no entity is an entity the list misses: add it to
-`entities`, and the script asks what every vendor does with it.
+vendor's `objects`, and the page as `objects_url`. Each object is
+one of:
+
+- an entity of core or of a part: enter its name;
+- an entity the domain misses, because people in this work create
+  records of it: add it to `core` or to a part, also a new part,
+  and enter its name. The script then asks what every vendor does
+  with it;
+- `neighbor`: it belongs to a neighboring system;
+- `platform`: user accounts, webhooks, custom fields, notes, files,
+  tasks;
+- `detail`: a field, a setting or an action.
+
 When no such page can be read, say what you tried in
 `no_object_list`.
+
+**`review_details`.** The script hands back every object filed as
+a detail. Take each one alone and ask: do the people doing this
+work create these as records of their own? Enter the answer in
+`details_reviewed`: the entity's name, after adding it to core or
+a part, or `neighbor`, `platform` or `detail`.
 
 **`verify`.** The script names the few answers that decide
 something: the main entity for every vendor, and every vendor that
 stands alone against the others. Take them one at a time, each
-with its own search: the vendor's name and the words its help page
-would use. Read the official page before you answer, and enter the
-result in the vendor's `checked`:
+with its own search: the vendor's name and the words its help or
+pricing page would use. Read the official page before you answer,
+and enter the result in the vendor's `checked`:
 
 ```json
 "checked": {
   "Sales stage": { "answer": "template", "url": "https://..." },
-  "Quote": { "searched": "Product A quotes add-on; pricing page, help page on quotes" }
+  "Quotes": { "searched": "Product A quotes add-on; pricing page, help page on quotes" }
 }
 ```
 
@@ -168,37 +210,30 @@ open only addresses from a search result or from a page you read.
 
 ## 4. Take the result (`done`)
 
-The script counts what the vendors do:
+The script puts it together:
 
-- **In the entity list:** what every vendor has as standard, what
-  the request names, and the main entity.
-- **An optional part:** what some vendors lack or sell separately.
-  The user is asked which ones they want, all in one question.
-  One is recommended when only a single vendor lacks it.
-- **Left out:** what fewer than two vendors have.
-- **A question:** where vendors handle an entity in different
+- **The entity list:** the core entities, and the entities of the
+  parts that are recommended.
+- **The optional parts:** every part is offered to the user, all in
+  one question, with the vendors that include it, sell it
+  separately or lack it. One is recommended when every vendor
+  includes it.
+- **A question:** where vendors handle a core entity in different
   ways. The main entity comes first, then what the request names,
   then the closest splits. The recommended answer is what most
   vendors do. Evenly split, it is the most flexible way for the
   main entity and the one with the fewest entities for the rest.
+- **The neighbors:** named to the user as not part of this module.
 
-It returns:
-
-- `question_count`: how many decisions the user is asked, with the
-  optional parts counted as one.
-- `entities_when_recommended`: the entity list.
-- `parts_question`: the optional parts, with the vendors that have
-  each.
-- `questions`: each with its answers, the entities an answer needs,
-  and the vendors that do it that way.
-- `kept_as_fields`, `left_out`, `past_the_limit`,
-  `parts_not_offered`: for the research notes; the last three are
-  named to the user in one line each.
+It returns `question_count` (the optional parts count as one),
+`entities_when_recommended`, `parts_question`, `questions`,
+`neighbors`, and for the research notes `kept_as_fields` and
+`past_the_limit`.
 
 Take the result as it is: never add, drop or reorder a question,
 and never change a recommendation. When something looks wrong, an
-answer in the file is wrong: correct it, with a page in `checked`,
-and run the script again.
+entry in the file is wrong: correct it, with a page in `checked`
+where it is a vendor's answer, and run the script again.
 
 Entities are called entities everywhere, never records, in
 anything the user reads. Check that a name is a term people

@@ -108,8 +108,8 @@ other question tool or picker your agent has is fine to use.
    model revisited. No hit: continue to research; the overlap
    check runs again in step 6 with the researched entities.
 4. **Research.** Read `references/research-process.md` in this
-   skill's directory and follow it in full: listing the entities,
-   saying what each leading product does, letting search add and
+   skill's directory and follow it in full: describing the domain,
+   letting the leading products confirm it, letting search add and
    check, the script's result, draft and review rules all live
    there, in one place. Intake specifics the
    reference does not carry: products the user named in step 2 are
@@ -121,11 +121,11 @@ other question tool or picker your agent has is fine to use.
    in step 7, each with its own context. Offer the full table
    with sources in one line for anyone who wants to check the
    research; do not force it on users who only want the
-   decisions. Name in one line each, when there are any: what
-   was left out because fewer than two products have it, which
-   optional parts are possible but not offered, which choices
-   follow what most products do without a question, and what the
-   research could not verify, plainly, as limits, not as flaws. A
+   decisions. Name in one line each, when there are any: the
+   neighboring systems that are not part of this module, which
+   choices follow what most products do without a question, and
+   what the research could not verify, plainly, as limits, not as
+   flaws. A
    user who wants to decide one of these gets it as a decision.
 6. **Module-exists check.** Tell the user "Checking your instance
    for an existing module…". Then, from this skill's directory,
