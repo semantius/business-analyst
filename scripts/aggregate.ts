@@ -4,7 +4,8 @@
 // The research paths each write one section of research.json and
 // never edit another path's section:
 //   request               what the user asked, and the things it names
-//   memory_entities       things from model memory, before any search
+//   memory_entities       things from model memory, before any search,
+//                         each with size, fields and change estimates
 //   memory_vendors        vendors from model memory, before any search
 //   vendor_verification   search check: each vendor still exists?
 //   vendor_entities       one entry per vendor, from that vendor's own
@@ -27,8 +28,21 @@
 //   part    present in at least 20% of vendors, or in memory
 //   dropped present in no vendor, not in memory, not request-named,
 //           or a vendor-only singleton under 20% coverage
-//   list    every vendor that has it keeps it as a list of values,
-//           never an entity, whatever its coverage
+//   list    a memory thing the estimate rule sorts as a list, or a
+//           vendor-only thing every vendor keeps as a list of values
+//   platform a memory thing the estimate rule sorts as a label or
+//           platform feature, or a vendor-only platform thing
+//
+// Estimate rule for memory things, replacing vendor kind judgment:
+//   list     size few or tens, no fields of its own, new values
+//            rarely or monthly
+//   platform size hundreds or thousands, no fields of its own:
+//            the tag case, a label, not a domain entity, not a list
+//   entity   everything else
+// Vendor kinds no longer sort memory things. They confirm or
+// contradict the estimate rule, and disagreement is reported in
+// variance as kind_confirmed and kind_contradicted. Vendor-only
+// things have no estimates and keep kind sorting.
 // A part is recommended when coverage is at least 40%.
 // Coverage counts verified vendors only. A vendor that verification
 // dropped contributes nothing, and is named in the variance report.
@@ -45,6 +59,8 @@ const MIN_AGREE = 3;
 // From most to least flexible. Decides an even split on the main thing.
 const WAYS = ["template", "each", "own", "once", "with", "field"];
 const KINDS = ["entity", "list", "platform", "detail"];
+const SIZES = ["few", "tens", "hundreds", "thousands"];
+const CHANGES = ["rarely", "monthly", "daily", "constantly"];
 
 type Obj = Record<string, unknown>;
 
@@ -133,10 +149,43 @@ const mainName =
     : undefined;
 
 // Memory paths.
-const memoryEntities = arr("memory_entities").map((o, i) => ({
-  name: str(o, "name", `memory_entities entry ${i + 1}`),
-  optional: bool(o, "optional", `memory_entities entry ${i + 1}`),
-}));
+type Estimates = { size: string; fields: string[]; change: string };
+const memoryEntities = arr("memory_entities").map((o, i) => {
+  const at = `memory_entities entry ${i + 1}`;
+  const name = str(o, "name", at);
+  const namedAt = name ? `${at} ("${name}")` : at;
+  // Estimates are required. A file written before they existed is
+  // an error naming what is missing, never silently sorted by
+  // vendor kinds again.
+  let size = "";
+  if (!("size" in o)) err(`${namedAt}: missing estimate "size".`);
+  else if (typeof o.size === "string" && SIZES.includes(low(o.size)))
+    size = low(o.size);
+  else err(`${namedAt}: "size" must be one of ${SIZES.join(", ")}.`);
+  let change = "";
+  if (!("change" in o)) err(`${namedAt}: missing estimate "change".`);
+  else if (typeof o.change === "string" && CHANGES.includes(low(o.change)))
+    change = low(o.change);
+  else err(`${namedAt}: "change" must be one of ${CHANGES.join(", ")}.`);
+  const fields: string[] = [];
+  if (!("fields" in o)) err(`${namedAt}: missing estimate "fields".`);
+  else if (!Array.isArray(o.fields))
+    err(`${namedAt}: "fields" must be an array of field names.`);
+  else {
+    for (const f of o.fields) {
+      if (typeof f === "string" && f.trim()) {
+        if (fields.some((x) => key(x) === key(f)))
+          err(`${namedAt}: "fields" lists "${f.trim()}" twice.`);
+        else fields.push(f.trim());
+      } else err(`${namedAt}: every "fields" entry must be a non-empty string.`);
+    }
+  }
+  return {
+    name,
+    optional: bool(o, "optional", at),
+    estimates: { size, fields, change } as Estimates,
+  };
+});
 const memoryVendors = arr("memory_vendors").map((o, i) =>
   str(o, "name", `memory_vendors entry ${i + 1}`),
 );
@@ -361,6 +410,8 @@ type Thing = {
   requestOrder: number;
   present: Set<string>;
   kinds: Set<string>;
+  vendorKinds: Map<string, Set<string>>;
+  estimates: Estimates | null;
   objectNames: Map<string, string[]>;
 };
 const things = new Map<string, Thing>();
@@ -377,6 +428,8 @@ const thingFor = (name: string, priority: number): Thing => {
       requestOrder: Number.MAX_SAFE_INTEGER,
       present: new Set(),
       kinds: new Set(),
+      vendorKinds: new Map(),
+      estimates: null,
       objectNames: new Map(),
     };
     things.set(k, t);
@@ -395,19 +448,29 @@ for (const e of memoryEntities) {
   const t = thingFor(e.name, 1);
   t.inMemory = true;
   t.optionalFromMemory = e.optional;
+  t.estimates = e.estimates;
 }
 for (const entry of vendorEntities) {
   for (const o of entry.objects) {
     if (o.kind === "platform" || o.kind === "detail") {
       // Platform and detail objects are not things. A mapped thing
       // name on one is kept in the union so it can be reported,
-      // but it never counts as presence.
-      if (o.thing) thingFor(o.thing, 2);
+      // but it never counts as presence. Its kind still counts as
+      // vendor evidence about that thing, for the kind check.
+      if (o.thing) {
+        const t = thingFor(o.thing, 2);
+        const vk = t.vendorKinds.get(entry.vendor) ?? new Set<string>();
+        vk.add(o.kind);
+        t.vendorKinds.set(entry.vendor, vk);
+      }
       continue;
     }
     const t = thingFor(o.thing ?? o.object, o.thing ? 2 : 3);
     t.present.add(entry.vendor);
     t.kinds.add(o.kind);
+    const vk = t.vendorKinds.get(entry.vendor) ?? new Set<string>();
+    vk.add(o.kind);
+    t.vendorKinds.set(entry.vendor, vk);
     const names = t.objectNames.get(entry.vendor) ?? [];
     if (!names.includes(o.object)) names.push(o.object);
     t.objectNames.set(entry.vendor, names);
@@ -420,10 +483,21 @@ const coverage = (t: Thing): number =>
   vendors.length === 0 ? 0 : t.present.size / vendors.length;
 const kindOf = (t: Thing): string =>
   t.kinds.has("entity") ? "entity" : t.kinds.has("list") ? "list" : "entity";
+// The estimate rule. Memory things only; vendor-only and
+// request-only things have no estimates and keep kind sorting.
+const sortedAsOf = (t: Thing): "entity" | "list" | "platform" => {
+  const e = t.estimates;
+  if (!e) return kindOf(t) === "list" ? "list" : "entity";
+  if (e.fields.length > 0) return "entity";
+  if (e.size === "hundreds" || e.size === "thousands") return "platform";
+  if (e.change === "rarely" || e.change === "monthly") return "list";
+  return "entity";
+};
 type Classified = Thing & {
   kind: string;
+  sortedAs: "entity" | "list" | "platform";
   coverage: number;
-  classification: "core" | "part" | "list" | "dropped";
+  classification: "core" | "part" | "list" | "platform" | "dropped";
   recommendedPart: boolean;
   optionalChecked: number;
   optionalVerified: number;
@@ -431,8 +505,10 @@ type Classified = Thing & {
 const classified: Classified[] = [...things.values()].map((t) => {
   const cov = coverage(t);
   const kind = kindOf(t);
+  const sortedAs = sortedAsOf(t);
   let classification: Classified["classification"];
-  if (kind === "list") classification = "list";
+  if (sortedAs === "list") classification = "list";
+  else if (sortedAs === "platform") classification = "platform";
   else if (t.requestNamed || cov >= CORE_COVERAGE) classification = "core";
   else if (cov >= PART_COVERAGE || t.inMemory) classification = "part";
   else classification = "dropped";
@@ -442,6 +518,7 @@ const classified: Classified[] = [...things.values()].map((t) => {
   return {
     ...t,
     kind,
+    sortedAs,
     coverage: cov,
     classification,
     recommendedPart:
@@ -463,6 +540,9 @@ const parts = classified
       byName(a, b),
   );
 const lists = classified.filter((t) => t.classification === "list").sort(byName);
+const platform = classified
+  .filter((t) => t.classification === "platform")
+  .sort(byName);
 const dropped = classified
   .filter((t) => t.classification === "dropped")
   .sort(byName);
@@ -521,7 +601,11 @@ for (const entry of waysSection) {
     );
     continue;
   }
-  if (thing.classification === "dropped") {
+  if (
+    thing.classification === "dropped" ||
+    thing.classification === "list" ||
+    thing.classification === "platform"
+  ) {
     droppedQuestions.push(thing.name);
     continue;
   }
@@ -623,6 +707,38 @@ const optionalSurprises = classified
     sold_apart_or_left_out: t.optionalVerified,
   }));
 
+// Kind check: vendor kinds against the estimate rule, memory
+// things only. Detail objects are fields or settings, not a kind
+// claim, so they neither confirm nor contradict. A thing can be
+// in both lists when vendors split.
+const kindConfirmed: { thing: string; sorted_as: string; vendors: string[] }[] =
+  [];
+const kindContradicted: {
+  thing: string;
+  sorted_as: string;
+  vendor_kinds: Record<string, string[]>;
+}[] = [];
+for (const t of [...classified].filter((x) => x.inMemory).sort(byName)) {
+  const agreeing: string[] = [];
+  const disagreeing: Record<string, string[]> = {};
+  for (const v of vendors) {
+    const kinds = [...(t.vendorKinds.get(v) ?? [])].filter(
+      (k) => k !== "detail",
+    );
+    if (kinds.length === 0) continue;
+    if (kinds.every((k) => k === t.sortedAs)) agreeing.push(v);
+    else disagreeing[v] = kinds.sort();
+  }
+  if (agreeing.length > 0)
+    kindConfirmed.push({ thing: t.name, sorted_as: t.sortedAs, vendors: agreeing });
+  if (Object.keys(disagreeing).length > 0)
+    kindContradicted.push({
+      thing: t.name,
+      sorted_as: t.sortedAs,
+      vendor_kinds: disagreeing,
+    });
+}
+
 console.log(
   JSON.stringify(
     {
@@ -634,6 +750,19 @@ console.log(
       entities_when_recommended: entitiesWhenRecommended,
       lists: lists.map((t) => ({
         name: t.name,
+        sorted_as: t.sortedAs,
+        size: t.estimates?.size ?? null,
+        fields: t.estimates?.fields ?? null,
+        change: t.estimates?.change ?? null,
+        coverage: round(t.coverage),
+        vendors_present: vendors.filter((v) => t.present.has(v)),
+      })),
+      platform: platform.map((t) => ({
+        name: t.name,
+        sorted_as: t.sortedAs,
+        size: t.estimates?.size ?? null,
+        fields: t.estimates?.fields ?? null,
+        change: t.estimates?.change ?? null,
         coverage: round(t.coverage),
         vendors_present: vendors.filter((v) => t.present.has(v)),
       })),
@@ -664,6 +793,10 @@ console.log(
       things: [...classified].sort(byName).map((t) => ({
         name: t.name,
         kind: t.kind,
+        sorted_as: t.sortedAs,
+        size: t.estimates?.size ?? null,
+        fields: t.estimates?.fields ?? null,
+        change: t.estimates?.change ?? null,
         classification: t.classification,
         in_memory: t.inMemory,
         optional_from_memory: t.optionalFromMemory,
@@ -695,6 +828,8 @@ console.log(
         optional_claims: optionalClaims,
         optional_surprises: optionalSurprises,
         vendors_dropped_by_verification: droppedVendors,
+        kind_confirmed: kindConfirmed,
+        kind_contradicted: kindContradicted,
         mixed_kinds: classified
           .filter((t) => t.kinds.size > 1)
           .sort(byName)

@@ -73,10 +73,32 @@ Not things: notes, comments, tasks, files, user accounts, reports
 and custom fields, the platform has them; fields, names of states,
 and whether old values are kept, `use-semantius` decides those.
 
-Each entry: `name`, and `optional`: true when you believe some
-systems leave it out or sell it apart, false otherwise. That
-belief is a claim. Path 4 verifies it, and the aggregate reports
-whether it held.
+Each entry: `name`, `optional`, and three estimates. `optional`
+is true when you believe some systems leave it out or sell it
+apart, false otherwise. That belief is a claim. Path 4 verifies
+it, and the aggregate reports whether it held.
+
+The estimates say what kind of thing it is, judged for a
+mid-sized organization, before any search:
+
+- `size`: how many different values exist. `few`, `tens`,
+  `hundreds` or `thousands`. Source: few. Department: tens.
+  Tag: hundreds. Candidate: thousands.
+- `fields`: the common fields each value carries beyond a name,
+  empty when none. Location carries address and city. Source
+  carries nothing. Candidate carries email and phone.
+- `change`: how often new values appear. `rarely`, `monthly`,
+  `daily` or `constantly`. Source changes rarely, Tag daily,
+  Application constantly.
+
+The aggregate sorts memory things by a fixed rule over these
+estimates (section 6), so list versus entity is an estimate made
+once, in the path that measured stable, not a judgment remade
+per vendor page. Estimates are defaults the user sees, not
+silent facts: a specific company can differ, and the build
+hands them over as size, common fields and change frequency,
+which tell use-semantius sample volume, first fields, and who
+may add values.
 
 **`memory_vendors`**: five to six leading products for the
 domain, from the market segment the request names; when it names
@@ -130,6 +152,13 @@ An object that fits no memory thing is a vendor-only thing. Map
 it to null and let aggregation name it. Do not add it to
 `memory_entities`; that section is what memory said before
 search, and rewriting it hides the disagreement.
+
+For memory things, `kind` is a check, not the sorter. The
+estimate rule sorts them; vendor kinds confirm or contradict
+that sorting, and the aggregate reports both. Record the kind
+the vendor page shows, even when it disagrees with the
+estimates. Vendor-only things have no estimates, so their kind
+still sorts them.
 
 ## 4. Verify the optional claims
 
@@ -185,11 +214,23 @@ and refuses a broken file. Then it aggregates by fixed rules:
 - Things: the union of memory, vendor paths and the request.
   Coverage is the share of verified vendors that keep the thing
   as an entity or a list.
+- Sorting, memory things, by the estimate rule: list when size
+  is few or tens, fields empty, change rarely or monthly;
+  platform when size is hundreds or thousands and fields empty,
+  the tag case, a label or platform feature, not a domain
+  entity and not a list; entity otherwise. Vendor-only things
+  keep kind sorting. Lists and platform things are separate
+  sections and never count as entities.
 - Core: request-named, or coverage at least 60%. Part: coverage
   at least 20%, or in memory. Recommended part: coverage at
   least 40%. Dropped: no vendor has it and neither memory nor
   the request named it, or a vendor-only singleton under 20%.
-  List-kind things are lists, never entities.
+  Sorting runs first: a list or platform thing is never core
+  or part, whatever its coverage.
+- Every thing in the result carries `size`, `fields`, `change`
+  and `sorted_as`, null estimates for vendor-only things. This
+  is the handoff to the build: sample volume, first fields,
+  permission shape.
 - `entities_when_recommended`: core entities plus recommended
   parts, request order first, then coverage, then name.
 - `parts_question`: the parts, with recommended marks and
@@ -204,8 +245,10 @@ and refuses a broken file. Then it aggregates by fixed rules:
 - `variance`: where the sources disagree. Memory-only things,
   vendor-only things, optional claims confirmed, contradicted,
   mixed or unverified, vendors dropped by verification, mixed
-  kinds. Read this before drafting. It is the research telling
-  you where it does not agree with itself.
+  kinds, and `kind_confirmed` / `kind_contradicted`: vendor
+  kinds against the estimate rule, per memory thing. Read this
+  before drafting. It is the research telling you where it does
+  not agree with itself.
 
 Take the result as it is: never add, drop or reorder a question,
 and never change a recommendation. When something looks wrong, a
@@ -222,7 +265,9 @@ failure, however logical it reads.
 - Entities: `entities_when_recommended`, the scope under
   recommended answers. The recommended answer of each decision
   defines this list; an entity a recommended answer removes is not
-  in it, an entity it adds is.
+  in it, an entity it adds is. Lists and platform things are
+  named as what they are, with their estimates, never padded
+  into the entity list.
 - Similar products: the verified vendors, five is fine. The
   line fixes which products every run follows, the ones the notes
   and decisions were researched against. Trademark names are

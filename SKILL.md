@@ -127,8 +127,10 @@ other question tool or picker your agent has is fine to use.
    products checked do the same", one short line each. Then the
    variance report, in plain words, one line each when there are
    any: things only memory named and no product has, things only
-   products have that memory never named, and optional claims
-   the check contradicted. Then name in
+   products have that memory never named, optional claims
+   the check contradicted, and things products keep differently
+   from the size, fields and change estimates, lists or labels
+   where the estimate said entity, or the reverse. Then name in
    one line each, when there are any: what else was settled without
    asking, which optional parts are possible but not offered, and
    what the research could not verify, plainly, as limits, not as
@@ -234,7 +236,12 @@ other question tool or picker your agent has is fine to use.
    confirmed in step 2, exactly that name and slug, with the
    entity list adjusted by the decision answers, the model notes
    and the similar products line handed over as the decided
-   scope. Confirm that list with the user as yes, or add, drop
+   scope. Hand over each entity's estimates with it: size,
+   common fields and change frequency from the aggregate result,
+   plus the lists and platform things as lists and labels, not
+   entities. Estimates are defaults, not facts: they set sample
+   volume, first fields and who may add values, and the user's
+   answers override them. Confirm that list with the user as yes, or add, drop
    or rename. Never ask all-entities versus core-entities; that
    re-decides scope the answers already settled.
    The list is the only recap. Do not repeat the decision answers,
