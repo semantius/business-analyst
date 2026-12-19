@@ -43,11 +43,12 @@ of this work.
 
 - **`scope`**: one sentence saying where this work starts and where
   it ends.
-- **`core`**: the entities without which the work in the request
-  cannot be done, in the order of the work.
-- **`parts`**: optional parts of this same work that some companies
-  do without. Give each the short name people use for it and the
-  entities it adds.
+- **`features`**: what the work consists of. Exactly one feature is
+  the core, marked `"core": true`: the entities without which the
+  work in the request cannot be done, in the order of the work.
+  The others are optional features of this same work that some
+  companies do without. Give each the short name people use for
+  it. Every entity belongs to exactly one feature.
 - **`neighbors`**: related work that belongs to another system. It
   is named, not built.
 
@@ -69,25 +70,38 @@ are kept, `use-semantius` decides those.
   "scope": "From a first contact with a prospect to a won or lost deal.",
   "request": { "track our deals": "Deal", "move them to a close": "Sales stage" },
   "main": "Sales stage",
-  "core": [
-    { "name": "Account", "type": "record" },
-    { "name": "Contact", "type": "record" },
-    { "name": "Deal", "type": "record" },
-    { "name": "Sales stage", "type": "record", "setup": true, "template_name": "Pipeline", "ways": ["once", "template"] },
-    { "name": "Lost reason", "type": "list" }
-  ],
-  "parts": [
-    { "name": "Quotes", "entities": ["Quote", "Quote line"] },
-    { "name": "Sales targets", "entities": ["Sales target"] }
+  "features": [
+    {
+      "name": "Core", "core": true,
+      "entities": [
+        { "name": "Account", "type": "record" },
+        { "name": "Contact", "type": "record" },
+        { "name": "Deal", "type": "record" },
+        { "name": "Sales stage", "type": "record", "setup": true, "template_name": "Pipeline", "ways": ["once", "template"] },
+        { "name": "Lost reason", "type": "list" }
+      ]
+    },
+    {
+      "name": "Quotes",
+      "entities": [
+        { "name": "Quote", "type": "record" },
+        { "name": "Quote line", "type": "record" }
+      ]
+    },
+    {
+      "name": "Sales targets",
+      "entities": [{ "name": "Sales target", "type": "record" }]
+    }
   ],
   "neighbors": ["Order processing", "Invoicing", "Customer support"]
 }
 ```
 
-For every core entity:
+For every entity, `type`: `record`, or `list` for a short list of
+values other entities pick from: reasons, sources, categories.
 
-- `type`: `record`, or `list` for a short list of values other
-  entities pick from: reasons, sources, categories.
+For core entities also:
+
 - `setup`: true for what is set up first and then used many times:
   stages, scoring criteria, question sets. `template_name` is what
   a reusable set of them is called.
@@ -98,7 +112,8 @@ For every core entity:
 
 `request` covers the request word by word: what is tracked, what
 is known about it, who is involved, and what is decided. What the
-request names is core. `main` is the one core entity the user's
+request names belongs in the core feature. `main` is the one core
+entity the user's
 goal turns on: the sales stages in a CRM, the approval steps in
 purchasing.
 
@@ -136,9 +151,9 @@ In its `answers`, one word for every core entity:
 Setup entities take `once`, `template`, `each` or `field`; the
 others take `own`, `field` or `same as X`.
 
-In its `parts`, for every part: `included` (in the basic product),
-`addon` (an add-on, a higher plan or a separate product), `no` or
-`unsure`.
+In its `features`, for every optional feature: `included` (in the
+basic product), `addon` (an add-on, a higher plan or a separate
+product), `no` or `unsure`.
 
 Give your best knowledge; `unsure` is only for what you really do
 not know.
@@ -150,7 +165,7 @@ not know.
       "name": "Product A",
       "url": "https://...",
       "answers": { "Account": "own", "Contact": "same as Account", "Deal": "own", "Sales stage": "template", "Lost reason": "field" },
-      "parts": { "Quotes": "addon", "Sales targets": "included" }
+      "features": { "Quotes": "addon", "Sales targets": "included" }
     }
   ]
 }
@@ -166,11 +181,11 @@ object name on the page, not for a summary. Enter them in the
 vendor's `objects`, and the page as `objects_url`. Each object is
 one of:
 
-- an entity of core or of a part: enter its name;
+- an entity of a feature: enter its name;
 - an entity the domain misses, because people in this work create
-  records of it: add it to `core` or to a part, also a new part,
-  and enter its name. The script then asks what every vendor does
-  with it;
+  records of it: add it to the core feature or to an optional one,
+  also a new one, and enter its name. The script then asks what
+  every vendor does with it;
 - `neighbor`: it belongs to a neighboring system;
 - `platform`: user accounts, webhooks, custom fields, notes, files,
   tasks;
@@ -182,8 +197,8 @@ When no such page can be read, say what you tried in
 **`review_details`.** The script hands back every object filed as
 a detail. Take each one alone and ask: do the people doing this
 work create these as records of their own? Enter the answer in
-`details_reviewed`: the entity's name, after adding it to core or
-a part, or `neighbor`, `platform` or `detail`.
+`details_reviewed`: the entity's name, after adding it to a
+feature, or `neighbor`, `platform` or `detail`.
 
 **`verify`.** The script names the few answers that decide
 something: the main entity for every vendor, and every vendor that
@@ -213,11 +228,11 @@ open only addresses from a search result or from a page you read.
 The script puts it together:
 
 - **The entity list:** the core entities, and the entities of the
-  parts that are recommended.
-- **The optional parts:** every part is offered to the user, all in
-  one question, with the vendors that include it, sell it
-  separately or lack it. One is recommended when every vendor
-  includes it.
+  optional features that are recommended.
+- **The optional features:** every one is offered to the user, all
+  in one question, with its entities and the vendors that include
+  it, sell it separately or lack it. One is recommended when every
+  vendor includes it.
 - **A question:** where vendors handle a core entity in different
   ways. The main entity comes first, then what the request names,
   then the closest splits. The recommended answer is what most
@@ -225,8 +240,8 @@ The script puts it together:
   main entity and the one with the fewest entities for the rest.
 - **The neighbors:** named to the user as not part of this module.
 
-It returns `question_count` (the optional parts count as one),
-`entities_when_recommended`, `parts_question`, `questions`,
+It returns `question_count` (the optional features count as one),
+`entities_when_recommended`, `features_question`, `questions`,
 `neighbors`, and for the research notes `kept_as_fields` and
 `past_the_limit`.
 
@@ -255,7 +270,7 @@ failure, however logical it reads.
   never leaves a choice open, never states what a decision answer
   switches on or off, and holds under every answer. Background is
   not a note.
-- Decisions: the optional parts first, as one decision that lists
+- Decisions: the optional features first, as one decision that lists
   them, then `questions` in the script's order. Numbered
   questions, lettered answers a, b, c,
   recommended answer first and marked in line. This is the draft's

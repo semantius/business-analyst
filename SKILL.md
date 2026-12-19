@@ -200,12 +200,12 @@ other question tool or picker your agent has is fine to use.
    prompt asks for ...)". When the products are evenly split, the
    facts say so.
 
-   The optional parts are one decision, asked first, all in one
+   The optional features are one decision, asked first, all in one
    message. Mark only the ones the research recommends, none when
    it recommends none:
 
    ```
-   **Decision 1 of 5: Optional parts**
+   **Decision 1 of 5: Optional features**
 
    Which of these do you need?
 
@@ -218,7 +218,7 @@ other question tool or picker your agent has is fine to use.
    ```
 
    Without a recommended one, leave that word out of the reply
-   line. A later decision that belongs to a part the user did
+   line. A later decision that belongs to a feature the user did
    not choose is skipped, and the count in the next message drops
    with it.
 8. **Build** per use-semantius, as the module name and slug

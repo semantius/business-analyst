@@ -1,14 +1,15 @@
 // Research steps for the business-analyst skill. One JSON file holds the
-// research. The agent describes the domain from what it knows: its core
-// entities, its optional parts and its neighbors. Vendors only confirm:
-// how each handles the core entities, and whether it has each part.
-// This script checks the file, says which step is next, and at the end
-// works out the entity list, the optional parts and the questions.
+// research. The agent describes the domain from what it knows: its
+// features, one of them core and the others optional, the entities of
+// each, and its neighbors. Vendors only confirm: how each handles the
+// core entities, and whether it has each optional feature. This script
+// checks the file, says which step is next, and at the end works out the
+// entity list, the optional features and the questions.
 //
 // Usage: bun scripts/research.ts <research.json>
 // Output: JSON on stdout. "status" is the next step:
-//   domain          fill in "scope", "core", "parts", "neighbors",
-//                   "request" and "main"
+//   domain          fill in "scope", "features", "neighbors", "request"
+//                   and "main"
 //   vendors         name five to six leading products
 //   check_vendors   confirm each vendor by search, enter its "url"
 //   from_knowledge  say what each vendor does, from memory
@@ -23,8 +24,11 @@
 //   request    { "<words of the request>": "<core entity>" }, one for
 //              everything the request names
 //   main       the core entity the user's goal turns on
-//   core       the entities the work cannot be done without, in the
-//              order of the work:
+//   features   [{ "name", "core", "entities": [...] }]. Exactly one has
+//              "core": true: the entities the work cannot be done
+//              without, in the order of the work. The others are
+//              optional features of this same work that some companies
+//              do without. Every entity is in exactly one feature:
 //     name           one thing, the name people in this work use
 //     type           "record", or "list" (a short list of values other
 //                    records pick from: reasons, sources, categories)
@@ -35,8 +39,6 @@
 //     ways           only for the main entity (at least two) and for
 //                    what the request names: the ways systems of this
 //                    kind really handle it, in the words below
-//   parts      optional parts of this same work that some companies do
-//              without: [{ "name", "entities": ["...", ...] }]
 //   neighbors  related work that belongs to another system: names only
 //   vendors    five to six leading products:
 //     name, url      the product and its official page
@@ -51,7 +53,7 @@
 //                      unsure     not known
 //                    setup entities take once, template, each or field;
 //                    the others take own, field or same as X
-//     parts          { "<part>": "included" | "addon" (an add-on, a
+//     features          { "<feature>": "included" | "addon" (an add-on, a
 //                    higher plan or a separate product) | "no" |
 //                    "unsure" }
 //     objects_url, objects   the page that lists the vendor's objects,
@@ -60,14 +62,14 @@
 //                    tasks), "neighbor" (it belongs to a neighboring
 //                    system) or "detail" (a field, a setting, an action) }
 //     no_object_list what was tried, when no such page can be read
-//     checked        { "<core entity or part>": { "answer", "url" } }
+//     checked        { "<core entity or feature>": { "answer", "url" } }
 //                    when a page shows it, or { "searched": "..." }
 //   details_reviewed  { "<object>": "<entity>", "neighbor", "platform"
 //                    or "detail" } for each object filed as a detail
 
 import { readFileSync } from "node:fs";
 
-// The question about optional parts counts as one of these.
+// The question about optional features counts as one of these.
 const MAX_QUESTIONS = 8;
 const MIN_VENDORS = 4;
 const MIN_OBJECT_LISTS = 3;
@@ -79,13 +81,13 @@ const STATUS = ["included", "addon", "no", "unsure"];
 const BUCKETS = ["platform", "neighbor", "detail"];
 
 type Entity = { name: string; type: string; setup?: boolean; template_name?: string; ways?: string[] };
-type Part = { name: string; entities: string[] };
+type Feature = { name: string; core?: boolean; entities: Entity[] };
 type Check = { answer?: string; url?: string; searched?: string };
 type Vendor = {
   name: string;
   url?: string;
   answers?: Record<string, string>;
-  parts?: Record<string, string>;
+  features?: Record<string, string>;
   objects_url?: string;
   objects?: Record<string, string>;
   no_object_list?: string;
@@ -95,8 +97,7 @@ type Research = {
   scope?: string;
   request?: Record<string, string>;
   main?: string;
-  core?: Entity[];
-  parts?: Part[];
+  features?: Feature[];
   neighbors?: string[];
   vendors?: Vendor[];
   details_reviewed?: Record<string, string>;
@@ -128,43 +129,49 @@ try {
 } catch (e) {
   fail(`Cannot read ${file} as JSON: ${(e as Error).message}`);
 }
-const core = Array.isArray(data.core) ? data.core : [];
-const parts = Array.isArray(data.parts) ? data.parts : [];
+const all = Array.isArray(data.features) ? data.features : [];
+const entitiesOf = (f: Feature | undefined): Entity[] => (Array.isArray(f?.entities) ? f!.entities : []);
+const core = entitiesOf(all.find((f) => f.core));
+const features = all.filter((f) => !f.core);
 const vendors = Array.isArray(data.vendors) ? data.vendors : [];
 
 // Step 1: the domain, from what the agent knows of this kind of work.
-if (core.length === 0) {
+if (all.length === 0) {
   print({
     status: "domain",
-    hint: 'Describe the domain from what you know of this kind of work, not from what vendors sell, before any search: "scope", "core", "parts", "neighbors", "request" and "main".',
+    hint: 'Describe the domain from what you know of this kind of work, not from what vendors sell, before any search: "scope", "features" (one of them core), "neighbors", "request" and "main".',
   });
 }
 if (!low(data.scope)) errors.push(`"scope" is empty: say in one sentence where this work starts and where it ends.`);
-const coreBy = new Map<string, Entity>();
-const partOf = new Map<string, Part>();
-const multi = (name: unknown): boolean => /[,/&]| and | or /i.test(String(name ?? ""));
-for (const e of core) {
-  const at = `"${e.name}"`;
-  if (!key(e.name)) errors.push("A core entity has no name.");
-  if (coreBy.has(key(e.name))) errors.push(`${at} is in core twice.`);
-  coreBy.set(key(e.name), e);
-  if (multi(e.name)) errors.push(`${at} names more than one thing: make one entry for each.`);
-  if (!["record", "list"].includes(low(e.type))) errors.push(`${at}: type must be record or list.`);
-  if (e.setup && low(e.type) === "list") errors.push(`${at}: a list cannot be setup. Make it a record, or drop setup.`);
+if (all.filter((f) => f.core).length !== 1) {
+  errors.push(`Mark exactly one feature with "core": true. It holds the entities the work cannot be done without.`);
 }
-const partBy = new Map<string, Part>();
-for (const p of parts) {
-  const at = `Part "${p.name}"`;
-  if (!key(p.name)) errors.push("A part has no name.");
-  if (partBy.has(key(p.name))) errors.push(`${at} is listed twice.`);
-  partBy.set(key(p.name), p);
-  if (!Array.isArray(p.entities) || p.entities.length === 0) errors.push(`${at}: list the entities it adds, as names.`);
-  for (const n of Array.isArray(p.entities) ? p.entities : []) {
-    if (typeof n !== "string" || !key(n)) errors.push(`${at}: its entities are names, such as "Quote".`);
-    else if (multi(n)) errors.push(`${at}: "${n}" names more than one thing: make one entry for each.`);
-    else if (coreBy.has(key(n))) errors.push(`${at}: "${n}" is already in core. Keep it in one place.`);
-    else if (partOf.has(key(n))) errors.push(`${at}: "${n}" is already in part "${partOf.get(key(n))!.name}". Keep it in one place.`);
-    else partOf.set(key(n), p);
+const coreBy = new Map<string, Entity>();
+const featureOf = new Map<string, Feature>();
+const optionalBy = new Map<string, Feature>();
+const multi = (name: unknown): boolean => /[,/&]| and | or /i.test(String(name ?? ""));
+const featureNames = new Set<string>();
+const placed = new Map<string, string>();
+for (const f of all) {
+  const at = `Feature "${f.name}"`;
+  if (!key(f.name)) errors.push("A feature has no name.");
+  if (featureNames.has(key(f.name))) errors.push(`${at} is listed twice.`);
+  featureNames.add(key(f.name));
+  if (!f.core) optionalBy.set(key(f.name), f);
+  if (entitiesOf(f).length === 0) errors.push(`${at}: list its entities, each as { "name", "type" }.`);
+  for (const e of entitiesOf(f)) {
+    const name = typeof e === "string" ? e : e?.name;
+    if (typeof e === "string" || !key(name)) {
+      errors.push(`${at}: entity "${name ?? ""}" must be { "name", "type" }, with type record or list.`);
+      continue;
+    }
+    if (placed.has(key(name))) errors.push(`"${name}" is in feature "${placed.get(key(name))}" and in "${f.name}". Keep it in one place.`);
+    placed.set(key(name), f.name);
+    if (multi(name)) errors.push(`"${name}" names more than one thing: make one entry for each.`);
+    if (!["record", "list"].includes(low(e.type))) errors.push(`"${name}": type must be record or list.`);
+    if (e.setup && low(e.type) === "list") errors.push(`"${name}": a list cannot be setup. Make it a record, or drop setup.`);
+    if (f.core) coreBy.set(key(name), e);
+    else featureOf.set(key(name), f);
   }
 }
 const find = (name: unknown): Entity | undefined => coreBy.get(key(name));
@@ -198,8 +205,8 @@ if (request.length === 0) errors.push(`"request" is empty: enter everything the 
 for (const [said, name] of request) {
   if (find(name)) continue;
   errors.push(
-    partOf.has(key(name))
-      ? `request: "${said}" points to "${name}", which is in part "${partOf.get(key(name))!.name}". What the request names is core: move it there.`
+    featureOf.has(key(name))
+      ? `request: "${said}" points to "${name}", which is in feature "${featureOf.get(key(name))!.name}". What the request names belongs in the core feature: move it there.`
       : `request: "${said}" points to "${name}", which is not in core. Add it there, or use the right name.`,
   );
 }
@@ -233,13 +240,13 @@ const unanswered = vendors
   .map((v) => ({
     vendor: v.name,
     core: core.filter((e) => !low(entry(v.answers, e.name))).map((e) => e.name),
-    parts: parts.filter((p) => !low(entry(v.parts, p.name))).map((p) => p.name),
+    features: features.filter((p) => !low(entry(v.features, p.name))).map((p) => p.name),
   }))
-  .filter((x) => x.core.length + x.parts.length > 0);
+  .filter((x) => x.core.length + x.features.length > 0);
 if (unanswered.length > 0) {
   print({
     status: "from_knowledge",
-    hint: 'Take one vendor at a time, from what you know, before any search. In its "answers": one word for every core entity listed. In its "parts": whether it has each part listed. Use "unsure" only for what you really do not know.',
+    hint: 'Take one vendor at a time, from what you know, before any search. In its "answers": one word for every core entity listed. In its "features": whether it has each optional feature listed. Use "unsure" only for what you really do not know.',
     words_for_answers: {
       own: "an entity of its own",
       field: "a value or fields on another entity",
@@ -253,7 +260,7 @@ if (unanswered.length > 0) {
     setup_entities_take: [...SCOPES, "field", "no", "unsure"],
     setup_entities: core.filter((e) => e.setup).map((e) => e.name),
     the_others_take: ["own", "field", "same as <core entity>", "no", "unsure"],
-    words_for_parts: {
+    words_for_features: {
       included: "in the basic product",
       addon: "an add-on, a higher plan or a separate product",
       no: "does not have it",
@@ -262,26 +269,26 @@ if (unanswered.length > 0) {
     open: unanswered,
   });
 }
-const known = (name: unknown): boolean => !!find(name) || partOf.has(key(name));
+const known = (name: unknown): boolean => !!find(name) || featureOf.has(key(name));
 for (const v of vendors) {
   for (const [n, value] of Object.entries(v.answers ?? {})) {
     const e = find(n);
     if (!e) errors.push(`${v.name}: answers names "${n}", which is not in core.`);
     else if (!fits(e, parse(value), true)) errors.push(`${v.name}, "${n}": "${value}" must be one of ${[...words(e), "no", "unsure"].join(", ")}.`);
   }
-  for (const [n, value] of Object.entries(v.parts ?? {})) {
-    if (!partBy.has(key(n))) errors.push(`${v.name}: parts names "${n}", which is not a part.`);
-    else if (!STATUS.includes(low(value))) errors.push(`${v.name}, part "${n}": "${value}" must be one of ${STATUS.join(", ")}.`);
+  for (const [n, value] of Object.entries(v.features ?? {})) {
+    if (!optionalBy.has(key(n))) errors.push(`${v.name}: features names "${n}", which is not an optional feature.`);
+    else if (!STATUS.includes(low(value))) errors.push(`${v.name}, feature "${n}": "${value}" must be one of ${STATUS.join(", ")}.`);
   }
   for (const [object, name] of Object.entries(v.objects ?? {})) {
     if (!BUCKETS.includes(low(name)) && !known(name)) {
-      errors.push(`${v.name}, object "${object}": "${name}" is not an entity yet. Add it to core or to a part, or use ${BUCKETS.join(", ")}.`);
+      errors.push(`${v.name}, object "${object}": "${name}" is not an entity yet. Add it to the core feature or to another feature, or use ${BUCKETS.join(", ")}.`);
     }
   }
   if (Object.keys(v.objects ?? {}).length > 0 && !low(v.objects_url)) errors.push(`${v.name}: objects needs objects_url, the page they were read from.`);
   for (const [n, c] of Object.entries(v.checked ?? {})) {
     const e = find(n);
-    if (!e && !partBy.has(key(n))) errors.push(`${v.name}: checked names "${n}", which is neither a core entity nor a part.`);
+    if (!e && !optionalBy.has(key(n))) errors.push(`${v.name}: checked names "${n}", which is neither a core entity nor an optional feature.`);
     else if (low(c?.answer) && e && !fits(e, parse(c.answer), true)) {
       errors.push(`${v.name}, checked "${n}": "${c.answer}" must be one of ${[...words(e), "no", "unsure"].join(", ")}.`);
     } else if (low(c?.answer) && !e && !STATUS.includes(low(c.answer))) {
@@ -292,7 +299,7 @@ for (const v of vendors) {
 }
 for (const [object, name] of Object.entries(data.details_reviewed ?? {})) {
   if (!BUCKETS.includes(low(name)) && !known(name)) {
-    errors.push(`details_reviewed, "${object}": "${name}" is not an entity yet. Add it to core or to a part, or use ${BUCKETS.join(", ")}.`);
+    errors.push(`details_reviewed, "${object}": "${name}" is not an entity yet. Add it to the core feature or to another feature, or use ${BUCKETS.join(", ")}.`);
   }
 }
 stop();
@@ -304,7 +311,7 @@ const read = vendors.filter(hasObjects).length;
 if (read < MIN_OBJECT_LISTS && untried.length > 0) {
   print({
     status: "object_lists",
-    hint: 'Read the page that lists a vendor\'s objects and enter every object in its "objects". An object people in this work create records of, and that fits no entity, is missing: add it to core or to a part. When no such page can be read, say what you tried in "no_object_list".',
+    hint: 'Read the page that lists a vendor\'s objects and enter every object in its "objects". An object people in this work create records of, and that fits no entity, is missing: add it to the core feature or to another feature. When no such page can be read, say what you tried in "no_object_list".',
     still_needed: MIN_OBJECT_LISTS - read,
     vendors: untried.map((v) => v.name),
   });
@@ -325,7 +332,7 @@ const unreviewed = [...details.values()].filter((d) => !reviewed.has(low(d.objec
 if (unreviewed.length > 0) {
   print({
     status: "review_details",
-    hint: 'Take each object alone and enter the answer in "details_reviewed". Do the people doing this work create these as records of their own? Yes: add it as an entity to core or to a part, and enter that entity\'s name. It belongs to a neighboring system: "neighbor". The platform has it: "platform". It really is a field, a setting or an action: "detail".',
+    hint: 'Take each object alone and enter the answer in "details_reviewed". Do the people doing this work create these as records of their own? Yes: add it as an entity to the core feature or to another feature, and enter that entity\'s name. It belongs to a neighboring system: "neighbor". The platform has it: "platform". It really is a field, a setting or an action: "detail".',
     objects: unreviewed,
   });
 }
@@ -336,7 +343,7 @@ const onPage = (v: Vendor, name: string): boolean => {
   return low(c?.url) !== "" && !["", "unsure"].includes(low(c?.answer));
 };
 const answer = (v: Vendor, e: Entity): Parsed => (onPage(v, e.name) ? parse(entry(v.checked, e.name)!.answer)! : parse(entry(v.answers, e.name))!);
-const status = (v: Vendor, p: Part): string => (onPage(v, p.name) ? low(entry(v.checked, p.name)!.answer) : low(entry(v.parts, p.name)));
+const status = (v: Vendor, p: Feature): string => (onPage(v, p.name) ? low(entry(v.checked, p.name)!.answer) : low(entry(v.features, p.name)));
 
 type Way = { is: string; with?: string; meaning: string; entities: string[]; vendors: Vendor[] };
 type Info = { e: Entity; order: number; ways: Way[] };
@@ -406,13 +413,13 @@ const choices = ranked.filter((i) => {
   for (const p of pairs(i)) if (!taken.has(p)) taken.set(p, i);
   return true;
 });
-const room = MAX_QUESTIONS - (parts.length > 0 ? 1 : 0);
+const room = MAX_QUESTIONS - (features.length > 0 ? 1 : 0);
 const asked = choices.slice(0, room);
 
-// Every part is offered. One is recommended when every vendor includes it.
-const count = (p: Part, s: string): Vendor[] => vendors.filter((v) => status(v, p) === s);
-const recommended = (p: Part): boolean => count(p, "addon").length + count(p, "no").length === 0 && count(p, "included").length >= Math.max(2, N - 1);
-const offered = parts
+// Every feature is offered. One is recommended when every vendor includes it.
+const count = (p: Feature, s: string): Vendor[] => vendors.filter((v) => status(v, p) === s);
+const recommended = (p: Feature): boolean => count(p, "addon").length + count(p, "no").length === 0 && count(p, "included").length >= Math.max(2, N - 1);
+const offered = features
   .map((p, order) => ({ p, order }))
   .sort((a, b) => Number(recommended(b.p)) - Number(recommended(a.p)) || count(b.p, "included").length - count(a.p, "included").length || a.order - b.order)
   .map((x) => x.p);
@@ -427,7 +434,7 @@ for (const i of asked) {
   if (decide(i).minority !== 1) continue;
   for (const w of i.ways) if (w !== decide(i).best && w.vendors.length === 1) mark(w.vendors[0], i.e.name, [...words(i.e), "no"]);
 }
-for (const p of parts) {
+for (const p of features) {
   const others = vendors.filter((v) => status(v, p) !== "included");
   if (others.length === 1 && N >= 3) mark(others[0], p.name, STATUS.slice(0, 3));
 }
@@ -436,7 +443,7 @@ if (pending.length > 0) {
   print({
     status: "verify",
     hint: 'Check each one with its own search: the vendor\'s name and the words its help or pricing page would use. A page shows it: enter { "answer", "url" } in the vendor\'s "checked", also when it is not what you knew. No page shows it: enter { "searched": "what you searched and read" }.',
-    verify: pending.map(({ v, name, question }) => ({ vendor: v.name, about: name, known: entry(v.answers, name) ?? entry(v.parts, name), question })),
+    verify: pending.map(({ v, name, question }) => ({ vendor: v.name, about: name, known: entry(v.answers, name) ?? entry(v.features, name), question })),
     warnings,
   });
 }
@@ -455,7 +462,7 @@ for (const i of infos) {
   else if (best.entities.length === 0) asFields.push(i.e.name);
   else best.entities.forEach(add);
 }
-for (const p of offered) if (recommended(p)) p.entities.forEach(add);
+for (const p of offered) if (recommended(p)) p.entities.forEach((e) => add(e.name));
 const names = (list: Vendor[]): string[] => list.map((v) => v.name);
 
 print({
@@ -463,9 +470,10 @@ print({
   question_count: (offered.length > 0 ? 1 : 0) + asked.length,
   scope: data.scope,
   entities_when_recommended: entityList,
-  parts_question: offered.map((p) => ({
-    part: p.name,
-    entities: p.entities,
+  features_question: offered.map((p) => ({
+    feature: p.name,
+    entities: p.entities.map((e) => e.name),
+    lists: p.entities.filter((e) => low(e.type) === "list").map((e) => e.name),
     recommended: recommended(p),
     included_in: names(count(p, "included")),
     sold_separately_by: names(count(p, "addon")),
