@@ -108,9 +108,11 @@ other question tool or picker your agent has is fine to use.
    model revisited. No hit: continue to research; the overlap
    check runs again in step 6 with the researched entities.
 4. **Research.** Read `references/research-process.md` in this
-   skill's directory and follow it in full: listing what could be
-   done, letting the leading products add to it, picking the
-   questions with the script, draft and review rules all live
+   skill's directory and follow it in full: separate paths write
+   separate sections of one `research.json`, memory first, then
+   vendor verification, entities per vendor, optional
+   verification, ways and answers, and `scripts/aggregate.ts`
+   combines them by fixed rules. Draft and review rules live
    there, in one place. Intake specifics the
    reference does not carry: products the user named in step 2 are
    in the research set, and the outcome the user named is the goal
@@ -122,7 +124,11 @@ other question tool or picker your agent has is fine to use.
    with sources in one line for anyone who wants to check the
    research; do not force it on users who only want the
    decisions. List the settled facts under "Settled, because all
-   products checked do the same", one short line each. Then name in
+   products checked do the same", one short line each. Then the
+   variance report, in plain words, one line each when there are
+   any: things only memory named and no product has, things only
+   products have that memory never named, and optional claims
+   the check contradicted. Then name in
    one line each, when there are any: what else was settled without
    asking, which optional parts are possible but not offered, and
    what the research could not verify, plainly, as limits, not as
@@ -138,7 +144,9 @@ other question tool or picker your agent has is fine to use.
    name: extend that module instead of building a twin. Inspect
    existing entities (users, departments, people) and reuse via
    use-semantius deduplication.
-7. **Decisions.** The researched entities decide the scope;
+7. **Decisions.** The decisions are the aggregate result's
+   `parts_question` and `questions`, in that order, unchanged.
+   The researched entities decide the scope;
    fields, lifecycle states, who takes each step, lists and the
    instance comparison are left to use-semantius. Ask only the
    decisions. Do not present relationships, states,
