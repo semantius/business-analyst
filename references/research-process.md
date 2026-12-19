@@ -40,7 +40,7 @@ Path order:
 2. Verify the vendors with search.
 3. For each vendor, build its entities. One vendor at a time,
    isolated: that vendor's pages only.
-4. Verify the optional claims from memory with search.
+4. Verify the optional and scope claims from memory with search.
 5. Ways and vendor answers for the modeling choices.
 6. Aggregate with `bun scripts/aggregate.ts research.json`.
 7. Draft the entry from the aggregate result.
@@ -73,10 +73,34 @@ Not things: notes, comments, tasks, files, user accounts, reports
 and custom fields, the platform has them; fields, names of states,
 and whether old values are kept, `use-semantius` decides those.
 
-Each entry: `name`, `optional`, and three estimates. `optional`
-is true when you believe some systems leave it out or sell it
-apart, false otherwise. That belief is a claim. Path 4 verifies
-it, and the aggregate reports whether it held.
+Each entry: `name`, `optional`, `scope`, and three estimates.
+`optional` is true when you believe some systems leave it out or
+sell it apart, false otherwise. That belief is a claim. Path 4
+verifies it, and the aggregate reports whether it held.
+
+`scope` is the discovery claim: which job the thing belongs to,
+judged from memory before search:
+
+- `module`: the same job as the module being built. Candidate,
+  Application and Job in an ATS.
+- `feature`: an optional capability inside the module, same
+  users and same work, include it or not. Talent pool and Agency
+  in an ATS.
+- `neighbor`: a neighboring job, different work, sometimes sold
+  apart or another product. Sourcing campaign, Background check
+  as an external service, Demographic survey as compliance work,
+  and Onboarding next to an ATS.
+
+Scope module with `optional` true is a conflict: the aggregate
+treats it as a feature and names the conflict. Feature and
+neighbor things normally carry `optional` true. Packaging
+evidence in path 4 checks the scope claim, a neighbor expected
+sold apart or left out, a feature expected included, and the
+aggregate reports confirmation or contradiction. Evidence never
+moves a thing between boxes; scope decides the box, and a
+contradiction is reported for the reader to judge. A request
+that names a neighbor answers its optional-feature decision; it
+does not turn the neighbor into core.
 
 The estimates say what kind of thing it is, judged for a
 mid-sized organization, before any search:
@@ -160,16 +184,19 @@ the vendor page shows, even when it disagrees with the
 estimates. Vendor-only things have no estimates, so their kind
 still sorts them.
 
-## 4. Verify the optional claims
+## 4. Verify the optional and scope claims
 
 For each thing memory called optional, check with search whether
 vendors sell it apart or leave it out. Write
 `optional_verification` entries: `thing`, `vendor`,
 `sold_apart_or_left_out`, `url` of the official page that shows
-it, pricing and packaging pages first. Check as many vendors as
-the pages allow; an unchecked claim stays unverified and the
-aggregate says so. This path verifies packaging facts. Whether
-this user needs the part is still the user's decision.
+it, pricing and packaging pages first. The same entries check
+scope: a neighbor is expected sold apart, left out, or reached
+by integration; a feature is expected included in the product.
+Check as many vendors as the pages allow; an unchecked claim
+stays unverified and the aggregate says so. This path verifies
+packaging facts. Whether this user needs the optional entity or
+optional feature is still the user's decision.
 
 ## 5. Ways and answers
 
@@ -221,34 +248,49 @@ and refuses a broken file. Then it aggregates by fixed rules:
   entity and not a list; entity otherwise. Vendor-only things
   keep kind sorting. Lists and platform things are separate
   sections and never count as entities.
-- Core: request-named, or coverage at least 60%. Part: coverage
-  at least 20%, or in memory. Recommended part: coverage at
-  least 40%. Dropped: no vendor has it and neither memory nor
-  the request named it, or a vendor-only singleton under 20%.
+- Core: scope module and not optional, request-named, or a
+  vendor-only thing with coverage at least 60%. A neighbor never
+  counts as core, even at full coverage or when the request
+  names it; it is offered as an optional feature, recommended
+  when coverage is at least 40% or the request names it. A
+  feature is an optional entity however high its coverage.
+  Recommended optional entity or feature: coverage at least
+  40%. Dropped: no vendor has it and neither memory nor the
+  request named it, or a vendor-only singleton under 20%.
   Sorting runs first: a list or platform thing is never core
   or part, whatever its coverage.
-- Every thing in the result carries `size`, `fields`, `change`
-  and `sorted_as`, null estimates for vendor-only things. This
-  is the handoff to the build: sample volume, first fields,
+- Every thing in the result carries `scope`, `effective_scope`,
+  `size`, `fields`, `change` and `sorted_as`, null scope and
+  estimates for vendor-only things. This is the handoff to the
+  build: which job it belongs to, sample volume, first fields,
   permission shape.
 - `entities_when_recommended`: core entities plus recommended
-  parts, request order first, then coverage, then name.
-- `parts_question`: the parts, with recommended marks and
-  coverage.
+  optional entities and optional features, request order first,
+  then coverage, then name.
+- `optional_entities`: scope feature parts, with recommended
+  marks and coverage. Vendor-only parts have no scope claim and
+  stay here, marked scope null.
+- `optional_features`: scope neighbor parts, with recommended
+  marks and coverage.
 - `questions`: from `ways`, main thing first, then coverage.
   Recommended is what most vendors do, by confirmed votes. Even
   split: the most flexible way for the main thing, the fewest
-  entities for the rest. At most 8 decisions including the parts
-  question; the rest are `past_the_limit`, with their votes.
+  entities for the rest. At most 8 decisions including the two
+  parts questions, optional entities first and optional
+  features second, each counting as one when non-empty; the
+  rest are `past_the_limit`, with their votes.
 - `settled_facts`: every vendor answered on a page and all do
   the same. Not asked, shown in the overview as settled.
 - `variance`: where the sources disagree. Memory-only things,
   vendor-only things, optional claims confirmed, contradicted,
-  mixed or unverified, vendors dropped by verification, mixed
-  kinds, and `kind_confirmed` / `kind_contradicted`: vendor
-  kinds against the estimate rule, per memory thing. Read this
-  before drafting. It is the research telling you where it does
-  not agree with itself.
+  mixed or unverified, `scope_claims` with `scope_confirmed`
+  and `scope_contradicted` from packaging evidence,
+  `scope_conflicts` such as scope module with optional true,
+  vendors dropped by verification, mixed kinds, and
+  `kind_confirmed` / `kind_contradicted`: vendor kinds against
+  the estimate rule, per memory thing. Read this before
+  drafting. It is the research telling you where it does not
+  agree with itself.
 
 Take the result as it is: never add, drop or reorder a question,
 and never change a recommendation. When something looks wrong, a
@@ -277,9 +319,9 @@ failure, however logical it reads.
   never leaves a choice open, never states what a decision answer
   switches on or off, and holds under every answer. Background is
   not a note.
-- Decisions: the optional parts first, as one decision that lists
-  them, then `questions` in the script's order. Numbered
-  questions, lettered answers a, b, c,
+- Decisions: optional entities first as one decision, optional
+  features second as one decision, then `questions` in the
+  script's order. Numbered questions, lettered answers a, b, c,
   recommended answer first and marked in line. This is the draft's
   form; the message to the user follows the shape in step 7 of
   `SKILL.md`. Each decision

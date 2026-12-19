@@ -5,7 +5,8 @@
 // never edit another path's section:
 //   request               what the user asked, and the things it names
 //   memory_entities       things from model memory, before any search,
-//                         each with size, fields and change estimates
+//                         each with scope and size, fields and change
+//                         estimates
 //   memory_vendors        vendors from model memory, before any search
 //   vendor_verification   search check: each vendor still exists?
 //   vendor_entities       one entry per vendor, from that vendor's own
@@ -24,8 +25,12 @@
 // Exit 0 = ran, 2 = the file has errors (all of them are listed).
 //
 // Classification rules, fixed here so they cannot drift per run:
-//   core    request-named, or present in at least 60% of vendors
-//   part    present in at least 20% of vendors, or in memory
+//   core    request-named, memory scope module and not optional,
+//           or a vendor-only thing in at least 60% of vendors
+//   part    memory scope feature (optional entity) or neighbor
+//           (optional feature), or a vendor-only thing in at
+//           least 20% of vendors. Coverage never promotes a
+//           feature or neighbor to core.
 //   dropped present in no vendor, not in memory, not request-named,
 //           or a vendor-only singleton under 20% coverage
 //   list    a memory thing the estimate rule sorts as a list, or a
@@ -43,13 +48,21 @@
 // contradict the estimate rule, and disagreement is reported in
 // variance as kind_confirmed and kind_contradicted. Vendor-only
 // things have no estimates and keep kind sorting.
+// Scope is memory's discovery claim: module is the same job as
+// the module being built, feature is an optional capability inside
+// it, neighbor is a neighboring job. Scope module with optional
+// true is a conflict and is treated as feature. Packaging evidence
+// checks scope: a neighbor is expected sold apart or left out, a
+// feature or module thing is expected included. Contradictions are
+// reported; they do not move a thing between boxes.
 // A part is recommended when coverage is at least 40%.
 // Coverage counts verified vendors only. A vendor that verification
 // dropped contributes nothing, and is named in the variance report.
 
 import { readFileSync } from "node:fs";
 
-// The parts question counts as one of these.
+// Each non-empty optional group counts as one of these: optional
+// entities first, optional features second.
 const MAX_QUESTIONS = 8;
 const CORE_COVERAGE = 0.6;
 const PART_COVERAGE = 0.2;
@@ -61,6 +74,7 @@ const WAYS = ["template", "each", "own", "once", "with", "field"];
 const KINDS = ["entity", "list", "platform", "detail"];
 const SIZES = ["few", "tens", "hundreds", "thousands"];
 const CHANGES = ["rarely", "monthly", "daily", "constantly"];
+const SCOPES = ["module", "feature", "neighbor"];
 
 type Obj = Record<string, unknown>;
 
@@ -154,6 +168,14 @@ const memoryEntities = arr("memory_entities").map((o, i) => {
   const at = `memory_entities entry ${i + 1}`;
   const name = str(o, "name", at);
   const namedAt = name ? `${at} ("${name}")` : at;
+  // Scope is required. A file written before feature and neighbor
+  // discovery existed is an error naming what is missing, never
+  // silently treated as module scope.
+  let scope = "";
+  if (!("scope" in o)) err(`${namedAt}: missing "scope".`);
+  else if (typeof o.scope === "string" && SCOPES.includes(low(o.scope)))
+    scope = low(o.scope);
+  else err(`${namedAt}: "scope" must be one of ${SCOPES.join(", ")}.`);
   // Estimates are required. A file written before they existed is
   // an error naming what is missing, never silently sorted by
   // vendor kinds again.
@@ -183,6 +205,7 @@ const memoryEntities = arr("memory_entities").map((o, i) => {
   return {
     name,
     optional: bool(o, "optional", at),
+    scope,
     estimates: { size, fields, change } as Estimates,
   };
 });
@@ -406,6 +429,9 @@ type Thing = {
   namePriority: number;
   inMemory: boolean;
   optionalFromMemory: boolean | null;
+  scope: string | null;
+  effectiveScope: string | null;
+  scopeConflict: string | null;
   requestNamed: boolean;
   requestOrder: number;
   present: Set<string>;
@@ -424,6 +450,9 @@ const thingFor = (name: string, priority: number): Thing => {
       namePriority: priority,
       inMemory: false,
       optionalFromMemory: null,
+      scope: null,
+      effectiveScope: null,
+      scopeConflict: null,
       requestNamed: false,
       requestOrder: Number.MAX_SAFE_INTEGER,
       present: new Set(),
@@ -448,6 +477,19 @@ for (const e of memoryEntities) {
   const t = thingFor(e.name, 1);
   t.inMemory = true;
   t.optionalFromMemory = e.optional;
+  t.scope = e.scope;
+  // Scope module with optional true cannot be both core scope and
+  // optional. It is treated as a feature, and the conflict is
+  // named in variance. Feature or neighbor with optional false is
+  // also named, but the stated scope still decides the box.
+  t.effectiveScope =
+    e.scope === "module" && e.optional ? "feature" : e.scope;
+  t.scopeConflict =
+    e.scope === "module" && e.optional
+      ? "scope module but optional true; treated as feature"
+      : (e.scope === "feature" || e.scope === "neighbor") && !e.optional
+        ? `scope ${e.scope} but optional false; treated as ${e.scope}`
+        : null;
   t.estimates = e.estimates;
 }
 for (const entry of vendorEntities) {
@@ -509,8 +551,12 @@ const classified: Classified[] = [...things.values()].map((t) => {
   let classification: Classified["classification"];
   if (sortedAs === "list") classification = "list";
   else if (sortedAs === "platform") classification = "platform";
-  else if (t.requestNamed || cov >= CORE_COVERAGE) classification = "core";
-  else if (cov >= PART_COVERAGE || t.inMemory) classification = "part";
+  else if (t.effectiveScope === "neighbor") classification = "part";
+  else if (t.requestNamed) classification = "core";
+  else if (t.effectiveScope === "module") classification = "core";
+  else if (t.effectiveScope === "feature") classification = "part";
+  else if (cov >= CORE_COVERAGE) classification = "core";
+  else if (cov >= PART_COVERAGE) classification = "part";
   else classification = "dropped";
   const checks = optionalVerification.filter(
     (v) => key(v.thing) === key(t.name),
@@ -522,7 +568,8 @@ const classified: Classified[] = [...things.values()].map((t) => {
     coverage: cov,
     classification,
     recommendedPart:
-      classification === "part" && cov >= RECOMMENDED_PART_COVERAGE,
+      classification === "part" &&
+      (cov >= RECOMMENDED_PART_COVERAGE || t.requestNamed),
     optionalChecked: checks.length,
     optionalVerified: checks.filter((v) => v.soldApart).length,
   };
@@ -539,6 +586,14 @@ const parts = classified
       b.coverage - a.coverage ||
       byName(a, b),
   );
+// Parts split by scope. Vendor-only parts have no scope claim;
+// they stay with optional entities, marked scope null, rather
+// than being promoted to neighboring features without evidence.
+const optionalEntities = parts.filter((t) => t.effectiveScope !== "neighbor");
+const optionalFeatures = parts.filter((t) => t.effectiveScope === "neighbor");
+const partsQuestionCount =
+  (optionalEntities.length > 0 ? 1 : 0) +
+  (optionalFeatures.length > 0 ? 1 : 0);
 const lists = classified.filter((t) => t.classification === "list").sort(byName);
 const platform = classified
   .filter((t) => t.classification === "platform")
@@ -657,7 +712,7 @@ const ranked = questionsAll
       a.thing.name.localeCompare(b.thing.name)
     );
   });
-const room = MAX_QUESTIONS - (parts.length > 0 ? 1 : 0);
+const room = Math.max(0, MAX_QUESTIONS - partsQuestionCount);
 const asked = ranked.slice(0, room);
 const pastLimit = ranked.slice(room);
 
@@ -707,6 +762,54 @@ const optionalSurprises = classified
     sold_apart_or_left_out: t.optionalVerified,
   }));
 
+// Scope check: packaging evidence against memory scope. A
+// neighbor is expected sold apart or left out. A feature or module
+// thing is expected included. Majority decides confirmed or
+// contradicted; an even split is mixed and no check is unverified.
+// The evidence never moves a thing: scope decides the box, and a
+// contradiction is reported for the reader to judge. Note the
+// evidence field joins sold apart and left out, so it cannot tell
+// an optional feature left out of a simple setup from a neighbor
+// sold apart.
+const scopeClaims = classified
+  .filter((t) => t.inMemory)
+  .sort(byName)
+  .map((t) => {
+    const included = t.optionalChecked - t.optionalVerified;
+    const expectedSoldApart = t.effectiveScope === "neighbor";
+    const status =
+      t.optionalChecked === 0
+        ? "unverified"
+        : t.optionalVerified === included
+          ? "mixed"
+          : (t.optionalVerified > included) === expectedSoldApart
+            ? "confirmed"
+            : "contradicted";
+    return {
+      thing: t.name,
+      scope: t.scope,
+      effective_scope: t.effectiveScope,
+      status,
+      checked: t.optionalChecked,
+      sold_apart_or_left_out: t.optionalVerified,
+      included,
+    };
+  });
+const scopeConfirmed = scopeClaims.filter((c) => c.status === "confirmed");
+const scopeContradicted = scopeClaims.filter(
+  (c) => c.status === "contradicted",
+);
+const scopeConflicts = classified
+  .filter((t) => t.scopeConflict)
+  .sort(byName)
+  .map((t) => ({
+    thing: t.name,
+    scope: t.scope,
+    effective_scope: t.effectiveScope,
+    optional_from_memory: t.optionalFromMemory,
+    conflict: t.scopeConflict,
+  }));
+
 // Kind check: vendor kinds against the estimate rule, memory
 // things only. Detail objects are fields or settings, not a kind
 // claim, so they neither confirm nor contradict. A thing can be
@@ -739,6 +842,17 @@ for (const t of [...classified].filter((x) => x.inMemory).sort(byName)) {
     });
 }
 
+const partOut = (t: Classified) => ({
+  part: t.name,
+  scope: t.scope,
+  effective_scope: t.effectiveScope,
+  recommended: t.recommendedPart,
+  coverage: round(t.coverage),
+  in_memory: t.inMemory,
+  optional_from_memory: t.optionalFromMemory,
+  request_named: t.requestNamed,
+});
+
 console.log(
   JSON.stringify(
     {
@@ -746,10 +860,12 @@ console.log(
       request: requestText,
       ...(mainName ? { main: thingByKey.get(key(mainName))!.name } : {}),
       vendors,
-      question_count: (parts.length > 0 ? 1 : 0) + asked.length,
+      question_count: partsQuestionCount + asked.length,
       entities_when_recommended: entitiesWhenRecommended,
       lists: lists.map((t) => ({
         name: t.name,
+        scope: t.scope,
+        effective_scope: t.effectiveScope,
         sorted_as: t.sortedAs,
         size: t.estimates?.size ?? null,
         fields: t.estimates?.fields ?? null,
@@ -759,6 +875,8 @@ console.log(
       })),
       platform: platform.map((t) => ({
         name: t.name,
+        scope: t.scope,
+        effective_scope: t.effectiveScope,
         sorted_as: t.sortedAs,
         size: t.estimates?.size ?? null,
         fields: t.estimates?.fields ?? null,
@@ -766,13 +884,8 @@ console.log(
         coverage: round(t.coverage),
         vendors_present: vendors.filter((v) => t.present.has(v)),
       })),
-      parts_question: parts.map((t) => ({
-        part: t.name,
-        recommended: t.recommendedPart,
-        coverage: round(t.coverage),
-        in_memory: t.inMemory,
-        optional_from_memory: t.optionalFromMemory,
-      })),
+      optional_entities: optionalEntities.map(partOut),
+      optional_features: optionalFeatures.map(partOut),
       questions: asked.map(questionOut),
       settled_facts: questionsAll
         .filter((q) => q.settled)
@@ -800,6 +913,9 @@ console.log(
         classification: t.classification,
         in_memory: t.inMemory,
         optional_from_memory: t.optionalFromMemory,
+        scope: t.scope,
+        effective_scope: t.effectiveScope,
+        scope_conflict: t.scopeConflict,
         request_named: t.requestNamed,
         vendors_present: vendors.filter((v) => t.present.has(v)),
         vendors_absent: vendors.filter((v) => !t.present.has(v)),
@@ -827,6 +943,10 @@ console.log(
           })),
         optional_claims: optionalClaims,
         optional_surprises: optionalSurprises,
+        scope_claims: scopeClaims,
+        scope_confirmed: scopeConfirmed,
+        scope_contradicted: scopeContradicted,
+        scope_conflicts: scopeConflicts,
         vendors_dropped_by_verification: droppedVendors,
         kind_confirmed: kindConfirmed,
         kind_contradicted: kindContradicted,
