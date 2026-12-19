@@ -109,11 +109,14 @@ other question tool or picker your agent has is fine to use.
    check runs again in step 6 with the researched entities.
 4. **Research.** Read `references/research-process.md` in this
    skill's directory and follow it in full: the domain model is
-   written from memory first, core, optional entities,
-   neighboring features, lists, platform labels, fixed bands and
-   the fixed set of modeling choices, then research checks it:
-   vendor verification, entities per vendor, packaging
-   verification, vendor answers for the choices, and
+   two levels, written from memory first. Features hold
+   entities and lists: exactly one core feature, optional
+   features beside it, each with its own entities, lists and
+   platform labels, fixed bands and the fixed set of modeling
+   choices. A feature without entities does not exist. Then
+   research checks it: vendor verification, entities per
+   vendor, packaging verification per feature and per thing,
+   vendor answers for the choices, and
    `scripts/aggregate.ts` combines them by fixed rules, with
    completeness first and no question cap. Draft and review
    rules live there, in one place. Intake specifics the
@@ -121,10 +124,12 @@ other question tool or picker your agent has is fine to use.
    in the research set, and the outcome the user named is the goal
    the model must serve.
 5. **Show the short result.** The complete model first, in one
-   message: core entities, optional entities, optional features,
-   lists, and platform labels, the boxes from the aggregate
-   result's `completeness`, each box named with its things, so
-   every thing the model holds is accounted for. Then similar
+   message: each feature from the aggregate result's `features`,
+   core feature first, with its core entities, optional
+   entities, lists and platform labels, so every thing the
+   model holds is accounted for under the feature it belongs
+   to. Name the completeness result in one line: every thing
+   in one feature and one box, or what is missing. Then similar
    products, the decision count and their topics only, never the
    questions or their facts: those come one at a time in step 7,
    each with its own context. Offer the full table with sources
@@ -135,10 +140,10 @@ other question tool or picker your agent has is fine to use.
    variance lines, in plain words, one line each when there are
    any: things only products have that memory never named,
    things only memory named and no product read found, choices
-   no product page checked, packaging claims nobody checked,
-   optional or scope claims the check contradicted, scope
-   conflicts such as a core-scope thing marked optional, and
-   things products keep differently from the bands, lists or
+   no product page checked, packaging claims nobody checked
+   per feature and per thing, optional entity or feature
+   claims the check contradicted, and things products keep
+   differently from the bands, lists or
    labels where the band rule said entity, or the reverse, with
    the rule deciding the box unless the request named the thing.
    Then name in one line each, when there are any: what else was
@@ -156,11 +161,16 @@ other question tool or picker your agent has is fine to use.
    existing entities (users, departments, people) and reuse via
    use-semantius deduplication.
 7. **Decisions.** The decisions are the aggregate result's
-   `optional_entities`, `optional_features` and `questions`, in
-   that order, unchanged, all of them: there is no question cap
-   and no choice is decided silently past a limit. Each
-   non-empty optional group is one decision, so the two groups
-   count as two, plus every open modeling choice.
+   `optional_features`, then `optional_entities` grouped by
+   feature, then `questions`, in that order, unchanged, all of
+   them: there is no question cap and no choice is decided
+   silently past a limit. Optional features are one decision,
+   which features go into the Semantius module. Optional
+   entities are one decision per chosen feature, core feature
+   included. Then every open modeling choice. The aggregate
+   `question_count` is the count before any answer, with
+   `question_breakdown` beside it; decisions inside a feature
+   the user does not choose are skipped and the count drops.
    The researched entities decide the scope;
    fields, lifecycle states, who takes each step, lists and the
    instance comparison are left to use-semantius. Ask only the
@@ -224,16 +234,32 @@ other question tool or picker your agent has is fine to use.
    prompt asks for ...)". When the products are evenly split, the
    facts say so.
 
-   Optional entities are one decision, asked first, all in one
-   message. Optional features are a second decision, asked next,
-   also all in one message. Skip a group when it is empty. Mark
-   only the ones the research recommends, none when it
-   recommends none:
+   Optional features are one decision, asked first, all in one
+   message. Each feature names the entities it holds, so the
+   user chooses a capability with its entities, never a label.
+   Optional entities follow, one decision per chosen feature,
+   core feature first, each in one message. Skip a feature
+   with no optional entities. Mark only the ones the research
+   recommends, none when it recommends none:
 
    ```
-   **Decision 1 of 6: Optional entities**
+   **Decision 1 of 6: Optional features**
 
-   Which of these do you need inside the module?
+   Which of these features do you need in the module?
+
+   - Sourcing campaign: outreach sequences before application.
+   Holds Sourcing Campaign, Sequence and Message.
+
+   - Background check (recommended): external checks on the
+   application. Holds Background Check and Check Result.
+
+   Reply with the ones you want, "recommended" or "none".
+   ```
+
+   ```
+   **Decision 2 of 6: Optional entities in Applicant Tracking**
+
+   Which of these do you need inside this feature?
 
    - Talent pools (recommended): named pools holding people for
    future roles.
@@ -243,32 +269,23 @@ other question tool or picker your agent has is fine to use.
    Reply with the ones you want, "recommended" or "none".
    ```
 
-   ```
-   **Decision 2 of 6: Optional features**
-
-   Which of these neighboring capabilities do you need?
-
-   - Sourcing campaigns: outreach sequences before application.
-
-   - Background checks (recommended): external check results on
-   the application.
-
-   Reply with the ones you want, "recommended" or "none".
-   ```
-
    Without a recommended one, leave that word out of the reply
-   line. A later decision that belongs to an optional entity or
-   optional feature the user did not choose is skipped, and the
-   count in the next message drops with it.
+   line. A later decision that belongs to a feature the user
+   did not choose, or to an optional entity the user did not
+   choose, is skipped, and the count in the next message drops
+   with it.
 8. **Build** per use-semantius, as the module name and slug
    confirmed in step 2, exactly that name and slug, with the
    entity list adjusted by the decision answers, the model notes
    and the similar products line handed over as the decided
-   scope. Hand over each entity's bands with it: size band,
+   scope. The build creates one Semantius module from the
+   chosen features. Hand over the chosen features with their
+   entities and lists, and each entity's bands: size band,
    name only or own fields with the common field names, and who
    adds values, from the aggregate result, plus the lists as
    lists and the platform labels as small entities with only a
-   name, never asked about. Bands are defaults, not facts: they
+   name, never asked about. Entities of a feature the user did
+   not choose are not built. Bands are defaults, not facts: they
    set sample volume, first fields and who may add values, and
    the user's answers override them. Anything users add during
    work is an entity even when small, because fixed choices on a
