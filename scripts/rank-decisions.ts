@@ -37,9 +37,6 @@
 //   own_record  "same" when every system answers checklist question 1
 //               the same way, "differs" when not
 //   defined     the same for checklist question 2
-//   every_case  checklist question 3: every case goes through it
-//   left_out    some systems leave it out or sell it separately
-//   common      "most", "some" or "few" systems have it
 //   part_of     the thing it makes no sense without, if any
 //   ways        when own_record or defined is "differs", the usual way
 //               first: [{ "is", "label", "entities", "with" }]
@@ -51,7 +48,19 @@
 //                   "template"  defined in a template, picked or copied
 //                   "each"      defined separately each time
 //               label: the way in plain words, for the user
-//               entities: every entity this way needs
+//               entities: every entity this way needs. Optional: when
+//               left out, the script works it out from "is" and the
+//               thing's name (own, once and each need the thing
+//               itself, template needs "<thing> template", field and
+//               with need none).
+//
+// The agent does not judge how common a thing is, whether every case
+// goes through it, or whether some systems leave it out. The script
+// derives that from evidence: a product counts for a thing when its
+// object list contains the thing, or a page confirms the product has
+// it. A thing with no evidence at all, not named in the request and
+// not the main thing, is dropped from the result and named in
+// "dropped_no_evidence".
 
 import { readFileSync } from "node:fs";
 
@@ -68,15 +77,12 @@ const MIN_AGREE = 3;
 const WAYS = ["template", "each", "own", "once", "with", "field"];
 const SCOPES = ["once", "template", "each"];
 
-type Way = { is: string; label: string; entities: string[]; with?: string };
+type Way = { is: string; label: string; entities?: string[]; with?: string };
 type Thing = {
   name: string;
   type: string;
   own_record: string;
   defined: string;
-  every_case: boolean;
-  left_out: boolean;
-  common: string;
   part_of?: string;
   ways?: Way[];
 };
@@ -137,16 +143,14 @@ const check = (things: Thing[]): void => {
     oneOf("type", t.type, ["record", "list"]);
     oneOf("own_record", t.own_record, ["same", "differs"]);
     oneOf("defined", t.defined, ["same", "differs"]);
-    oneOf("common", t.common, ["most", "some", "few"]);
-    for (const f of ["every_case", "left_out"] as const) {
-      if (typeof t[f] !== "boolean") errors.push(`${at}: ${f} must be true or false.`);
-    }
+    // every_case, left_out and common in older lists are ignored:
+    // the script derives them from evidence, see below.
     t.ways ??= [];
     const is = t.ways.map((w) => low(w.is));
     for (const w of t.ways) {
       if (!WAYS.includes(low(w.is))) errors.push(`${at}: a way's "is" must be one of ${WAYS.join(", ")}.`);
       if (!low(w.label)) errors.push(`${at}: way "${w.is}" needs a label.`);
-      if (!Array.isArray(w.entities)) errors.push(`${at}: way "${w.is}" needs an entities list, [] when it needs none.`);
+      if (w.entities !== undefined && !Array.isArray(w.entities)) errors.push(`${at}: way "${w.is}" entities must be a list when given, [] when it needs none.`);
       if (low(w.is) === "with" && !low(w.with)) errors.push(`${at}: way "with" must name the other thing in "with".`);
     }
     if (new Set(is).size !== is.length) errors.push(`${at}: two ways have the same "is".`);
@@ -164,27 +168,32 @@ const check = (things: Thing[]): void => {
 check(listed);
 stop(errors);
 
+type MergedWay = { is: string; label: string; entities: string[]; with?: string };
 type Merged = {
   name: string;
   order: number;
   type: string;
-  everyCase: boolean;
-  leftOut: boolean;
-  common: string;
   partOf?: string;
-  ways: Way[];
+  ways: MergedWay[];
+};
+// Entities a way needs when the list does not name them: the thing
+// itself, its template, or none. A supplied list always wins.
+const wayEntities = (t: Thing, w: Way): string[] => {
+  if (Array.isArray(w.entities)) return w.entities;
+  if (["own", "once", "each"].includes(low(w.is))) return [t.name];
+  if (low(w.is) === "template") return [`${t.name} template`];
+  return [];
 };
 const things: Merged[] = listed.map((t, order) => {
   // Defined once, in a template or each time says more than "own".
   const scoped = t.ways!.some((w) => SCOPES.includes(low(w.is)));
-  const ways = t.ways!.map((w) => ({ ...w, is: low(w.is) })).filter((w) => !(scoped && w.is === "own"));
+  const ways = t.ways!
+    .map((w) => ({ ...w, is: low(w.is), entities: wayEntities(t, w) }))
+    .filter((w) => !(scoped && w.is === "own"));
   return {
     name: t.name,
     order,
     type: low(t.type),
-    everyCase: t.every_case,
-    leftOut: t.left_out,
-    common: low(t.common),
     partOf: t.part_of,
     ways: ways.length > 1 ? ways : [],
   };
@@ -232,20 +241,69 @@ for (const [thing, byProduct] of Object.entries(list.answers ?? {})) {
 }
 stop(errors);
 
-// 3. Core things go in the entity list. The others are offered to the
-// user, recommended only when every case goes through them.
-const isPart = (t: Merged): boolean => t !== main && !named.has(t) && t.type === "record" && (!t.everyCase || t.leftOut);
+// 3. Evidence decides what is core, what is an optional part, and
+// what is dropped. A product counts for a thing when its object
+// list contains the thing, or a page confirms the product has it
+// (a confirmed "none" is evidence of absence, not presence). One
+// product counts once, however many pages show it.
+const answerOf = (t: Merged, p: string): Answer | undefined => {
+  const byProduct = Object.entries(list.answers ?? {}).find(([n]) => key(n) === key(t.name))?.[1] ?? {};
+  return Object.entries(byProduct).find(([n]) => low(n) === low(p))?.[1];
+};
+// What a page shows counts first, then what the model knows. A page that
+// was not found never erases what was known.
+const onPage = (t: Merged, p: string): boolean => {
+  const a = answerOf(t, p);
+  return low(a?.url) !== "" && low(a?.way) !== "unsure";
+};
+const wayOf = (t: Merged, p: string): string => {
+  const a = answerOf(t, p);
+  if (onPage(t, p)) return low(a?.way);
+  return ["", "unsure"].includes(low(a?.known)) ? low(a?.way) : low(a?.known);
+};
+const inObjectList = (t: Merged, p: string): boolean =>
+  (list.object_lists ?? []).some(
+    (l) => low(l.product) === low(p) && Object.values(l.objects ?? {}).some((thing) => key(thing) === key(t.name)),
+  );
+const confirmedHas = (t: Merged, p: string): boolean =>
+  onPage(t, p) && !["", "none", "unsure"].includes(low(answerOf(t, p)?.way));
+const coverage = (t: Merged): number => products.filter((p) => inObjectList(t, p) || confirmedHas(t, p)).length;
+const coverageRatio = (t: Merged): number => (products.length === 0 ? 0 : coverage(t) / products.length);
+// How common a thing is, derived: most products have it, some do,
+// or few do. Left out somewhere is coverage below every product.
+const common = (t: Merged): string => (coverageRatio(t) >= 0.6 ? "most" : coverageRatio(t) >= 0.4 ? "some" : "few");
+// The evidence gate: a thing the request names, the main thing, a
+// thing in an object list, or a thing a page confirms somewhere
+// survives. A thing only recalled, with no evidence anywhere, is
+// dropped from the result and named. The gate is final: questions
+// are still asked while evidence can still arrive.
+const survives = (t: Merged): boolean => t === main || named.has(t) || coverage(t) > 0;
+const dropped = things.filter((t) => !survives(t));
+// Core things go in the entity list: what the request names, the
+// main thing, and what most products have. The others are optional
+// parts, offered to the user.
+const isCore = (t: Merged): boolean => t === main || named.has(t) || coverageRatio(t) >= 0.6;
+const isPart = (t: Merged): boolean => t.type === "record" && !isCore(t);
 const chain = (t: Merged): Merged[] => {
   const up: Merged[] = [];
   for (let p: Merged | undefined = t; p && !up.includes(p); p = p.partOf ? find(p.partOf) : undefined) up.push(p);
   return up;
 };
-const partAbove = (t: Merged): Merged | undefined => chain(t).find(isPart);
-const recommendedPart = (t: Merged): boolean => !chain(t).some((p) => isPart(p) && !p.everyCase);
-const inScope = (t: Merged): boolean => t.type === "record" || t === main || named.has(t) || t.common !== "few";
-const commonRank = (t: Merged): number => ["most", "some", "few"].indexOf(t.common);
+const partAbove = (t: Merged): Merged | undefined => chain(t).find((p) => isPart(p) && survives(p));
+// A part is recommended when a fair share of products have it, or
+// it belongs to a core thing. A part under a part that is not
+// recommended is not recommended either.
+const ownRecommended = (t: Merged): boolean => {
+  if (!isPart(t)) return true;
+  if (coverageRatio(t) >= 0.4) return true;
+  const parent = t.partOf ? find(t.partOf) : undefined;
+  return parent !== undefined && isCore(parent);
+};
+const recommendedPart = (t: Merged): boolean => chain(t).filter(survives).every(ownRecommended);
+const inScope = (t: Merged): boolean => t.type === "record" || t === main || named.has(t) || common(t) !== "few";
+const commonRank = (t: Merged): number => ["most", "some", "few"].indexOf(common(t));
 const parts = things
-  .filter(isPart)
+  .filter((t) => isPart(t) && survives(t))
   .sort((a, b) => Number(recommendedPart(b)) - Number(recommendedPart(a)) || commonRank(a) - commonRank(b) || a.order - b.order);
 const offered = parts.slice(0, MAX_PARTS);
 
@@ -284,21 +342,6 @@ const room = MAX_QUESTIONS - (offered.length > 0 ? 1 : 0);
 const looked = choices.slice(0, room);
 const pastLimit = choices.slice(room);
 
-const answerOf = (t: Merged, p: string): Answer | undefined => {
-  const byProduct = Object.entries(list.answers ?? {}).find(([n]) => key(n) === key(t.name))?.[1] ?? {};
-  return Object.entries(byProduct).find(([n]) => low(n) === low(p))?.[1];
-};
-// What a page shows counts first, then what the model knows. A page that
-// was not found never erases what was known.
-const onPage = (t: Merged, p: string): boolean => {
-  const a = answerOf(t, p);
-  return low(a?.url) !== "" && low(a?.way) !== "unsure";
-};
-const wayOf = (t: Merged, p: string): string => {
-  const a = answerOf(t, p);
-  if (onPage(t, p)) return low(a?.way);
-  return ["", "unsure"].includes(low(a?.known)) ? low(a?.way) : low(a?.known);
-};
 const ask = (t: Merged, p: string) => ({
   product: p,
   thing: t.name,
@@ -349,23 +392,27 @@ const agreed = (t: Merged): boolean => {
   const others = t.ways.some((w) => w !== best && votes.get(w)!.length > 0);
   return products.every((p) => onPage(t, p)) && !others && votes.get(best)!.length >= MIN_AGREE;
 };
-const facts = looked.filter(agreed);
-const asked = looked.filter((t) => !facts.includes(t));
+// The evidence gate applies here, at the end: dropped things leave
+// questions, settled facts and past-the-limit choices, and are
+// named in the result instead.
+const facts = looked.filter((t) => survives(t) && agreed(t));
+const asked = looked.filter((t) => survives(t) && !facts.includes(t));
+const pastLimitKept = pastLimit.filter(survives);
 
 const entities: string[] = [];
 const add = (name: string): void => {
   if (!entities.some((x) => key(x) === key(name))) entities.push(name);
 };
 for (const t of things) {
-  if (!inScope(t) || !recommendedPart(t)) continue;
+  if (!survives(t) || !inScope(t) || !recommendedPart(t)) continue;
   const twin = mirrored.get(t);
-  if (twin && decide(twin).best.is === "with") continue;
-  if (t.ways.length === 0 || twin) {
+  if (twin && survives(twin) && decide(twin).best.is === "with") continue;
+  if (t.ways.length === 0 || (twin && survives(twin))) {
     add(t.name);
     continue;
   }
   const { best } = decide(t);
-  if (best.is === "with") add(label(best.with!));
+  if (best.is === "with" && find(best.with!) && survives(find(best.with!)!)) add(label(best.with!));
   best.entities.forEach(add);
 }
 
@@ -376,7 +423,7 @@ print({
   parts_question: offered.map((t) => ({
     part: t.name,
     recommended: recommendedPart(t),
-    common: t.common,
+    common: common(t),
     ...(t.partOf ? { part_of: label(t.partOf) } : {}),
   })),
   questions: asked.map((t) => {
@@ -406,7 +453,24 @@ print({
       products_confirmed: votes.get(best)!,
     };
   }),
-  past_the_limit: pastLimit.map((t) => ({ about: t.name, answer: decide(t).best.label })),
+  // A choice past the limit is settled without asking, so it shows
+  // its evidence: which products a page confirms for each way, and
+  // whether the products are evenly split.
+  past_the_limit: pastLimitKept.map((t) => {
+    const { best, votes, tie } = decide(t);
+    return {
+      about: t.name,
+      answer: best.label,
+      evenly_split: tie,
+      answers: [best, ...t.ways.filter((w) => w !== best)].map((w) => ({
+        answer: w.label,
+        is: w.is,
+        products_confirmed: votes.get(w)!.filter((p) => onPage(t, p)),
+        products_not_confirmed: votes.get(w)!.filter((p) => !onPage(t, p)),
+      })),
+    };
+  }),
   parts_not_offered: parts.slice(MAX_PARTS).map((t) => t.name),
+  dropped_no_evidence: dropped.map((t) => t.name),
   warnings,
 });

@@ -25,7 +25,9 @@ The result is always the same shape:
 The research answers one question: what could be done? Which
 product does what decides what is recommended, and settles what
 they all do the same. A page that does not load never removes a
-choice.
+choice. A thing no page and no object list shows anywhere, and
+the request does not name, is dropped at the end and named in
+`dropped_no_evidence`: recall alone is not evidence.
 
 ## 1. List what could be done
 
@@ -58,11 +60,14 @@ needs only some systems that do it another way:
    everyone, in a template that is picked or copied, or separately
    each time? For the work items themselves, such as an order, the
    answer is always "same".
-3. **Does every case go through it,** when the case reaches its
-   normal end? Every completed sale has an order; not every one
-   has a discount approval. Judge it from the request, not from
-   how many products have it. Separately: do some systems leave it
-   out or sell it apart?
+
+There is no third question. How common a thing is, whether some
+systems leave it out, and whether it is core or an optional part
+are not judged: the script derives them from evidence. A product
+counts for a thing when its object list contains the thing, or a
+page confirms the product has it. What most products have is
+core. The rest are optional parts, recommended when a fair share
+of products have them or they belong to a core thing.
 
 Write everything to one file, `list.json`. The head of
 `scripts/rank-decisions.ts` explains every field:
@@ -75,13 +80,11 @@ Write everything to one file, `list.json`. The head of
   "things": [
     {
       "name": "Deal", "type": "record",
-      "own_record": "same", "defined": "same",
-      "every_case": true, "left_out": false, "common": "most"
+      "own_record": "same", "defined": "same"
     },
     {
       "name": "Sales stage", "type": "record",
       "own_record": "differs", "defined": "differs",
-      "every_case": true, "left_out": false, "common": "most",
       "ways": [
         { "is": "once", "label": "one set for everyone", "entities": ["Sales stage"] },
         { "is": "template", "label": "pipelines that a deal picks", "entities": ["Pipeline", "Sales stage"] },
@@ -91,7 +94,6 @@ Write everything to one file, `list.json`. The head of
     {
       "name": "Account", "type": "record",
       "own_record": "differs", "defined": "same",
-      "every_case": true, "left_out": false, "common": "most",
       "ways": [
         { "is": "own", "label": "an account, apart from its contacts", "entities": ["Account"] },
         { "is": "with", "with": "Contact", "label": "one record for account and contact", "entities": [] }
@@ -99,13 +101,11 @@ Write everything to one file, `list.json`. The head of
     },
     {
       "name": "Quote", "type": "record", "part_of": "Deal",
-      "own_record": "same", "defined": "same",
-      "every_case": false, "left_out": true, "common": "some"
+      "own_record": "same", "defined": "same"
     },
     {
       "name": "Contact", "type": "record",
-      "own_record": "same", "defined": "same",
-      "every_case": true, "left_out": false, "common": "most"
+      "own_record": "same", "defined": "same"
     }
   ],
   "object_lists": [
@@ -129,6 +129,10 @@ Write everything to one file, `list.json`. The head of
 - `request` covers the request word by word: what is tracked, what
   is known about it, who is involved, and what is decided.
 - `ways` holds every way that is really used, the usual one first.
+  `entities` in a way is optional: left out, the script works it
+  out from the way and the thing's name. Name it only when the way
+  needs more than that, as the template way above needs both the
+  pipeline and the stage.
 - `object_lists` is filled in step 2, `answers` as described next.
 
 Pick the products now (step 2 says which) and, before any search,
@@ -164,7 +168,10 @@ each belongs to. An object that fits none is a thing the list
 misses: add it and answer the checklist for it.
 
 Search only adds things and ways. It never removes one, and a page
-that cannot be read changes nothing.
+that cannot be read changes nothing. The one removal is at the
+end: a thing with no evidence anywhere, not named in the request
+and not the main thing, is dropped and named in
+`dropped_no_evidence`.
 
 Read official sources only, not review sites, comparison blogs or
 feature summaries, and keep the URL. Apart from `llms.txt`, never
@@ -193,8 +200,11 @@ Run the script again after step 2, and after every change:
    - `question_count`: how many decisions the user is asked, with
      the optional parts counted as one.
    - `entities_when_recommended`: the entity list.
-   - `parts_question`: the optional parts, all in one question. One
-     is recommended only when every case goes through it.
+   - `parts_question`: the optional parts, all in one question.
+     Core and part come from evidence, not judgment: what most
+     products have is core, the rest are parts. A part is
+     recommended when a fair share of products have it, or it
+     belongs to a core thing.
    - `questions`: how something should be modeled, most important
      first. The recommended answer is what most products do. Evenly
      split, it is the most flexible way for the main thing and the
@@ -202,8 +212,15 @@ Run the script again after step 2, and after every change:
    - `settled_facts`: every product is confirmed on a page, and all
      that have it do the same. Not asked, but shown to the user in
      the overview as settled, with the products.
-   - `past_the_limit`, `parts_not_offered`: named to the user in
-     one line each.
+   - `past_the_limit`: choices settled without asking because the
+     question cap was reached. Each shows its evidence, which
+     products a page confirms for each way and whether the
+     products are evenly split, so a settled choice is visible,
+     not silent.
+   - `parts_not_offered`, `dropped_no_evidence`: named to the user
+     in one line each. Dropped things had no evidence anywhere:
+     not in an object list, not confirmed on a page, not named in
+     the request.
 
 Take the result as it is: never add, drop or reorder a question,
 and never change a recommendation. When something looks wrong, an

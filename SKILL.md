@@ -124,7 +124,9 @@ other question tool or picker your agent has is fine to use.
    decisions. List the settled facts under "Settled, because all
    products checked do the same", one short line each. Then name in
    one line each, when there are any: what else was settled without
-   asking, which optional parts are possible but not offered, and
+   asking, which optional parts are possible but not offered, which
+   things were dropped because no product page or object list
+   showed them, and
    what the research could not verify, plainly, as limits, not as
    flaws. A
    user who wants to decide one of these gets it as a decision.
