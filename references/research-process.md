@@ -11,22 +11,29 @@ On this branch, `scripts/aggregate.ts` replaces
 `scripts/rank-decisions.ts`. The old script stays in the repo for
 comparison; do not run it.
 
-The domain model is knowledge, written from memory before search:
-core entities, optional entities, neighboring features or
-modules, lists and platform labels, with the fixed set of
-modeling choices. Research checks that model against vendors. It
-does not discover the model from zero each run. First get the
-model complete and stable; questions follow from it. There is
-no question cap.
+The domain model is two levels, written from memory before
+search: features hold entities and lists. Exactly one feature
+is the core feature, the main job. Optional features are
+neighboring jobs or optional capabilities, each with its own
+entities and lists. A feature without entities does not exist.
+The build creates one Semantius module from the chosen
+features; inside the domain model, feature is the word, never
+the build target's name. Research checks the model against
+vendors. It does not discover the model from zero each run.
+First get the model complete and stable; questions follow from
+it. There is no question cap.
 
 The result is always the same shape:
 
-- **Completeness**: every memory thing in exactly one box, core,
-  optional entities, optional features, lists or platform, with
-  vendor-only candidates and unchecked claims named. The headline,
-  before questions.
-- **Entities**: the module's entity list, the scope when every
-  recommended answer is taken.
+- **Completeness**: every memory thing in exactly one feature
+  and exactly one box, core, optional entities, optional
+  feature entities, lists or platform, every feature holding at
+  least one entity, with vendor-only candidates and unchecked
+  claims named. The headline, before questions.
+- **Features**: each feature with its core entities, optional
+  entities, lists and platform labels.
+- **Entities**: the entity list of the chosen features, the
+  scope when every recommended answer is taken.
 - **Similar products**: the researched products the model follows,
   named as similar, never as endorsement.
 - **Model notes**: modeling facts only.
@@ -49,12 +56,14 @@ aggregation: deterministic code, no judgment.
 Path order:
 
 1. Domain model from memory, and vendors from memory. Before
-   search. Entities, lists, platform labels, scope, fixed bands,
-   and the fixed set of modeling choices.
+   search. Features first, then the entities, lists and
+   platform labels inside each feature, fixed bands, and the
+   fixed set of modeling choices.
 2. Verify the vendors with search.
 3. For each vendor, build its entities. One vendor at a time,
    isolated: that vendor's pages only.
-4. Verify the optional and scope claims from memory with search.
+4. Verify the packaging claims from memory with search, per
+   feature and per thing.
 5. Vendor answers for the choices memory already wrote.
 6. Aggregate with `bun scripts/aggregate.ts research.json`.
 7. Draft the entry from the aggregate result, completeness first.
@@ -68,9 +77,24 @@ addresses from a search result or from a page you read.
 
 ## 1. Domain model from memory, before any search
 
-Write both sections from what you know, before searching anything.
-Search later corrects them in its own sections; it never rewrites
-these.
+Write these sections from what you know, before searching
+anything. Search later corrects them in its own sections; it
+never rewrites these.
+
+**`memory_features`**: the features of the domain, from memory.
+Exactly one core feature, `optional` false, the main job the
+request asks for. Optional features, `optional` true, are
+neighboring jobs or optional capabilities: different work,
+sometimes sold apart or another product, or a capability inside
+the main job that simple setups leave out. In an ATS the core
+feature holds Candidate, Application and Job; Assessment,
+Background check, Demographic survey, Sourcing campaign and
+New hire onboarding are optional features. Each entry: `name`,
+`optional`, and an optional `note` in plain words saying what
+the feature does. A feature is not an entity: it exists only
+through the entities and lists it holds, and the
+aggregate refuses a feature with no entities. Name features
+for the reader, in words users ask with.
 
 **`memory_entities`**: walk through the work from its first step
 to its last, in the order people do it, and list every thing that
@@ -87,38 +111,35 @@ Not things: notes, comments, tasks, files, user accounts, reports
 and custom fields, the platform has them; fields, names of states,
 and whether old values are kept, `use-semantius` decides those.
 
-Each entry: `name`, `optional`, `scope`, fixed bands, and any
-`choices`.
-`optional` is true when you believe some systems leave it out or
-sell it apart, false otherwise. That belief is a claim. Path 4
-verifies it, and the aggregate reports whether it held.
-
-`scope` is the discovery claim: which job the thing belongs to,
-judged from memory before search:
-
-- `module`: the same job as the module being built. Candidate,
-  Application and Job in an ATS.
-- `feature`: an optional capability inside the module, same
-  users and same work, include it or not. Talent pool and Agency
-  in an ATS.
-- `neighbor`: a neighboring job, different work, sometimes sold
-  apart or another product. Sourcing campaign, Background check
-  as an external service, Demographic survey as compliance work,
-  and Onboarding next to an ATS.
-
-Scope module with `optional` true is a conflict: the aggregate
-treats it as a feature and names the conflict. Feature and
-neighbor things normally carry `optional` true. Packaging
-evidence in path 4 checks the scope claim, a neighbor expected
-sold apart or left out, a feature expected included, and the
-aggregate reports confirmation or contradiction. When vendors
-contradict the sort or the scope, the band and scope rule
-decides the box and the contradiction is only noted, unless the
+Each entry: `name`, `feature`, `optional`, fixed bands, and any
+`choices`. `feature` names the feature the thing belongs to,
+exactly one feature per thing, and the feature must be listed
+in `memory_features`. Every entity and list belongs to a
+feature, including lists and platform labels. An optional
+feature holds its own entities: Assessment holds Assessment,
+Assessment Invitation and Assessment Result, not one entity
+wearing the feature's name. A feature and an entity may carry
+the same name; the fields keep them apart.
+`optional` is true when the thing is optional inside its
+feature, false when the feature needs it. Talent pool and
+Agency are optional entities inside the core ATS feature.
+That belief is a claim. Path 4 verifies packaging, and the
+aggregate reports whether it held.
+There is no `scope` field. It said which job a thing belonged
+to while treating neighboring jobs as single entities; feature
+membership replaces it, and the aggregate names the old field
+as an error.
+Packaging evidence in path 4 checks feature claims: an
+optional feature is expected sold apart or left out, the core
+feature is expected included. When vendors contradict the
+sort or a feature claim, feature membership and the band rule
+decide the box and the contradiction is only noted, unless the
 request names the thing: then the request wins over the band
-sort, and a list or platform label is built as an entity in its
-scope box. Otherwise the vendors bring the flipping back in. A
-request that names a neighbor answers its optional-feature
-decision; it does not turn the neighbor into core.
+sort, and a list or platform label is built as an entity in
+its feature. Otherwise the vendors bring the flipping back
+in. A request that names an optional feature answers the
+optional features decision for it; it does not turn the
+feature into the core feature.
 
 Fixed bands say what kind of thing it is, judged for a
 mid-sized organization, before any search. Bands, not free
@@ -175,10 +196,10 @@ about 100 to 1,000 people buy and set up without an implementation
 partner. Products the user names to model on are always in the
 set. Names only, from memory.
 
-Also write `request`: the request text, and `named`, the things
-it names, in the order it names them. And `main`: the one thing
-the user's goal turns on, the sales stages in a CRM, the approval
-steps in purchasing.
+Also write `request`: the request text, and `named`, the
+features and things it names, in the order it names them. And
+`main`: the one thing the user's goal turns on, the sales
+stages in a CRM, the approval steps in purchasing.
 
 ## 2. Verify the vendors
 
@@ -200,7 +221,7 @@ notes; adding it would rewrite the memory path after the fact.
 
 For each verified vendor, isolated from the others, read the page
 that lists the product's objects: the index of its API reference,
-its data model page, or its list of modules. Try `llms.txt` on
+its data model page, or its list of product areas. Try `llms.txt` on
 the product's developer site: it lists every page. Ask for every
 object name on the page, not for a summary.
 
@@ -209,39 +230,46 @@ and `objects`. Each object: `object` as the vendor names it,
 `thing` the canonical thing it belongs to, or null when it fits
 none, and `kind`:
 
-- `entity`: the vendor keeps a record of it.
-- `list`: a short list of values other records pick from, such
+- `entity`: the vendor keeps an entity of it.
+- `list`: a short list of values other entities pick from, such
   as sources or rejection reasons.
 - `platform`: user accounts, webhooks, custom fields, notes,
   files, tasks. The platform has them.
 - `detail`: a field, a setting or an action.
 
 An object that fits no memory thing is a vendor-only thing. Map
-it to null and let aggregation name it. Do not add it to
-`memory_entities`; that section is what memory said before
-search, and rewriting it hides the disagreement.
+it to null and let aggregation name it as a candidate memory
+missed. Do not add it to `memory_entities` or invent a feature
+for it; those sections are what memory said before search, and
+rewriting them hides the disagreement. A candidate reaches the
+build only after a later memory path assigns it a feature.
 
 For memory things, `kind` is a check, not the sorter. The
 band rule sorts them; vendor kinds confirm or contradict that
 sorting, and the aggregate reports both, with who decided the
 box. Record the kind the vendor page shows, even when it
-disagrees with the bands. Vendor-only things have no bands, so
-their kind still sorts them, and aggregation names them as
-candidates memory missed.
+disagrees with the bands. Vendor-only things have no
+feature and no bands, so their kind still sorts them for the
+candidate list, and aggregation names them as candidates
+memory missed.
 
-## 4. Verify the optional and scope claims
+## 4. Verify the packaging claims
 
-For each thing memory called optional, check with search whether
-vendors sell it apart or leave it out. Write
-`optional_verification` entries: `thing`, `vendor`,
-`sold_apart_or_left_out`, `url` of the official page that shows
-it, pricing and packaging pages first. The same entries check
-scope: a neighbor is expected sold apart, left out, or reached
-by integration; a feature is expected included in the product.
-Check as many vendors as the pages allow; an unchecked claim
-stays unverified and the aggregate says so. This path verifies
-packaging facts. Whether this user needs the optional entity or
-optional feature is still the user's decision.
+Packaging is checked per feature and per thing. For each
+feature, check with search whether vendors sell it apart, leave
+it out, reach it by integration, or include it. For each thing
+memory called optional inside its feature, check the same.
+Write `optional_verification` entries naming exactly one of
+`feature` or `thing`, plus `vendor`, `sold_apart_or_left_out`,
+and `url` of the official page that shows it, pricing and
+packaging pages first. Naming exactly one target keeps a
+feature and an entity with the same name apart. An optional
+feature is expected sold apart or left out; the core feature
+is expected included. Check as many vendors as the pages
+allow; an unchecked claim stays unverified and the aggregate
+says so, per feature and per thing. This path verifies
+packaging facts. Whether this user needs the optional feature
+or optional entity is still the user's decision.
 
 ## 5. Vendor answers for the choices
 
@@ -272,49 +300,63 @@ and refuses a broken file. Then it aggregates by fixed rules:
   Coverage is the share of verified vendors that keep the thing
   as an entity or a list.
 - `completeness`, first in the result and the headline: every
-  memory thing in exactly one box, `core`, `optional_entities`,
-  `optional_features`, `lists` or `platform`, box counts summing
-  to the memory total. Plus vendor-only candidates memory
-  missed with coverage, memory things with zero vendor coverage,
-  choices with zero vendor answers, choices not asked because
-  they sit on a list or platform label, and packaging claims
-  nobody checked. Read this before questions. A model that is
-  not complete is not ready to ask about.
+  memory thing in exactly one feature and exactly one box,
+  `core`, `optional_entities`, `optional_feature_entities`,
+  `lists` or `platform`, box counts summing to the memory
+  total, and every feature holding at least one entity. Plus
+  vendor-only candidates memory missed with coverage, memory
+  things with zero vendor coverage, choices with zero vendor
+  answers, choices not asked because they sit on a list or
+  platform label, and packaging claims nobody checked, per
+  feature and per thing. Read this before questions. A model
+  that is not complete is not ready to ask about.
 - Sorting, memory things, by the band rule: list when size is
   up to 20, fields name only, added by never or admin; platform
   label when more than 20 and name only, the tag case, built as
   a small entity with only a name and never asked about; entity
   otherwise, and anything users add during work is an entity
   even when small. Vendor-only things keep kind sorting. Lists
-  and platform labels are separate sections. A thing the request
-  names wins over the band sort and is built as an entity in its
-  scope box; the band sort is still reported.
-- Core: scope module and not optional, or a vendor-only thing
-  with coverage at least 60%. A neighbor never counts as core,
-  even at full coverage or when the request names it; it is
-  offered as an optional feature, recommended when coverage is
-  at least 40% or the request names it. A feature is an
-  optional entity however high its coverage. Recommended
-  optional entity or feature: coverage at least 40%, or the
-  request names it. Dropped: vendor-only, under 20% coverage,
-  named by neither memory nor the request. Sorting runs first:
-  a list or platform label is never core or part, whatever its
-  coverage, unless the request names it.
-- Every thing in the result carries `scope`, `effective_scope`,
-  `size`, `fields`, `common_fields`, `added_by`, `choices`,
-  `sorted_as`, `band_sorted_as` and `box`, null scope and bands
-  for vendor-only things. This is the handoff to the build:
-  which job it belongs to, sample volume, first fields, who may
-  add values.
-- `entities_when_recommended`: core entities plus recommended
-  optional entities and optional features, request order first,
-  then coverage, then name. Platform labels are built beside
-  this list as small name-only entities, never asked about.
-- `optional_entities`: scope feature parts, with recommended
-  marks and coverage. Vendor-only parts have no scope claim and
-  stay here, marked scope null.
-- `optional_features`: scope neighbor parts, with recommended
-  marks and coverage.
+  and platform labels are separate sections. A thing the
+  request names wins over the band sort and is built as an
+  entity in its feature; the band sort is still reported.
+- Boxes: `core` is an entity in the core feature, not
+  optional. `optional_entity` is an entity marked optional, in
+  any feature. `optional_feature_entity` is an entity in an
+  optional feature, not optional: built when that feature is
+  chosen. Sorting runs first: a list or platform label is
+  never an entity box, whatever its coverage, unless the
+  request names it. Vendor-only and request-only things belong
+  to no feature, so they get no box: candidates at coverage at
+  least 20% or when the request names them, dropped singletons
+  below that, named in completeness either way.
+- `features`: each feature with `optional`, `recommended`,
+  coverage, its entities split core and optional with
+  recommended marks, its lists, its platform labels, counts,
+  and its packaging status. Feature coverage is the highest
+  coverage among its entities. An optional feature is
+  recommended when the request names it or a thing in it, or
+  when its coverage is at least 40%. An optional entity is
+  recommended at coverage at least 40%, or when the request
+  names it.
+- Every thing in the result carries `feature`,
+  `feature_optional`, `size`, `fields`, `common_fields`,
+  `added_by`, `choices`, `sorted_as`, `band_sorted_as` and
+  `box`, null feature and bands for vendor-only things. This
+  is the handoff to the build: which feature it belongs to,
+  sample volume, first fields, who may add values.
+- `entities_when_recommended`: core feature entities, the core
+  entities of recommended optional features, and recommended
+  optional entities inside the core or a recommended optional
+  feature, request order first, then coverage, then name.
+  `lists_when_recommended` and
+  `platform_labels_when_recommended` are built beside this
+  list, platform labels as small name-only entities, never
+  asked about.
+- `optional_features`: the optional features for the first
+  decision, each with the entities and lists it holds.
+- `optional_entities`: optional entities grouped by feature,
+  core feature first, because the decision is asked per chosen
+  feature, not as one flat list.
 - `questions`: every choice from the fixed memory set that is
   not settled, no cap, nothing past a limit. Ranking is
   presentation order only: main thing first, then disagreement,
@@ -323,21 +365,26 @@ and refuses a broken file. Then it aggregates by fixed rules:
   thing. Even split: the most flexible choice for the main
   thing, the fewest entities for the rest. A choice with zero
   vendor answers is still asked, usual choice recommended, and
-  completeness names it unchecked. `question_count` counts the
-  two optional-group decisions plus all modeling questions; it
-  is reported, never capped.
+- Decisions and counts: one optional features decision when
+  optional features exist, one optional entities decision per
+  feature holding optional entities, then every open modeling
+  choice. `question_count` is that count before any answer;
+  optional entity decisions and modeling choices inside a
+  feature the user does not choose are skipped and the count
+  drops. `question_count_when_recommended` is the same
+  arithmetic on the recommended path, and `question_breakdown`
+  shows both. Counts are reported, never capped.
 - `settled_facts`: at least three vendors checked and every
   checked vendor agrees, including agreeing the thing does not
   exist. Not asked, shown in the overview as settled.
 - `variance`: where the sources disagree, with the contradiction
-  rule stated: band and scope rule decides the box, vendor
-  contradiction is noted only, unless the request names the
-  thing. Memory-only things, vendor-only things, optional
-  claims confirmed, contradicted, mixed or unverified,
-  `scope_claims` with `scope_confirmed` and
-  `scope_contradicted` from packaging evidence, `scope_conflicts`
-  such as scope module with optional true, vendors dropped by
-  verification, mixed kinds, and `kind_confirmed` /
+  rule stated: feature membership and the band rule decide the
+  box, vendor contradiction is noted only, unless the request
+  names the thing. Memory-only things, vendor-only things,
+  optional thing claims confirmed, contradicted, mixed or
+  unverified, `feature_claims` with `feature_confirmed` and
+  `feature_contradicted` from packaging evidence, vendors
+  dropped by verification, mixed kinds, and `kind_confirmed` /
   `kind_contradicted`: vendor kinds against the band rule, per
   memory thing, each contradicted entry naming who decided the
   box. Read this before drafting. It is the research telling
@@ -355,8 +402,9 @@ failure, however logical it reads.
 
 ## 7. Draft the entry
 
-- Entities: `entities_when_recommended`, the scope under
-  recommended answers. The recommended answer of each decision
+- Features and entities: `features_when_recommended` and
+  `entities_when_recommended`, the scope under recommended
+  answers, with each entity under its feature. The recommended answer of each decision
   defines this list; an entity a recommended answer removes is not
   in it, an entity it adds is. Lists are named as lists with
   their bands. Platform labels are built as small entities with
@@ -371,9 +419,10 @@ failure, however logical it reads.
   never leaves a choice open, never states what a decision answer
   switches on or off, and holds under every answer. Background is
   not a note.
-- Decisions: optional entities first as one decision, optional
-  features second as one decision, then all `questions` in the
-  script's order, uncapped. Completeness gaps are named in the
+- Decisions: optional features first as one decision, which
+  features go into the Semantius module, then optional
+  entities as one decision per chosen feature, then all
+  `questions` in the script's order, uncapped. Completeness gaps are named in the
   draft limits, not hidden by a cap. Numbered questions, lettered answers a, b, c,
   recommended answer first and marked in line. This is the draft's
   form; the message to the user follows the shape in step 7 of
