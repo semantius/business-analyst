@@ -36,6 +36,13 @@ before research starts.
 
 ## Procedure
 
+Never ask a question in this procedure with `AskUserQuestion`: it
+repeats the question the message already asked. Where that is your
+question tool, ask in plain message text, then end your turn and
+wait for the reply. This overrides the use-semantius question
+format, which prefers `AskUserQuestion` when it is available. Any
+other question tool or picker your agent has is fine to use.
+
 1. **Install check.** Tell the user only "Checking environment and
    updating skills...". This can take ten seconds or so. Bun runs
    the check script, so if Bun itself is missing, offer to install
@@ -56,17 +63,42 @@ before research starts.
    Re-read both skills after running it, since the update may have
    changed either. CLI currency per use-semantius docs; outdated
    means warn, never stop; no network, skip silently.
-2. **Intake.** Two questions, unless the request already answers
-   them: what do you need it to do, in your words? And do you know
-   similar products, or one you want it modeled on? Named products
-   join the research set in step 4. No answer on products means
-   this skill picks the leading products itself. The outcome the
-   user names is the goal every later step serves; a model that
-   does not serve it is wrong however standard it looks. Propose
-   the module name and slug from the domain here (spelled-out
-   name, slug its short form) and let the user confirm or correct
-   them; no catalog fixes them, and step 3 needs them to check
-   before research starts.
+2. **Intake.** One message that settles three things: what the
+   module must do, its name and slug, and which products to model
+   it on. Ask only what the request leaves open:
+   - **What it must do.** A request that says what to track or
+     manage has answered this ("track job postings and applicants"):
+     restate it in one line and do not ask for it again. Ask "What
+     do you need it to do, in your words?" only when the request
+     names just a system ("build me a CRM").
+   - **Name and slug.** Propose both from the domain (spelled-out
+     name, slug its short form), or take the name the request
+     gives. No catalog fixes them, and step 3 needs them to check
+     before research starts. A reply that does not change them
+     confirms them.
+   - **Products.** Ask whether to model it on a product the user
+     knows, with two or three examples, unless the request names
+     one. Named products join the research set in step 4. No
+     product named means this skill picks the leading ones itself.
+
+   Shape, with the blank lines, when only the products are open:
+
+   ```
+   I'll build a **Recruitment** module (`recruitment`) to track job
+   postings and applicants, and to move each applicant through the
+   hiring process.
+
+   Should it be modeled on a product you know, such as Greenhouse,
+   Lever or Workable? If not, I'll pick the leading ones.
+
+   Reply with product names, or "go" to start. You can also change
+   the name or add anything that's missing.
+   ```
+
+   When nothing is open, drop the question and close with: Reply
+   "go" to start, or change the name or add anything that's missing.
+   The outcome the user names is the goal every later step serves; a
+   model that does not serve it is wrong however standard it looks.
 3. **Module check, before research.** Research takes minutes; do
    not spend them when the module already exists. Run the exact
    module check with the confirmed name and slug,
@@ -76,20 +108,26 @@ before research starts.
    model revisited. No hit: continue to research; the overlap
    check runs again in step 6 with the researched entities.
 4. **Research.** Read `references/research-process.md` in this
-   skill's directory and follow it in full: five to six leading
-   products, entity table, common core, fake entities, genuine
-   divergences, draft and review rules all live there, in one
-   place. Intake specifics the reference does not carry: products
-   the user named in step 2 are in the research set, and the
-   outcome the user named is the goal the model must serve.
+   skill's directory and follow it in full: listing what could be
+   done, letting the leading products add to it, picking the
+   questions with the script, draft and review rules all live
+   there, in one place. Intake specifics the
+   reference does not carry: products the user named in step 2 are
+   in the research set, and the outcome the user named is the goal
+   the model must serve.
 5. **Show the short result.** Entities and similar products in
    one message, plus the decision count and their topics only,
    never the questions or their facts: those come one at a time
    in step 7, each with its own context. Offer the full table
    with sources in one line for anyone who wants to check the
    research; do not force it on users who only want the
-   decisions. Name what the research could not verify, plainly,
-   as limits, not as flaws.
+   decisions. List the settled facts under "Settled, because all
+   products checked do the same", one short line each. Then name in
+   one line each, when there are any: what else was settled without
+   asking, which optional parts are possible but not offered, and
+   what the research could not verify, plainly, as limits, not as
+   flaws. A
+   user who wants to decide one of these gets it as a decision.
 6. **Module-exists check.** Tell the user "Checking your instance
    for an existing module…". Then, from this skill's directory,
    run `bun scripts/check-module.ts "<Module Name>" <module-slug>
@@ -104,7 +142,9 @@ before research starts.
    fields, lifecycle states, who takes each step, lists and the
    instance comparison are left to use-semantius. Ask only the
    decisions. Do not present relationships, states,
-   cardinalities or roles, and do not re-present the entity list
+   cardinalities or roles, except where a decision is about them
+   (one set of stages for all jobs, or stages per job); state
+   names stay with use-semantius. Do not re-present the entity list
    from step 5; use-semantius shows it once more, adjusted by
    the answers, before anything is created. The decisions are
    the scope: after them, no second scope question. In
@@ -112,40 +152,92 @@ before research starts.
    split re-decides what the answers already decided. First read the initial
    request and the intake answers against the decisions: a
    decision already answered, in either direction, is taken as
-   answered and is not asked again. Then ask upfront, counting
-   only the decisions still open and naming the ones taken from
-   the request: "There are N decisions where implementations
-   diverge. Take the recommended options, or decide each yourself?
-   We recommend deciding: the tailored model fits better." If the
-   request answered all of them, ask nothing. A reply that takes
-   the recommended options, or no reply at all, applies every
-   recommended answer to the open decisions. Deciding = one
-   decision per message, in order: the question, the facts behind
-   it (which products do what), and its lettered options in the
-   same message, then wait for the answer before the next. Never
-   present all decisions at once and never ask for reply codes
-   like 1a 2b; each question carries its own context, because
+   answered and is not asked again. If the request answered all of
+   them, ask nothing. Otherwise ask upfront, counting only the
+   decisions still open and naming the ones taken from the
+   request, in this shape:
+
+   ```
+   There are 5 decisions where implementations diverge: <topics>.
+
+   A. Decide each one yourself, one question at a time. We
+   recommend this: the tailored model fits better.
+
+   B. Take the recommended answer for all 5.
+
+   How do you want to proceed? Reply A or B.
+   ```
+
+   A reply of B, or no reply at all, applies every recommended
+   answer to the open decisions. On A, ask one decision per
+   message, in order, then wait for the answer before the next.
+   Never present all decisions at once and never ask for reply
+   codes like 1a 2b; each message carries its own context, because
    facts shown earlier are lost by the time the question is read.
-   Form, recommended answer first and marked in line:
-   1. Vendor as its own entity, or a name on the application?
-      Facts: Provider or Vendor is an entity in SAP LeanIX, Ardoq
-         and Bizzdesign Alfabet; ServiceNow keeps vendor on cost
-         lines.
-      a. Vendor entity (recommended) → Vendor stays in the entity
-         list
-      b. Name only → removes Vendor; vendor name fields on the
-         entities that named it
+   Shape: the topic, the facts behind it (which products do what),
+   the options with the recommended one first, and the question
+   last:
+
+   ```
+   **Decision 1 of 5: Vendor**
+
+   SAP LeanIX, Ardoq and Bizzdesign Alfabet have a Provider or
+   Vendor entity. ServiceNow keeps the vendor on cost lines.
+
+   A. Vendor entity (recommended). Vendor stays in the entity list.
+
+   B. Name only. Removes Vendor; the entities that named it get a
+   vendor name field.
+
+   Should Vendor be its own entity, or a name on the application?
+   Reply A or B.
+   ```
+
+   In both shapes the blank lines are required: every option
+   starts its own paragraph. Without a blank line before it, chat
+   runs the options together into one block nobody can read.
    When a recommended answer holds only unless the request asks
    otherwise, say so in the mark: "(recommended, unless the
-   prompt asks for ...)".
+   prompt asks for ...)". When the products are evenly split, the
+   facts say so.
+
+   The optional parts are one decision, asked first, all in one
+   message. Mark only the ones the research recommends, none when
+   it recommends none:
+
+   ```
+   **Decision 1 of 5: Optional parts**
+
+   Which of these do you need?
+
+   - Quotes (recommended): the step before every order.
+
+   - Loyalty program: rewards returning customers. Most systems
+   have one.
+
+   Reply with the ones you want, "recommended" or "none".
+   ```
+
+   Without a recommended one, leave that word out of the reply
+   line. A later decision that belongs to a part the user did
+   not choose is skipped, and the count in the next message drops
+   with it.
 8. **Build** per use-semantius, as the module name and slug
    confirmed in step 2, exactly that name and slug, with the
    entity list adjusted by the decision answers, the model notes
    and the similar products line handed over as the decided
    scope. Confirm that list with the user as yes, or add, drop
    or rename. Never ask all-entities versus core-entities; that
-   re-decides scope the answers already settled. Verify: module
-   verification ends "Nothing created or changed".
+   re-decides scope the answers already settled.
+   The list is the only recap. Do not repeat the decision answers,
+   neither after the last one ("Locked in: ...") nor above the
+   list, and never say which of them were or were not the
+   recommended ones: the user just chose them, and "not
+   recommended" second-guesses the choice. They are also not a
+   difference from the products to point out. Before sending the
+   list, check it against every answer: what an answer removed or
+   merged is not in it, what an answer added is.
+   Verify: module verification ends "Nothing created or changed".
 9. **Report the counts first.** The final response opens with the
    verification run's `first line:` unchanged: entities, fields,
    rules and relationships created. These numbers are the headline

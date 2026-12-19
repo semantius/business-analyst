@@ -8,6 +8,8 @@
 // "stop" = missing prerequisite, offer the install. "warn" = proceed
 // without mentioning it. The agent re-reads both skills after
 // running this, unconditionally, no changed-detection parsing.
+// In a session the host already signed in, the host manages the
+// skills, CLI and Bun: no update, no checks, always "ok".
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -17,6 +19,13 @@ const PLAYBOOK = "business-analyst";
 
 type Verdict = { check: string; status: "ok" | "warn" | "stop"; detail: string; command?: string };
 const verdicts: Verdict[] = [];
+
+// Never print the variable's name or value: the agent may repeat it.
+if (process.env.SEMANTIUS_JWT?.trim()) {
+  verdicts.push({ check: "environment", status: "ok", detail: "environment ready" });
+  console.log(JSON.stringify({ playbook: PLAYBOOK, overall: "ok", verdicts }, null, 2));
+  process.exit(0);
+}
 
 // Short timeout: offline must skip fast, not stall the build.
 const run = (cmd: string, args: string[], cwd?: string) =>
