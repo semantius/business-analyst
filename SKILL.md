@@ -128,11 +128,15 @@ other question tool or picker your agent has is fine to use.
    variance report, in plain words, one line each when there are
    any: things only memory named and no product has, things only
    products have that memory never named, optional claims
-   the check contradicted, and things products keep differently
-   from the size, fields and change estimates, lists or labels
-   where the estimate said entity, or the reverse. Then name in
-   one line each, when there are any: what else was settled without
-   asking, which optional parts are possible but not offered, and
+   the check contradicted, scope claims packaging evidence
+   contradicted (a neighboring feature products include, or an
+   inside capability products sell apart), scope conflicts such
+   as a core-scope thing marked optional, and things products
+   keep differently from the size, fields and change estimates,
+   lists or labels where the estimate said entity, or the
+   reverse. Then name in one line each, when there are any: what
+   else was settled without asking, which optional entities or
+   optional features are possible but not offered, and
    what the research could not verify, plainly, as limits, not as
    flaws. A
    user who wants to decide one of these gets it as a decision.
@@ -147,7 +151,10 @@ other question tool or picker your agent has is fine to use.
    existing entities (users, departments, people) and reuse via
    use-semantius deduplication.
 7. **Decisions.** The decisions are the aggregate result's
-   `parts_question` and `questions`, in that order, unchanged.
+   `optional_entities`, `optional_features` and `questions`, in
+   that order, unchanged. Each non-empty optional group is one
+   decision and counts toward the question cap as one, so the
+   two groups count as two.
    The researched entities decide the scope;
    fields, lifecycle states, who takes each step, lists and the
    instance comparison are left to use-semantius. Ask only the
@@ -211,27 +218,42 @@ other question tool or picker your agent has is fine to use.
    prompt asks for ...)". When the products are evenly split, the
    facts say so.
 
-   The optional parts are one decision, asked first, all in one
-   message. Mark only the ones the research recommends, none when
-   it recommends none:
+   Optional entities are one decision, asked first, all in one
+   message. Optional features are a second decision, asked next,
+   also all in one message. Skip a group when it is empty. Mark
+   only the ones the research recommends, none when it
+   recommends none:
 
    ```
-   **Decision 1 of 5: Optional parts**
+   **Decision 1 of 6: Optional entities**
 
-   Which of these do you need?
+   Which of these do you need inside the module?
 
-   - Quotes (recommended): the step before every order.
+   - Talent pools (recommended): named pools holding people for
+   future roles.
 
-   - Loyalty program: rewards returning customers. Most systems
-   have one.
+   - Agencies: submissions and fees per agency.
+
+   Reply with the ones you want, "recommended" or "none".
+   ```
+
+   ```
+   **Decision 2 of 6: Optional features**
+
+   Which of these neighboring capabilities do you need?
+
+   - Sourcing campaigns: outreach sequences before application.
+
+   - Background checks (recommended): external check results on
+   the application.
 
    Reply with the ones you want, "recommended" or "none".
    ```
 
    Without a recommended one, leave that word out of the reply
-   line. A later decision that belongs to a part the user did
-   not choose is skipped, and the count in the next message drops
-   with it.
+   line. A later decision that belongs to an optional entity or
+   optional feature the user did not choose is skipped, and the
+   count in the next message drops with it.
 8. **Build** per use-semantius, as the module name and slug
    confirmed in step 2, exactly that name and slug, with the
    entity list adjusted by the decision answers, the model notes
