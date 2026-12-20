@@ -23,8 +23,7 @@
 //   vendor_verification   search check: each vendor still exists?
 //   vendor_entities       one entry per vendor, from that vendor's
 //                         own object list or data model page
-//   optional_verification search check of packaging claims, per
-//                         feature and per thing
+//   optional_verification search check of packaging claims, per feature
 //   ways                  vendor answers only, for the choices the
 //                         memory path already wrote
 //
@@ -33,19 +32,11 @@
 // sources disagree, the disagreement is reported in "variance"
 // instead of being blended away.
 //
-// Classification, fixed here so it cannot drift per run. Every
-// memory thing belongs to exactly one feature and one box:
-//   core                    entity in the core feature, not
-//                           optional
-//   optional_entity         entity marked optional, in any
-//                           feature
-//   optional_feature_entity entity in an optional feature, not
-//                           optional: built when that feature is
-//                           chosen
-//   list                    band rule sorts it as a list
-//   platform                band rule sorts it as a label, built
-//                           as a small entity with only a name,
-//                           never asked about
+// No boxes and no optional mark per entity. Optional means the
+// feature is optional. The core feature is always built with its
+// entities and lists. An optional feature is yes or no, with its
+// entities and lists inside. Every entity and list belongs to
+// exactly one feature.
 // Vendor-only and request-only things belong to no feature.
 // They are candidates named in completeness, never blended into
 // the model or built until memory assigns them a feature.
@@ -60,23 +51,21 @@
 //            an entity even when small, never a list.
 // Vendor kinds confirm or contradict the band rule; they never
 // sort memory things. Feature membership and the band rule
-// decide the box and a vendor contradiction is only noted,
-// unless the request names the thing: then the request wins over
-// the band sort and a list or label is built as an entity in its
+// decide, and a vendor contradiction is only noted, unless the
+// request names the thing: then the request wins over the band
+// sort and a list or label is built as an entity in its
 // feature. Packaging evidence checks feature claims: an optional
 // feature is expected sold apart or left out, the core feature
 // is expected included. It never moves a thing or a feature.
-// An optional entity is recommended at coverage at least 40% or
-// when the request names it. An optional feature is recommended
-// when the request names it or a thing in it, or when its
-// coverage, the highest coverage among its entities, is at
-// least 40%. Coverage counts verified vendors only.
+// An optional feature is recommended when the request names it
+// or a thing in it, or when its coverage, the highest coverage
+// among its entities, is at least 40%. Coverage counts verified
+// vendors only.
 //
 // There is no question cap. Completeness comes first, then the
-// optional features decision, optional entities per chosen
-// feature, and every open modeling choice. A choice is settled
-// when at least three vendors were checked and every checked
-// vendor agrees.
+// optional features yes or no decision, and every open modeling
+// choice. A choice is settled when at least three vendors were
+// checked and every checked vendor agrees.
 
 import { readFileSync } from "node:fs";
 
@@ -187,6 +176,8 @@ const memoryFeatures = arr("memory_features").map((o, i) => {
   return {
     name: str(o, "name", at),
     optional: bool(o, "optional", at),
+    job: str(o, "job", at),
+    leaveOut: str(o, "leave_out", at),
     note: str(o, "note", at, false) || undefined,
   };
 });
@@ -214,6 +205,13 @@ const memoryEntities = arr("memory_entities").map((o, i) => {
   // converted: scope said which job a thing belonged to, but a
   // feature without its entities does not exist, so the model
   // now names the feature and lists what it holds.
+  if ("optional" in o)
+    err(
+      `${namedAt}: "optional" is removed from entities. Optional ` +
+        `means the feature is optional; put the thing in an ` +
+        `optional feature, or in the core feature where it is ` +
+        `always built.`,
+    );
   if ("scope" in o)
     err(
       `${namedAt}: "scope" is removed; name the feature this ` +
@@ -308,7 +306,6 @@ const memoryEntities = arr("memory_entities").map((o, i) => {
   }
   return {
     name,
-    optional: bool(o, "optional", at),
     feature: feature?.name ?? featureRaw,
     bands: { size, fields: fieldsKind, commonFields, addedBy } as Bands,
     choices,
@@ -329,9 +326,7 @@ dupCheck(memoryEntities.map((e) => e.name), "memory_entities");
 // A feature without entities does not exist. Lists and platform
 // labels inside it do not save it: at least one thing must sort
 // as an entity by the band rule, or be named by the request,
-// which wins over the band sort. A feature whose entities are
-// all optional is named as a warning: choosing it could still
-// build nothing.
+// which wins over the band sort.
 const memoryBandSortedAs = (e: (typeof memoryEntities)[number]) => {
   if (named.some((n) => key(n) === key(e.name))) return "entity";
   if (e.bands.fields === "own_fields") return "entity";
@@ -349,11 +344,6 @@ for (const f of memoryFeatures) {
       `memory_features ("${f.name}"): feature has no entities. ` +
         `A feature without entities does not exist; list its ` +
         `entities in "memory_entities" or drop the feature.`,
-    );
-  else if (entities.every((e) => e.optional))
-    warnings.push(
-      `Feature "${f.name}" has only optional entities: choosing ` +
-        `it could still build nothing.`,
     );
 }
 dupCheck(memoryVendors, "memory_vendors");
@@ -460,34 +450,34 @@ for (const v of vendors) {
     );
 }
 
-// Optional verification path: packaging claims, per feature and
-// per thing. An entry names exactly one of "feature" or "thing",
-// so a feature and an entity with the same name stay apart.
+// Optional verification path: packaging claims, per feature
+// only. Optional means the feature is optional, so there is no
+// packaging claim per thing.
 const optionalVerification: {
-  thing: string | null;
-  feature: string | null;
+  feature: string;
   vendor: string;
   soldApart: boolean;
   url: string;
 }[] = [];
 for (const [i, o] of arr("optional_verification").entries()) {
   const at = `optional_verification entry ${i + 1}`;
-  const thingRaw = str(o, "thing", at, false);
-  const featureRaw = str(o, "feature", at, false);
-  if (Boolean(thingRaw) === Boolean(featureRaw))
-    err(`${at}: name exactly one of "thing" or "feature".`);
-  const feature = featureRaw ? featureByKey.get(key(featureRaw)) : undefined;
+  if ("thing" in o)
+    err(
+      `${at}: packaging is checked per feature, not per thing. ` +
+        `Name the feature in "feature".`,
+    );
+  const featureRaw = str(o, "feature", at);
+  const feature = featureByKey.get(key(featureRaw));
   if (featureRaw && !feature)
     err(
       `${at}: "feature" names "${featureRaw}", which ` +
         `"memory_features" does not list.`,
     );
-  const thing = thingRaw || null;
   const rawVendor = str(o, "vendor", at);
   const soldApart = bool(o, "sold_apart_or_left_out", at);
   const url = str(o, "url", at);
   const vendor = resolveVendor(rawVendor);
-  const target = feature ? `feature "${feature.name}"` : `"${thing}"`;
+  const target = `feature "${feature?.name ?? featureRaw}"`;
   if (!vendor) {
     if (isDroppedVendor(rawVendor)) {
       warnings.push(
@@ -499,21 +489,19 @@ for (const [i, o] of arr("optional_verification").entries()) {
     continue;
   }
   if (
+    feature &&
     optionalVerification.some(
-      (v) =>
-        v.vendor === vendor &&
-        key(v.thing ?? "") === key(thing ?? "") &&
-        key(v.feature ?? "") === key(feature?.name ?? ""),
+      (v) => v.vendor === vendor && key(v.feature) === key(feature.name),
     )
   )
     err(`${at}: two entries for ${target} by "${vendor}".`);
-  optionalVerification.push({
-    thing,
-    feature: feature?.name ?? null,
-    vendor,
-    soldApart,
-    url,
-  });
+  if (feature)
+    optionalVerification.push({
+      feature: feature.name,
+      vendor,
+      soldApart,
+      url,
+    });
 }
 
 // Ways path// Ways path: vendor answers only. The choices themselves live in
@@ -596,7 +584,6 @@ type Thing = {
   name: string;
   namePriority: number;
   inMemory: boolean;
-  optionalFromMemory: boolean | null;
   feature: string | null;
   featureOptional: boolean | null;
   requestNamed: boolean;
@@ -617,7 +604,6 @@ const thingFor = (name: string, priority: number): Thing => {
       name,
       namePriority: priority,
       inMemory: false,
-      optionalFromMemory: null,
       feature: null,
       featureOptional: null,
       requestNamed: false,
@@ -663,7 +649,6 @@ for (const e of memoryEntities) {
   const t = thingFor(e.name, 1);
   const feature = featureByKey.get(key(e.feature))!;
   t.inMemory = true;
-  t.optionalFromMemory = e.optional;
   t.feature = feature.name;
   t.featureOptional = feature.optional;
   t.bands = e.bands;
@@ -725,48 +710,17 @@ type Classified = Thing & {
   sortedAs: "entity" | "list" | "platform";
   bandSortedAs: "entity" | "list" | "platform";
   coverage: number;
-  classification:
-    | "core"
-    | "optional_entity"
-    | "optional_feature_entity"
-    | "list"
-    | "platform"
-    | "candidate"
-    | "dropped";
-  recommended: boolean;
-  optionalChecked: number;
-  optionalVerified: number;
 };
 const classified: Classified[] = [...things.values()].map((t) => {
   const cov = coverage(t);
   const kind = kindOf(t);
   const sortedAs = sortedAsOf(t);
-  let classification: Classified["classification"];
-  if (sortedAs === "list") classification = "list";
-  else if (sortedAs === "platform") classification = "platform";
-  else if (!t.inMemory)
-    // No feature, so no box and no build. Named as a candidate
-    // memory missed, or dropped as a vendor-only singleton.
-    classification =
-      t.requestNamed || cov >= CANDIDATE_COVERAGE ? "candidate" : "dropped";
-  else if (t.optionalFromMemory) classification = "optional_entity";
-  else if (t.featureOptional) classification = "optional_feature_entity";
-  else classification = "core";
-  const checks = optionalVerification.filter(
-    (v) => v.thing !== null && key(v.thing) === key(t.name),
-  );
   return {
     ...t,
     kind,
     sortedAs,
     bandSortedAs: bandSortedAsOf(t),
     coverage: cov,
-    classification,
-    recommended:
-      classification === "optional_entity" &&
-      (cov >= RECOMMENDED_COVERAGE || t.requestNamed),
-    optionalChecked: checks.length,
-    optionalVerified: checks.filter((v) => v.soldApart).length,
   };
 });
 const byName = (a: Classified, b: Classified) => a.name.localeCompare(b.name);
@@ -786,8 +740,9 @@ type FeatureInfo = {
   coverage: number;
   recommended: boolean;
   inside: Classified[];
-  coreEntities: Classified[];
-  optionalEntities: Classified[];
+  entities: Classified[];
+  job: string;
+  leaveOut: string;
   lists: Classified[];
   platform: Classified[];
   packagingChecked: number;
@@ -805,7 +760,7 @@ const featureInfos: FeatureInfo[] = memoryFeatures.map((f) => {
   );
   const requestNamed = requestOrder !== Number.MAX_SAFE_INTEGER;
   const checks = optionalVerification.filter(
-    (v) => v.feature !== null && key(v.feature) === key(f.name),
+    (v) => key(v.feature) === key(f.name),
   );
   return {
     name: f.name,
@@ -817,8 +772,9 @@ const featureInfos: FeatureInfo[] = memoryFeatures.map((f) => {
     coverage: cov,
     recommended: !f.optional || requestNamed || cov >= RECOMMENDED_COVERAGE,
     inside,
-    coreEntities: entities.filter((t) => !t.optionalFromMemory),
-    optionalEntities: entities.filter((t) => t.optionalFromMemory),
+    entities,
+    job: f.job,
+    leaveOut: f.leaveOut,
     lists: inside.filter((t) => t.sortedAs === "list"),
     platform: inside.filter((t) => t.sortedAs === "platform"),
     packagingChecked: checks.length,
@@ -833,32 +789,33 @@ const inRecommendedFeature = (t: Classified): boolean =>
   t.feature !== null &&
   (featureInfoByKey.get(key(t.feature))?.recommended ?? false);
 
-const core = classified.filter((t) => t.classification === "core");
-const lists = classified.filter((t) => t.classification === "list").sort(byName);
-const platform = classified
-  .filter((t) => t.classification === "platform")
+const lists = classified
+  .filter((t) => t.inMemory && t.sortedAs === "list")
   .sort(byName);
-const dropped = classified
-  .filter((t) => t.classification === "dropped")
+const platform = classified
+  .filter((t) => t.inMemory && t.sortedAs === "platform")
   .sort(byName);
 // Vendor-only singletons: some vendor has it, memory and the
 // request never named it, coverage under the candidate threshold.
-const droppedSingletons = dropped.filter(
-  (t) => t.present.size > 0 && !t.inMemory && !t.requestNamed,
-);
+const droppedSingletons = classified
+  .filter(
+    (t) =>
+      t.present.size > 0 &&
+      !t.inMemory &&
+      !t.requestNamed &&
+      t.coverage < CANDIDATE_COVERAGE,
+  )
+  .sort(byName);
 
-// Recommended path: core feature entities, the core entities of
-// recommended optional features, and recommended optional
-// entities inside the core or a recommended optional feature.
-// Lists and platform labels of those features are built beside
-// the entity list, never asked about as entities.
+// Recommended path: every entity in the core feature and in
+// recommended optional features. Optional means the feature is
+// optional, so there is no per-entity recommended mark. Lists
+// and platform labels of those features are built beside the
+// entity list, never asked about as entities.
 const entitiesWhenRecommended = classified
   .filter(
     (t) =>
-      t.inMemory &&
-      t.sortedAs === "entity" &&
-      inRecommendedFeature(t) &&
-      (!t.optionalFromMemory || t.recommended),
+      t.inMemory && t.sortedAs === "entity" && inRecommendedFeature(t),
   )
   .sort(
     (a, b) =>
@@ -922,7 +879,7 @@ type Question = {
 };
 const questionsAll: Question[] = [];
 for (const thing of classified.filter((t) => t.choices.length > 0)) {
-  if (thing.classification === "list" || thing.classification === "platform") {
+  if (thing.sortedAs === "list" || thing.sortedAs === "platform") {
     choicesNotAsked.push(thing.name);
     continue;
   }
@@ -1015,46 +972,12 @@ const questionOut = (q: Question) => ({
 });
 
 // Variance: disagreement per source, named, never blended away.
-const optionalClaims = classified
-  .filter((t) => t.optionalFromMemory === true)
-  .sort(byName)
-  .map((t) => {
-    const contradicted = t.optionalChecked - t.optionalVerified;
-    const status =
-      t.optionalChecked === 0
-        ? "unverified"
-        : t.optionalVerified > contradicted
-          ? "confirmed"
-          : contradicted > t.optionalVerified
-            ? "contradicted"
-            : "mixed";
-    return {
-      thing: t.name,
-      feature: t.feature,
-      status,
-      request_named: t.requestNamed,
-      box_decided_by: "band_and_feature_rule",
-      checked: t.optionalChecked,
-      sold_apart_or_left_out: t.optionalVerified,
-      included: contradicted,
-    };
-  });
-const optionalSurprises = classified
-  .filter((t) => t.optionalFromMemory !== true && t.optionalVerified > 0)
-  .sort(byName)
-  .map((t) => ({
-    thing: t.name,
-    in_memory: t.inMemory,
-    checked: t.optionalChecked,
-    sold_apart_or_left_out: t.optionalVerified,
-  }));
-
 // Feature check: packaging evidence against memory features.
 // An optional feature is expected sold apart or left out. The
 // core feature is expected included. Majority decides confirmed
 // or contradicted; an even split is mixed and no check is
 // unverified. The evidence never moves a feature or a thing:
-// feature membership decides the box, and a contradiction is
+// feature membership decides, and a contradiction is
 // reported for the reader to judge. Note the evidence field
 // joins sold apart and left out, so it cannot tell an optional
 // capability left out of a simple setup from a neighboring job
@@ -1076,7 +999,7 @@ const featureClaims = featureInfos.map((f) => {
     core_feature: !f.optional,
     request_named: f.namedDirectly,
     contains_request_named_thing: f.inside.some((t) => t.requestNamed),
-    box_decided_by: "band_and_feature_rule",
+    decided_by: "band_and_feature_rule",
     status,
     checked: f.packagingChecked,
     sold_apart_or_left_out: f.packagingSoldApart,
@@ -1107,7 +1030,7 @@ const kindContradicted: {
   sorted_as: string;
   band_sorted_as: string;
   request_named: boolean;
-  box_decided_by: string;
+  decided_by: string;
   vendor_kinds: Record<string, string[]>;
 }[] = [];
 for (const t of [...classified].filter((x) => x.inMemory).sort(byName)) {
@@ -1133,40 +1056,30 @@ for (const t of [...classified].filter((x) => x.inMemory).sort(byName)) {
       sorted_as: t.sortedAs,
       band_sorted_as: t.bandSortedAs,
       request_named: t.requestNamed,
-      // Contradiction is noted only; the rule decides the box,
+      // Contradiction is noted only; the rule decides,
       // unless the request names the thing.
-      box_decided_by: t.requestNamed ? "request" : "band_and_feature_rule",
+      decided_by: t.requestNamed ? "request" : "band_and_feature_rule",
       vendor_kinds: disagreeing,
     });
 }
 
-const optionalEntityOut = (t: Classified) => ({
-  name: t.name,
-  feature: t.feature,
-  recommended: t.recommended,
-  coverage: round(t.coverage),
-  request_named: t.requestNamed,
-});
 const featureOut = (f: FeatureInfo) => ({
   name: f.name,
   optional: f.optional,
   core_feature: !f.optional,
+  job: f.job,
+  leave_out: f.leaveOut,
   ...(f.note ? { note: f.note } : {}),
   recommended: f.recommended,
   request_named: f.namedDirectly,
   contains_request_named_thing: f.inside.some((t) => t.requestNamed),
   coverage: round(f.coverage),
-  entities: {
-    core: f.coreEntities.map((t) => t.name),
-    optional: f.optionalEntities.map(optionalEntityOut),
-  },
+  entities: f.entities.map((t) => t.name),
   lists: f.lists.map((t) => t.name),
   platform_labels: f.platform.map((t) => t.name),
   counts: {
     things: f.inside.length,
-    entities: f.coreEntities.length + f.optionalEntities.length,
-    core_entities: f.coreEntities.length,
-    optional_entities: f.optionalEntities.length,
+    entities: f.entities.length,
     lists: f.lists.length,
     platform_labels: f.platform.length,
   },
@@ -1184,83 +1097,50 @@ const bandOut = (t: Classified) => ({
   added_by: t.bands?.addedBy ?? null,
 });
 
-// Question counts, no cap. One optional features decision when
-// optional features exist, one optional entities decision per
-// feature that holds optional entities, and every open modeling
-// choice. That count is the count before any answer: optional
-// entity decisions and modeling choices inside a feature the
-// user does not choose are skipped, and the count drops. The
-// recommended count is the same arithmetic on the recommended
-// path, core plus recommended optional features.
+// Question counts, no cap. One optional features yes or no
+// decision when optional features exist, and every open modeling
+// choice. No optional entities questions: optional means the
+// feature is optional. That count is before any answer; modeling
+// choices inside a feature the user does not choose are skipped
+// and the count drops. The recommended count is the same
+// arithmetic on the recommended path, core plus recommended
+// optional features.
 const optionalFeaturesDecision = optionalFeatureInfos.length > 0 ? 1 : 0;
-const optionalEntityDecisions = featureInfos.filter(
-  (f) => f.optionalEntities.length > 0,
-).length;
-const optionalEntityDecisionsWhenRecommended = recommendedFeatures.filter(
-  (f) => f.optionalEntities.length > 0,
-).length;
 const modelingWhenRecommended = asked.filter((q) =>
   inRecommendedFeature(q.thing),
 ).length;
-const questionCount =
-  optionalFeaturesDecision + optionalEntityDecisions + asked.length;
+const questionCount = optionalFeaturesDecision + asked.length;
 const questionCountWhenRecommended =
-  optionalFeaturesDecision +
-  optionalEntityDecisionsWhenRecommended +
-  modelingWhenRecommended;
+  optionalFeaturesDecision + modelingWhenRecommended;
 
 // Completeness, the headline. Every memory thing in exactly one
-// feature and exactly one box; the box counts sum to the memory
-// total, and every feature holds at least one entity, which
+// feature, and every feature holds at least one entity, which
 // validation already enforced. Vendor-only candidates memory
 // missed are named with coverage, never blended into the model.
 // Gaps in checking are named: memory things no vendor read
 // found, choices no vendor answered, packaging claims nobody
-// checked, per feature and per thing.
+// checked, per feature.
 const memoryClassified = classified.filter((t) => t.inMemory);
-const boxOf = (t: Classified): string =>
-  t.classification === "core"
-    ? "core"
-    : t.classification === "optional_entity"
-      ? "optional_entities"
-      : t.classification === "optional_feature_entity"
-        ? "optional_feature_entities"
-        : t.classification === "list"
-          ? "lists"
-          : "platform";
-const boxes: Record<string, string[]> = {
-  core: [],
-  optional_entities: [],
-  optional_feature_entities: [],
-  lists: [],
-  platform: [],
-};
-for (const t of [...memoryClassified].sort(byName)) boxes[boxOf(t)].push(t.name);
-const accounted = Object.values(boxes).reduce((n, b) => n + b.length, 0);
+const accounted = memoryClassified.filter((t) => t.feature !== null).length;
 const featuresWithoutEntities = featureInfos
-  .filter((f) => f.coreEntities.length + f.optionalEntities.length === 0)
+  .filter((f) => f.entities.length === 0)
   .map((f) => f.name);
 const completeness = {
   memory_features: featureInfos.length,
   core_feature: coreFeature.name,
   optional_features: optionalFeatureInfos.map((f) => f.name),
   memory_things: memoryClassified.length,
-  boxes,
-  box_counts: Object.fromEntries(
-    Object.entries(boxes).map(([k, v]) => [k, v.length]),
-  ),
   accounted,
   features_without_entities: featuresWithoutEntities,
   complete:
     accounted === memoryClassified.length &&
-    featuresWithoutEntities.length === 0 &&
-    memoryClassified.every((t) => t.feature !== null),
+    featuresWithoutEntities.length === 0,
   vendor_only_candidates: classified
     .filter((t) => !t.inMemory && !t.requestNamed && t.present.size > 0)
     .sort(byName)
     .map((t) => ({
       name: t.name,
-      classification: t.classification,
+      sorted_as: t.sortedAs,
       coverage: round(t.coverage),
       vendors_present: vendors.filter((v) => t.present.has(v)),
     })),
@@ -1283,15 +1163,9 @@ const completeness = {
     .map((q) => q.thing.name)
     .sort(),
   choices_not_asked_list_or_platform: [...choicesNotAsked].sort(),
-  packaging_claims_unchecked: {
-    features: featureClaims
-      .filter((c) => c.checked === 0)
-      .map((c) => c.feature),
-    things: memoryClassified
-      .filter((t) => t.optionalFromMemory === true && t.optionalChecked === 0)
-      .sort(byName)
-      .map((t) => t.name),
-  },
+  packaging_claims_unchecked: featureClaims
+    .filter((c) => c.checked === 0)
+    .map((c) => c.feature),
 };
 
 const featuresOut = [...featureInfos]
@@ -1305,26 +1179,6 @@ const optionalFeaturesOut = [...optionalFeatureInfos]
       a.name.localeCompare(b.name),
   )
   .map(featureOut);
-// Optional entities grouped by the feature they belong to, core
-// feature first. The decision is asked per chosen feature, so
-// the grouping is the question shape, not a flat list.
-const optionalEntitiesOut = [...featureInfos]
-  .sort((a, b) => Number(a.optional) - Number(b.optional))
-  .filter((f) => f.optionalEntities.length > 0)
-  .map((f) => ({
-    feature: f.name,
-    feature_optional: f.optional,
-    feature_recommended: f.recommended,
-    entities: [...f.optionalEntities]
-      .sort(
-        (a, b) =>
-          Number(b.recommended) - Number(a.recommended) ||
-          b.coverage - a.coverage ||
-          byName(a, b),
-      )
-      .map(optionalEntityOut),
-  }));
-
 console.log(
   JSON.stringify(
     {
@@ -1338,9 +1192,6 @@ console.log(
       question_count_when_recommended: questionCountWhenRecommended,
       question_breakdown: {
         optional_features: optionalFeaturesDecision,
-        optional_entities: optionalEntityDecisions,
-        optional_entities_when_recommended:
-          optionalEntityDecisionsWhenRecommended,
         modeling: asked.length,
         modeling_when_recommended: modelingWhenRecommended,
       },
@@ -1349,30 +1200,7 @@ console.log(
       lists_when_recommended: listsWhenRecommended,
       platform_labels_when_recommended: platformWhenRecommended,
       features_when_recommended: recommendedFeatures.map((f) => f.name),
-      core: [...core].sort(byName).map((t) => t.name),
-      lists: lists.map((t) => ({
-        name: t.name,
-        feature: t.feature,
-        feature_optional: t.featureOptional,
-        sorted_as: t.sortedAs,
-        band_sorted_as: t.bandSortedAs,
-        ...bandOut(t),
-        coverage: round(t.coverage),
-        vendors_present: vendors.filter((v) => t.present.has(v)),
-      })),
-      platform: platform.map((t) => ({
-        name: t.name,
-        feature: t.feature,
-        feature_optional: t.featureOptional,
-        sorted_as: t.sortedAs,
-        band_sorted_as: t.bandSortedAs,
-        built_as: "small entity with only a name, never asked about",
-        ...bandOut(t),
-        coverage: round(t.coverage),
-        vendors_present: vendors.filter((v) => t.present.has(v)),
-      })),
       optional_features: optionalFeaturesOut,
-      optional_entities: optionalEntitiesOut,
       questions: asked.map(questionOut),
       settled_facts: questionsAll
         .filter((q) => q.settled)
@@ -1401,18 +1229,13 @@ console.log(
         band_sorted_as: t.bandSortedAs,
         ...bandOut(t),
         choices: t.choices,
-        classification: t.classification,
-        box: t.inMemory ? boxOf(t) : null,
         in_memory: t.inMemory,
-        optional_from_memory: t.optionalFromMemory,
         feature: t.feature,
         feature_optional: t.featureOptional,
         request_named: t.requestNamed,
         vendors_present: vendors.filter((v) => t.present.has(v)),
         vendors_absent: vendors.filter((v) => !t.present.has(v)),
         coverage: round(t.coverage),
-        optional_checked: t.optionalChecked,
-        optional_verified_count: t.optionalVerified,
         object_names: Object.fromEntries(
           vendors
             .filter((v) => t.objectNames.has(v))
@@ -1421,7 +1244,7 @@ console.log(
       })),
       variance: {
         contradiction_rule:
-          "Feature membership and the band rule decide the box; " +
+          "Feature membership and the band rule decide; " +
           "vendor contradiction is noted only, unless the request " +
           "names the thing, then the request wins over the band sort.",
         memory_only: classified
@@ -1433,11 +1256,9 @@ console.log(
           .sort(byName)
           .map((t) => ({
             name: t.name,
-            classification: t.classification,
+            sorted_as: t.sortedAs,
             coverage: round(t.coverage),
           })),
-        optional_claims: optionalClaims,
-        optional_surprises: optionalSurprises,
         feature_claims: featureClaims,
         feature_confirmed: featureConfirmed,
         feature_contradicted: featureContradicted,
