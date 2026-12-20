@@ -7,9 +7,14 @@
 // evidence. A SaaS-domain request mirrors a known category, so
 // leading products are strong evidence. A job to be done with no
 // known domain uses adjacent products, categories and process
-// guides for pieces only. A subset of a known SaaS domain shows
-// the wider domain without letting it set the recommended scope
-// until the requester answers the guided scope question.
+// guides for pieces only. A subset of a known SaaS domain names
+// the wider domain as unmodeled expansion groups until the
+// requester answers the guided scope question. A narrow request
+// must not model the full wider domain as optional features just
+// to explain that question: that makes the narrow model a
+// superset of the full-domain model. Full or selected expansion
+// needs a second research pass before those parts become
+// features.
 //
 // A domain is the user's end-to-end process, not a product
 // category. One domain can contain several lifecycles. The
@@ -180,14 +185,17 @@
 // or left out, the core feature is expected included. It never
 // moves a thing, a feature, or a neighboring domain.
 // Recommendation follows the scenario. In a SaaS domain, and in
-// a subset after the requester chooses the full domain, an
+// a subset after a completed full-domain expansion pass, an
 // optional feature is recommended when the request names it or a
 // thing in it, or when coverage is at least 40%. In cross-domain
 // and job-to-be-done research, product coverage is comparison or
-// adjacent evidence and does not recommend unnamed work. In an
-// unresolved or narrow subset, wider unnamed features are offered
-// but not recommended. Selected parts recommend only selected or
-// request-named features. Coverage counts verified vendors only.
+// adjacent evidence and does not recommend unnamed work. While a
+// subset is unresolved or narrow only, only narrow features are
+// modeled; wider work stays in expansion groups, outside the
+// feature, entity, thing and question counts. Selected parts
+// recommend only modeled features from selected expansion groups
+// after the expansion pass. Coverage counts verified vendors
+// only.
 //
 // There is no question cap. Completeness comes first, then the
 // optional features yes or no decision, and every open shape
@@ -222,6 +230,7 @@ const OUTCOMES = [
   "added_feature",
   "added_thing",
   "added_neighboring_domain",
+  "expansion_group",
   "shared_reference",
   "neighboring_internal",
   "boundary_record",
@@ -278,6 +287,13 @@ const SUBSET_SCOPE_ANSWERS = [
   "full_domain",
   "selected_parts",
 ];
+const SUBSET_EXPANSION_PASSES = [
+  "not_started",
+  "not_needed",
+  "required",
+  "complete",
+];
+const FEATURE_SUBSET_SCOPES = ["narrow", "expansion"];
 const ADJACENT_EVIDENCE_KINDS = [
   "adjacent_product",
   "adjacent_category",
@@ -523,25 +539,72 @@ if (scenarioPrimary === "subset_of_saas_domain") {
         `"narrow_job".`,
     );
 }
+type ExpansionGroup = { name: string; scope: string[] };
 type SubsetScope = {
   narrowJob: string;
   narrowScope: string[];
   fullDomainName: string;
   fullScope: string[];
+  expansionGroups: ExpansionGroup[];
   scopeAnswer: string;
-  selectedFeatures: string[];
+  expansionPass: string;
+  selectedExpansionGroups: string[];
 };
 let subsetScope: SubsetScope | null = null;
 if (scenarioPrimary === "subset_of_saas_domain") {
   const subsetRaw = isObj(scenarioRaw.subset) ? scenarioRaw.subset : {};
   if (!isObj(scenarioRaw.subset))
     err(`scenario: "subset" must be an object for a subset request.`);
+  if ("selected_features" in subsetRaw)
+    err(
+      `scenario subset: "selected_features" is removed. Wider work is ` +
+        `named in "expansion_groups" and chosen in ` +
+        `"selected_expansion_groups"; it becomes features only in a ` +
+        `completed expansion research pass.`,
+    );
   const scopeAnswer = low(subsetRaw.scope_answer);
   if (!SUBSET_SCOPE_ANSWERS.includes(scopeAnswer))
     err(
       `scenario subset: "scope_answer" must be one of ` +
         `${SUBSET_SCOPE_ANSWERS.join(", ")}.`,
     );
+  const expansionPass = low(subsetRaw.expansion_pass);
+  if (!SUBSET_EXPANSION_PASSES.includes(expansionPass))
+    err(
+      `scenario subset: "expansion_pass" must be one of ` +
+        `${SUBSET_EXPANSION_PASSES.join(", ")}.`,
+    );
+  const expansionGroups = arrFrom(
+    subsetRaw.expansion_groups,
+    "scenario subset expansion_groups",
+  ).map((o, i) => {
+    const at = `scenario subset expansion_groups entry ${i + 1}`;
+    const name = str(o, "name", at);
+    return {
+      name,
+      scope: stringList(
+        o.scope,
+        `${name ? `${at} ("${name}")` : at} "scope"`,
+        1,
+      ),
+    };
+  });
+  if (expansionGroups.length === 0)
+    err(
+      `scenario subset: "expansion_groups" must name the wider work ` +
+        `for the guided scope question. Groups are scope names only, ` +
+        `not features or entities.`,
+    );
+  {
+    const seen = new Set<string>();
+    for (const group of expansionGroups) {
+      if (seen.has(key(group.name)))
+        err(
+          `scenario subset: "expansion_groups" lists "${group.name}" twice.`,
+        );
+      seen.add(key(group.name));
+    }
+  }
   subsetScope = {
     narrowJob: str(subsetRaw, "narrow_job", "scenario subset"),
     narrowScope: stringList(
@@ -555,10 +618,12 @@ if (scenarioPrimary === "subset_of_saas_domain") {
       `scenario subset "full_scope"`,
       1,
     ),
+    expansionGroups,
     scopeAnswer,
-    selectedFeatures: stringList(
-      subsetRaw.selected_features,
-      `scenario subset "selected_features"`,
+    expansionPass,
+    selectedExpansionGroups: stringList(
+      subsetRaw.selected_expansion_groups,
+      `scenario subset "selected_expansion_groups"`,
     ),
   };
   if (
@@ -569,16 +634,49 @@ if (scenarioPrimary === "subset_of_saas_domain") {
       `scenario subset: "full_domain_name" must match ` +
         `known_category.name "${knownCategoryName}".`,
     );
-  if (scopeAnswer === "selected_parts" && subsetScope.selectedFeatures.length === 0)
+  const expectedPass =
+    scopeAnswer === "unresolved"
+      ? ["not_started"]
+      : scopeAnswer === "narrow_only"
+        ? ["not_needed"]
+        : ["required", "complete"];
+  if (
+    SUBSET_SCOPE_ANSWERS.includes(scopeAnswer) &&
+    SUBSET_EXPANSION_PASSES.includes(expansionPass) &&
+    !expectedPass.includes(expansionPass)
+  )
+    err(
+      `scenario subset: scope_answer "${scopeAnswer}" requires ` +
+        `expansion_pass ${expectedPass.map((x) => `"${x}"`).join(" or ")}; ` +
+        `it is "${expansionPass}".`,
+    );
+  if (
+    scopeAnswer === "selected_parts" &&
+    subsetScope.selectedExpansionGroups.length === 0
+  )
     err(
       `scenario subset: scope_answer "selected_parts" must name ` +
-        `selected_features.`,
+        `selected_expansion_groups.`,
     );
-  if (scopeAnswer !== "selected_parts" && subsetScope.selectedFeatures.length > 0)
+  if (
+    scopeAnswer !== "selected_parts" &&
+    subsetScope.selectedExpansionGroups.length > 0
+  )
     err(
-      `scenario subset: "selected_features" belongs only to ` +
+      `scenario subset: "selected_expansion_groups" belongs only to ` +
         `scope_answer "selected_parts".`,
     );
+  for (const selected of subsetScope.selectedExpansionGroups) {
+    if (
+      !subsetScope.expansionGroups.some(
+        (group) => key(group.name) === key(selected),
+      )
+    )
+      err(
+        `scenario subset: selected expansion group "${selected}" is ` +
+          `not named in expansion_groups.`,
+      );
+  }
 } else if ("subset" in scenarioRaw) {
   err(`scenario: "subset" belongs only to "subset_of_saas_domain".`);
 }
@@ -665,8 +763,11 @@ const scenarioRecord = {
           narrow_scope: subsetScope.narrowScope,
           full_domain_name: subsetScope.fullDomainName,
           full_scope: subsetScope.fullScope,
+          expansion_groups: subsetScope.expansionGroups,
           scope_answer: subsetScope.scopeAnswer,
-          selected_features: subsetScope.selectedFeatures,
+          expansion_pass: subsetScope.expansionPass,
+          selected_expansion_groups:
+            subsetScope.selectedExpansionGroups,
         },
       }
     : {}),
@@ -1029,6 +1130,8 @@ for (const kind of BOUNDARY_KINDS) {
 type FeatureDef = {
   name: string;
   optional: boolean;
+  subsetScope?: string;
+  expansionGroup?: string;
   job: string;
   leaveOut: string;
   definingEntities: string[];
@@ -1066,9 +1169,81 @@ const parseFeature = (
         `core feature comes from memory; closure adds optional ` +
         `features only, so the core invariant holds.`,
     );
+  let featureSubsetScope: string | undefined;
+  let expansionGroup: string | undefined;
+  if (subsetScope) {
+    featureSubsetScope = low(o.subset_scope);
+    if (!FEATURE_SUBSET_SCOPES.includes(featureSubsetScope))
+      err(
+        `${namedAt}: subset research requires "subset_scope" as ` +
+          `"narrow" or "expansion". Narrow features are inside the ` +
+          `requested job. Expansion features exist only after a ` +
+          `completed expansion research pass.`,
+      );
+    expansionGroup = str(o, "expansion_group", namedAt, false) || undefined;
+    if (featureSubsetScope === "narrow" && expansionGroup)
+      err(
+        `${namedAt}: a narrow feature takes no "expansion_group". ` +
+          `Wider work belongs in scenario subset expansion_groups ` +
+          `until the expansion pass models it.`,
+      );
+    if (featureSubsetScope === "expansion") {
+      if (!optional)
+        err(
+          `${namedAt}: an expansion feature must be optional true. ` +
+            `The narrow core feature stays the core.`,
+        );
+      if (!expansionGroup)
+        err(
+          `${namedAt}: an expansion feature must name its ` +
+            `"expansion_group".`,
+        );
+      else if (
+        !subsetScope.expansionGroups.some(
+          (group) => key(group.name) === key(expansionGroup),
+        )
+      )
+        err(
+          `${namedAt}: expansion_group "${expansionGroup}" is not ` +
+            `named in scenario subset expansion_groups.`,
+        );
+      else
+        expansionGroup = subsetScope.expansionGroups.find(
+          (group) => key(group.name) === key(expansionGroup),
+        )!.name;
+      if (subsetScope.expansionPass !== "complete")
+        err(
+          `${namedAt}: wider-domain work is modeled as an expansion ` +
+            `feature before the expansion research pass is complete ` +
+            `(scope_answer "${subsetScope.scopeAnswer}", ` +
+            `expansion_pass "${subsetScope.expansionPass}"). Keep it ` +
+            `in scenario subset expansion_groups only. It must not ` +
+            `enter memory_features, entities, things, optional ` +
+            `features or modeling questions yet.`,
+        );
+      if (
+        subsetScope.scopeAnswer === "selected_parts" &&
+        expansionGroup &&
+        !subsetScope.selectedExpansionGroups.some(
+          (group) => key(group) === key(expansionGroup),
+        )
+      )
+        err(
+          `${namedAt}: expansion_group "${expansionGroup}" was not ` +
+            `selected, so it must not be modeled as a feature.`,
+        );
+    }
+  } else if ("subset_scope" in o || "expansion_group" in o) {
+    err(
+      `${namedAt}: "subset_scope" and "expansion_group" belong only ` +
+        `to subset_of_saas_domain research.`,
+    );
+  }
   return {
     name,
     optional,
+    ...(featureSubsetScope ? { subsetScope: featureSubsetScope } : {}),
+    ...(expansionGroup ? { expansionGroup } : {}),
     job: str(o, "job", namedAt),
     leaveOut: str(o, "leave_out", namedAt),
     definingEntities,
@@ -1125,6 +1300,16 @@ const parseNeighbor = (
     err(
       `${namedAt}: a neighboring domain is not an optional ` +
         `feature, so it has no "optional" mark.`,
+    );
+  if (
+    subsetScope?.expansionGroups.some(
+      (group) => key(group.name) === key(name),
+    )
+  )
+    err(
+      `${namedAt}: this is wider-domain expansion work, not a ` +
+        `neighboring domain. Keep it in scenario subset ` +
+        `expansion_groups until the expansion pass models it.`,
     );
   return {
     name,
@@ -1521,8 +1706,49 @@ const addedNeighborByKey = new Map(
           `classify it as a neighboring domain, not as a feature in this domain.`,
       );
   }
+  if (subsetScope) {
+    for (const feature of allFeatures) {
+      if (
+        feature.subsetScope === "narrow" &&
+        subsetScope.expansionGroups.some(
+          (group) => key(group.name) === key(feature.name),
+        )
+      )
+        err(
+          `feature ("${feature.name}"): wider-domain expansion work ` +
+            `is modeled as a narrow feature. Keep it in scenario ` +
+            `subset expansion_groups until the expansion pass.`,
+        );
+    }
+    for (const entity of allEntities) {
+      const feature = featureByKey.get(key(entity.feature));
+      if (
+        feature?.subsetScope === "narrow" &&
+        subsetScope.expansionGroups.some(
+          (group) => key(group.name) === key(entity.name),
+        )
+      )
+        err(
+          `entity ("${entity.name}"): wider-domain expansion work ` +
+            `is modeled inside narrow feature "${feature.name}". ` +
+            `Keep it in scenario subset expansion_groups until the ` +
+            `expansion pass.`,
+        );
+    }
+  }
   for (const fact of boundaryFacts) {
-    if (!candidates.some((c) => key(c.name) === key(fact.candidate)))
+    if (
+      subsetScope?.expansionGroups.some(
+        (group) => key(group.name) === key(fact.candidate),
+      )
+    )
+      err(
+        `process boundary_facts ("${fact.candidate}") treats an ` +
+          `unmodeled expansion group as a boundary candidate. ` +
+          `Expansion groups get no boundary fact, feature, entity ` +
+          `or question before the expansion pass.`,
+      );
+    else if (!candidates.some((c) => key(c.name) === key(fact.candidate)))
       err(
         `process boundary_facts ("${fact.candidate}") names no final feature or ` +
           `neighboring domain. Every boundary candidate must be accounted for.`,
@@ -1679,18 +1905,24 @@ const validateFeatureEntities = (requestNamedThingKeys: Set<string>) => {
     }
   }
 };
-if (subsetScope) {
-  for (const selected of subsetScope.selectedFeatures) {
-    const feature = featureByKey.get(key(selected));
-    if (!feature)
+if (
+  subsetScope?.scopeAnswer === "selected_parts" &&
+  subsetScope.expansionPass === "complete"
+) {
+  for (const selected of subsetScope.selectedExpansionGroups) {
+    if (
+      !allFeatures.some(
+        (feature) =>
+          feature.subsetScope === "expansion" &&
+          key(feature.expansionGroup ?? "") === key(selected),
+      )
+    )
       err(
-        `scenario subset: selected feature "${selected}" is not a ` +
-          `feature in the final model.`,
-      );
-    else if (!feature.optional)
-      err(
-        `scenario subset: selected feature "${selected}" is the core ` +
-          `feature. Selected parts name optional wider features only.`,
+        `scenario subset: selected expansion group "${selected}" ` +
+          `has no modeled expansion feature, although ` +
+          `expansion_pass is "complete". The expansion pass must ` +
+          `model selected parts as features and entities before ` +
+          `build.`,
       );
   }
 }
@@ -2295,6 +2527,41 @@ for (const classification of classifications) {
       }
       break;
     }
+    case "expansion_group": {
+      const name = needTarget();
+      const group = name
+        ? subsetScope?.expansionGroups.find(
+            (candidate) => key(candidate.name) === key(name),
+          )
+        : undefined;
+      if (!subsetScope)
+        err(
+          `${at} (${subjectsLabel}): outcome "expansion_group" ` +
+            `belongs only to subset_of_saas_domain research.`,
+        );
+      else if (name && !group)
+        err(
+          `${at} (${subjectsLabel}): unknown target expansion ` +
+            `group "${name}". Name a group in scenario subset ` +
+            `expansion_groups.`,
+        );
+      else if (
+        group &&
+        subsetScope.expansionPass === "complete" &&
+        (subsetScope.scopeAnswer === "full_domain" ||
+          subsetScope.selectedExpansionGroups.some(
+            (selected) => key(selected) === key(group.name),
+          ))
+      )
+        err(
+          `${at} (${subjectsLabel}): expansion group "${group.name}" ` +
+            `was chosen and the expansion pass is complete, so ` +
+            `classify this subject against the modeled expansion ` +
+            `feature or entity, not the unmodeled group.`,
+        );
+      if (group) setTarget("expansion_group", group.name);
+      break;
+    }
     case "shared_reference": {
       const name = needTarget();
       const entity = name ? entityByKey.get(key(name)) : undefined;
@@ -2391,6 +2658,14 @@ for (const classification of classifications) {
     default:
       break;
   }
+  if (
+    classification.featureRaw &&
+    classification.outcome === "expansion_group"
+  )
+    err(
+      `${at} (${subjectsLabel}): outcome "expansion_group" takes no ` +
+        `"feature". The group is unmodeled scope, not a feature.`,
+    );
   if (classification.featureRaw && classification.outcome !== "boundary_record") {
     const feature = featureByKey.get(key(classification.featureRaw));
     if (!feature)
@@ -3382,6 +3657,8 @@ const round = (n: number) => Math.round(n * 1000) / 1000;
 type FeatureInfo = {
   name: string;
   optional: boolean;
+  subsetScope?: string;
+  expansionGroup?: string;
   note?: string;
   origin: string;
   source?: string;
@@ -3417,13 +3694,17 @@ const featureInfos: FeatureInfo[] = allFeatures.map((f) => {
     (v) => v.targetKind === "feature" && key(v.target) === key(f.name),
   );
   const selected =
-    subsetScope?.selectedFeatures.some(
-      (selectedFeature) => key(selectedFeature) === key(f.name),
-    ) ?? false;
+    f.subsetScope === "expansion" &&
+    subsetScope?.expansionPass === "complete" &&
+    (subsetScope?.selectedExpansionGroups.some(
+      (group) => key(group) === key(f.expansionGroup ?? ""),
+    ) ??
+      false);
   const coverageMayRecommend =
     scenarioPrimary === "saas_domain" ||
     (scenarioPrimary === "subset_of_saas_domain" &&
-      subsetScope?.scopeAnswer === "full_domain");
+      subsetScope?.scopeAnswer === "full_domain" &&
+      subsetScope.expansionPass === "complete");
   const recommended =
     !f.optional ||
     requestNamed ||
@@ -3438,8 +3719,8 @@ const featureInfos: FeatureInfo[] = allFeatures.map((f) => {
         : coverageMayRecommend && cov >= RECOMMENDED_COVERAGE
           ? "leading_product_coverage"
           : scenarioPrimary === "subset_of_saas_domain" &&
-              subsetScope?.scopeAnswer === "unresolved"
-            ? "offered_not_recommended_until_scope_answer"
+              f.subsetScope === "narrow"
+            ? "narrow_optional_not_request_named"
             : scenarioPrimary === "subset_of_saas_domain"
               ? "outside_answered_subset_scope"
               : scenarioPrimary === "cross_domain"
@@ -3450,6 +3731,8 @@ const featureInfos: FeatureInfo[] = allFeatures.map((f) => {
   return {
     name: f.name,
     optional: f.optional,
+    subsetScope: f.subsetScope,
+    expansionGroup: f.expansionGroup,
     ...(f.note ? { note: f.note } : {}),
     origin: f.origin,
     source: f.source,
@@ -3491,6 +3774,7 @@ type ScopeQuestion = {
   narrow_scope: string[];
   full_domain_name: string;
   full_scope: string[];
+  expansion_groups: ExpansionGroup[];
   answers: {
     is: string;
     label: string;
@@ -3506,10 +3790,6 @@ if (
   scenarioPrimary === "subset_of_saas_domain" &&
   subsetScope?.scopeAnswer === "unresolved"
 ) {
-  const widerOptional = optionalFeatureInfos.filter((f) => !f.requestNamed);
-  const fullRecommended = widerOptional.filter(
-    (f) => f.coverage >= RECOMMENDED_COVERAGE,
-  );
   scopeQuestion = {
     topic: `${subsetScope.narrowJob} or the full ${subsetScope.fullDomainName}`,
     question:
@@ -3517,35 +3797,34 @@ if (
       `${subsetScope.narrowScope.join(", ")}. That can mean replacing ` +
       `a spreadsheet or Airtable base for that job. The wider ` +
       `${subsetScope.fullDomainName} usually also covers ` +
-      `${subsetScope.fullScope.join(", ")}. Do you want only ` +
+      `${subsetScope.expansionGroups
+        .map((group) => `${group.name} (${group.scope.join(", ")})`)
+        .join("; ")}. Do you want only ` +
       `${subsetScope.narrowJob}, the full ${subsetScope.fullDomainName}, ` +
       `or only selected parts of the wider system?`,
     narrow_job: subsetScope.narrowJob,
     narrow_scope: subsetScope.narrowScope,
     full_domain_name: subsetScope.fullDomainName,
     full_scope: subsetScope.fullScope,
+    expansion_groups: subsetScope.expansionGroups,
     answers: [
       {
         is: "narrow_only",
         label: `Only ${subsetScope.narrowJob}`,
         recommended: true,
         entities_added: [],
-        entities_removed: widerOptional.flatMap((f) =>
-          f.entities.map((t) => t.name),
-        ),
+        entities_removed: [],
         facts:
-          "Recommended from the request as written. Wider features stay available as optional choices, but none is recommended from product coverage.",
+          "Recommended from the request as written. Wider work stays unmodeled expansion scope and is not built.",
       },
       {
         is: "full_domain",
         label: `Full ${subsetScope.fullDomainName}`,
         recommended: false,
-        entities_added: fullRecommended.flatMap((f) =>
-          f.entities.map((t) => t.name),
-        ),
+        entities_added: [],
         entities_removed: [],
         facts:
-          "The wider domain becomes the scope. Leading-product coverage may then recommend optional features, as in a SaaS-domain request.",
+          "The wider domain becomes the scope. A second expansion research pass must model it as features and entities before build; expansion groups are not modeled features yet.",
       },
       {
         is: "selected_parts",
@@ -3554,7 +3833,7 @@ if (
         entities_added: [],
         entities_removed: [],
         facts:
-          "Name the wider parts you need. Only selected or request-named optional features are recommended.",
+          "Name the expansion groups you need. A second expansion research pass must model only those selected parts as features and entities before build.",
       },
     ],
     recommended: "narrow_only",
@@ -4240,6 +4519,8 @@ for (const t of [...classified].filter((x) => x.inModel).sort(byName)) {
 const featureOut = (f: FeatureInfo) => ({
   name: f.name,
   optional: f.optional,
+  ...(f.subsetScope ? { subset_scope: f.subsetScope } : {}),
+  ...(f.expansionGroup ? { expansion_group: f.expansionGroup } : {}),
   core_feature: !f.optional,
   job: f.job,
   leave_out: f.leaveOut,
@@ -4364,10 +4645,56 @@ const completeness = {
   scope_question: scopeQuestion ? scopeQuestion.topic : null,
   scope_question_count: scopeQuestionCount,
   subset_scope_answer: subsetScope?.scopeAnswer ?? null,
+  subset_expansion_pass: subsetScope?.expansionPass ?? null,
+  subset_expansion_required:
+    subsetScope?.expansionPass === "required",
+  subset_narrow_features: subsetScope
+    ? featureInfos
+        .filter((f) => f.subsetScope === "narrow")
+        .map((f) => f.name)
+    : [],
+  subset_narrow_feature_count: subsetScope
+    ? featureInfos.filter((f) => f.subsetScope === "narrow").length
+    : 0,
+  subset_expansion_features_modeled: subsetScope
+    ? featureInfos
+        .filter((f) => f.subsetScope === "expansion")
+        .map((f) => f.name)
+    : [],
+  subset_expansion_groups: subsetScope?.expansionGroups ?? [],
+  subset_expansion_group_count:
+    subsetScope?.expansionGroups.length ?? 0,
+  subset_selected_expansion_groups:
+    subsetScope?.selectedExpansionGroups ?? [],
+  subset_expansion_groups_modeled: subsetScope
+    ? subsetScope.expansionGroups
+        .filter((group) =>
+          featureInfos.some(
+            (f) =>
+              f.subsetScope === "expansion" &&
+              key(f.expansionGroup ?? "") === key(group.name),
+          ),
+        )
+        .map((group) => group.name)
+    : [],
+  subset_expansion_groups_unmodeled: subsetScope
+    ? subsetScope.expansionGroups
+        .filter(
+          (group) =>
+            !featureInfos.some(
+              (f) =>
+                f.subsetScope === "expansion" &&
+                key(f.expansionGroup ?? "") === key(group.name),
+            ),
+        )
+        .map((group) => group.name)
+    : [],
   subset_expansion_recommended:
     scenarioPrimary === "subset_of_saas_domain"
       ? optionalFeatureInfos
-          .filter((f) => f.recommended && !f.requestNamed)
+          .filter(
+            (f) => f.subsetScope === "expansion" && f.recommended,
+          )
           .map((f) => f.name)
       : [],
   jtbd_outcome: jtbdScope?.outcome ?? null,
@@ -4594,6 +4921,10 @@ console.log(
           features: addedFeatures.map((f) => ({
             name: f.name,
             optional: f.optional,
+            ...(f.subsetScope ? { subset_scope: f.subsetScope } : {}),
+            ...(f.expansionGroup
+              ? { expansion_group: f.expansionGroup }
+              : {}),
             job: f.job,
             leave_out: f.leaveOut,
             defining_entities: f.definingEntities,

@@ -6,7 +6,7 @@ Need a system for your department? Your agent does the business analyst work fir
 
 ## What you get
 
-A working module modeled on your process and the right product evidence, not on a guessed shape. A narrow request such as track applicants gets a plain explanation of the wider ATS scope before wider features are recommended. Where implementations diverge, your agent asks you to decide; if a module like this already exists on your instance, it extends it instead of rebuilding. The full research table with sources is yours to check before anything is built.
+A working module modeled on your process and the right product evidence, not on a guessed shape. A narrow request such as track applicants gets a plain explanation of the wider ATS scope, while only the narrow job is modeled until you choose wider scope. Where implementations diverge, your agent asks you to decide; if a module like this already exists on your instance, it extends it instead of rebuilding. The full research table with sources is yours to check before anything is built.
 
 ## Install
 

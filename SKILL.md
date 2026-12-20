@@ -84,9 +84,11 @@ other question tool or picker your agent has is fine to use.
      full domain in plain work terms, then ask narrow only, full
      domain, or selected parts. Track applicants can mean a
      spreadsheet or Airtable replacement, or a full ATS. If the
-     answer is not settled in intake, research the wider domain
-     and ask the aggregate scope question first. Until answered,
-     wider features are offered but not recommended.
+     answer is not settled in intake, name wider work as
+     unmodeled expansion groups and ask the aggregate scope
+     question first. Model only the narrow job until answered.
+     Never model the wider domain as optional features to explain
+     the question.
    - **What it must do.** A request that says what to track or
      manage has answered this ("track job postings and applicants"):
      restate it in one line and do not ask for it again. Ask "What
@@ -244,8 +246,9 @@ other question tool or picker your agent has is fine to use.
    team-and-ownership intake question and the named work it
    covers when aggregate creates it, and name unknown
    boundary evidence that was not asked, with its reason, as
-   a limit. Name the guided subset scope question when present,
-   or the job-to-be-done outcome, obligations, closure condition
+   a limit. Name the guided subset scope question and unmodeled
+   expansion groups separately from modeled narrow features when
+   present, or the job-to-be-done outcome, obligations, closure condition
    and adjacent evidence. Name the completeness result in one
    line: scenario evidence, process coverage, every
    candidate job accounted for as a feature or neighboring
@@ -295,10 +298,13 @@ other question tool or picker your agent has is fine to use.
    `boundary_decisions`, then `optional_features`, then
    `questions`, in that order, unchanged, all of them: there is
    no question cap and no choice is decided silently past a
-   limit. The subset scope question explains the narrow job and
-   full domain in plain work terms and counts once. Its answer
-   switches recommendation behavior before optional features are
-   decided: narrow only, full domain, or selected parts. The
+   limit. The subset scope question explains the narrow job,
+   expansion groups and full domain in plain work terms and
+   counts once. Narrow only keeps the narrow model. Full domain
+   or selected parts requires a second expansion research pass
+   that models the chosen wider work as features and entities
+   before optional features are decided or anything is built.
+   Expansion groups are not optional features. The
    bundled intake question settles team and
    ownership for all request-named work with unknown evidence
    together. It counts once. Boundary decisions ask whether

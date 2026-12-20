@@ -28,8 +28,12 @@ prove and what may be recommended. Secondary flags record overlap.
   the nearest category.
 - `subset_of_saas_domain`: the request names a narrow job inside
   a wider known domain, such as track applicants inside an ATS.
-  Products show the wider domain, but they do not set the
-  recommended scope until the guided scope question is answered.
+  Model only the narrow job. Name wider work as unmodeled
+  expansion groups for the guided scope question. Do not model
+  the wider domain as optional features to explain the question:
+  narrow core plus a full wider decomposition is a superset, so
+  the narrow request would find more features than the full
+  domain request.
 
 A domain is the user's end-to-end process, not a product
 category. One domain can contain several lifecycles: sign-up,
@@ -86,7 +90,10 @@ unclassified remain. Closure catches disappearance. It does
 not by itself catch a wrong semantic classification, so
 neighboring internal, rejected, synonym, detail and boundary
 record classifications carry a structured justification a
-reader can judge.
+reader can judge. In subset research, a wider vendor thing or
+object that belongs to unmodeled wider work is classified as
+`expansion_group` with the group as target. That accounts for
+closure without creating a feature, entity or thing.
 
 The result is always the same shape:
 
@@ -227,17 +234,34 @@ needs a narrow job and the wider known category.
 For `subset_of_saas_domain`, also write `subset` with
 `narrow_job`, `narrow_scope` in plain work terms,
 `full_domain_name`, `full_scope` in plain work terms,
-`scope_answer` as `unresolved`, `narrow_only`, `full_domain` or
-`selected_parts`, and `selected_features`. The requester may not
-know the wider category. Track applicants can mean replacing a
-spreadsheet or Airtable base, or it can mean a full ATS with
-requisition approval, job postings, sourcing, talent pools,
-agencies, referrals, hiring approvals, offers and compliance.
-The guided scope question explains both scopes before asking.
-Until answered, wider features are offered but not recommended.
-Narrow only keeps that rule. Full domain switches to SaaS-domain
-recommendation. Selected parts recommends only selected or
-request-named optional features.
+`expansion_groups`, `scope_answer`, `expansion_pass` and
+`selected_expansion_groups`.
+
+`expansion_groups` names wider work in plain work terms. Each
+group has `name` and `scope`. A group is scope for the guided
+question only. It is not a feature, entity, thing, optional
+feature choice or modeling question, and completeness reports
+groups separately from modeled features. Never sum them.
+
+`scope_answer` is `unresolved`, `narrow_only`, `full_domain` or
+`selected_parts`. `expansion_pass` is `not_started` while
+unresolved, `not_needed` for narrow only, and `required` or
+`complete` after full domain or selected parts.
+`selected_expansion_groups` names chosen groups for selected
+parts and is empty otherwise.
+
+The requester may not know the wider category. Track applicants
+can mean replacing a spreadsheet or Airtable base, or it can
+mean a full ATS with requisition approval, job postings,
+sourcing, talent pools, agencies, referrals, hiring approvals,
+offers and compliance. The guided scope question explains both
+scopes before asking. While unresolved or narrow only, model
+only features inside the narrow job. If the answer is full
+domain or selected parts, run a second expansion research pass
+before build. That pass models the full domain or selected
+groups as features and entities. Aggregate rejects expansion
+features before that pass is complete and never presents an
+unmodeled group as a modeled feature.
 
 For `jtbd`, also write `jtbd` with `outcome`, `obligations`,
 `closure_condition`, and `adjacent_evidence`. Each adjacent
@@ -355,6 +379,14 @@ writing entities or questions:
   separately alone never makes work neighboring.
 
 **`memory_features`** holds the core and optional features.
+In subset research, every feature also carries `subset_scope`:
+`narrow` for work inside the requested job, or `expansion` for
+wider work modeled in a completed expansion pass. An expansion
+feature is optional and names its `expansion_group`. While the
+subset answer is unresolved or narrow only, and while an
+expansion pass is still required, every modeled feature is
+narrow. Genuine optional features inside the narrow job may be
+asked separately. Wider work stays in expansion groups.
 Each entry: `name`, `optional`, `job` saying in plain words
 what work the feature does, `leave_out` saying what
 happens when it is left out whole, the leave-out test, and
@@ -579,8 +611,9 @@ the mid-market, the products companies of about 100 to 1,000
 people buy and set up without an implementation partner. For
 `cross_domain`, products from the crossed categories are
 comparison evidence. For `subset_of_saas_domain`, wider-domain
-products show what the full domain covers without setting the
-recommended scope. For `jtbd`, only adjacent products or adjacent
+products show what the full domain covers and name expansion
+groups without setting the recommended scope or entering the
+narrow feature model. For `jtbd`, only adjacent products or adjacent
 categories named in `scenario.jtbd.adjacent_evidence` may enter
 here, and the list may be empty when process guides are the
 evidence. Products the user names to model on are always in the
@@ -700,9 +733,15 @@ vendor object coverage is an error.
 
 Outcomes: `existing_feature`, `existing_thing`, `synonym`,
 `added_feature`, `added_thing`, `added_neighboring_domain`,
-`shared_reference`, `neighboring_internal`, `boundary_record`,
-`detail`, `platform_label`, `list`, `existing_vendor`,
-`rejected`. Targets are checked against the final model: an
+`expansion_group`, `shared_reference`, `neighboring_internal`,
+`boundary_record`, `detail`, `platform_label`, `list`,
+`existing_vendor`, `rejected`. In subset research before a
+completed expansion pass, wider vendor things and objects use
+`expansion_group` with the unmodeled group as target. They do
+not become added features or entities, and they create no
+optional-feature or modeling question. After a completed full
+or selected expansion pass, chosen groups are classified
+against modeled expansion features and entities instead. Targets are checked against the final model: an
 added feature target must be an added feature, an added
 neighboring domain target must be an added neighboring
 domain, a shared reference target must be a shared reference
@@ -864,7 +903,9 @@ and refuses a broken file. Then it aggregates by fixed rules:
   the target thing.
 - `completeness`, first in the result and the headline, with
   `closure` beside it: scenario and evidence, vendor role, subset
-  scope answer and scope question count, job-to-be-done outcome,
+  scope answer, expansion pass, narrow modeled features and
+  unmodeled expansion groups reported separately, scope question
+  count, job-to-be-done outcome,
   obligations, closure condition and adjacent evidence, process
   source, assumption when typical,
   actors, steps, lifecycles, records together, handoffs,
@@ -931,11 +972,13 @@ and refuses a broken file. Then it aggregates by fixed rules:
   coverage is the highest coverage among its entities, and
   `recommendation_basis` says why it is or is not recommended.
   Coverage at least 40% recommends only in a SaaS domain, or in a
-  subset after the full-domain answer. Cross-domain comparison
-  coverage and job-to-be-done adjacent coverage never recommend
-  unnamed work. An unresolved or narrow subset offers wider
-  features without recommending them. Selected parts recommends
-  only selected or request-named features.
+  subset after a completed full-domain expansion pass.
+  Cross-domain comparison coverage and job-to-be-done adjacent
+  coverage never recommend unnamed work. An unresolved or narrow
+  subset models narrow features only; wider work is unmodeled
+  expansion scope. Selected parts recommends only modeled
+  features from selected expansion groups after the expansion
+  pass.
 - `neighboring_domains`: each with `job`, `boundary`,
   `handoff`, `origin` and, for added neighboring domains,
   `source` and `reason`, whether the request named it,
@@ -973,9 +1016,11 @@ and refuses a broken file. Then it aggregates by fixed rules:
   list, platform labels as small name-only entities, never
   asked about.
 - `scope_question`: for an unresolved subset only, one guided
-  question explaining the narrow job and full domain in plain work
-  terms, with narrow only, full domain and selected parts answers.
-  It counts once, distinctly in `question_breakdown`.
+  question explaining the narrow job, expansion groups and full
+  domain in plain work terms, with narrow only, full domain and
+  selected parts answers. It counts once, distinctly in
+  `question_breakdown`. Its answers claim no modeled entities
+  added or removed for unmodeled groups.
 - `process`, `boundary_intake_question` and
   `boundary_decisions`: the recorded process, labeled as an
   assumption when typical, at most one bundled intake
