@@ -4341,17 +4341,17 @@ if (
   subsetScope?.scopeAnswer === "unresolved"
 ) {
   scopeQuestion = {
-    topic: `${subsetScope.narrowJob} or the full ${subsetScope.fullDomainName}`,
+    topic: `${subsetScope.narrowJob} or the whole ${subsetScope.fullDomainName}`,
     question:
       `Your request names ${subsetScope.narrowJob}: ` +
       `${subsetScope.narrowScope.join(", ")}. That can mean replacing ` +
-      `a spreadsheet or Airtable base for that job. The wider ` +
+      `a spreadsheet or Airtable base for that job. A whole ` +
       `${subsetScope.fullDomainName} usually also covers ` +
       `${subsetScope.expansionGroups
         .map((group) => `${group.name} (${group.scope.join(", ")})`)
-        .join("; ")}. Do you want only ` +
-      `${subsetScope.narrowJob}, the full ${subsetScope.fullDomainName}, ` +
-      `or only selected parts of the wider system?`,
+        .join("; ")}. Do you want just ` +
+      `${subsetScope.narrowJob}, the whole ${subsetScope.fullDomainName}, ` +
+      `or only parts of it?`,
     narrow_job: subsetScope.narrowJob,
     narrow_scope: subsetScope.narrowScope,
     full_domain_name: subsetScope.fullDomainName,
@@ -4365,25 +4365,25 @@ if (
         entities_added: [],
         entities_removed: [],
         facts:
-          "Recommended from the request as written. Wider work stays unmodeled expansion scope and is not built.",
+          "Recommended from the request as written. The rest of the system is not built.",
       },
       {
         is: "full_domain",
-        label: `Full ${subsetScope.fullDomainName}`,
+        label: `Whole ${subsetScope.fullDomainName}`,
         recommended: false,
         entities_added: [],
         entities_removed: [],
         facts:
-          "The wider domain becomes the scope. A second expansion research pass must model it as features and entities before build; expansion groups are not modeled features yet.",
+          "The whole system becomes the scope. The wider parts are researched and modeled as features and entities before anything is built.",
       },
       {
         is: "selected_parts",
-        label: "Selected parts of the wider system",
+        label: "Only parts of the whole system",
         recommended: false,
         entities_added: [],
         entities_removed: [],
         facts:
-          "Name the expansion groups you need. A second expansion research pass must model only those selected parts as features and entities before build.",
+          "Name the parts you need. Only those parts are researched and modeled as features and entities before anything is built.",
       },
     ],
     recommended: "narrow_only",

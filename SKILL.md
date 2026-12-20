@@ -89,9 +89,9 @@ user's words for the work.
      domain, or `subset_of_saas_domain` when a narrow job sits
      inside a wider known domain. Record secondary flags and
      evidence in research. For a subset, do not assume the
-     requester knows the category. Explain the narrow job and
-     full domain in plain work terms, then ask narrow only, full
-     domain, or selected parts. Track applicants can mean a
+     requester knows the category. Explain the job and the
+     whole system in plain work terms, then ask: just this job,
+     the whole system, or only parts of it. Track applicants can mean a
      spreadsheet or Airtable replacement, or a full ATS. If the
      answer is not settled in intake, name wider work as
      unmodeled expansion groups and ask the aggregate scope
@@ -157,20 +157,20 @@ user's words for the work.
    applicants and plan interviews.
 
    Scope: by "track applicants and plan interviews" you might mean
-   the narrow job: keep applicants for your jobs, where they came
+   just this job: keep applicants for your jobs, where they came
    from, their stage, and interview plans, replacing a spreadsheet
-   or Airtable list. Or you might mean the full recruitment domain
-   (an applicant tracking system): also job postings, sourcing,
-   screening, offers, and reporting. Should we build narrow only,
-   the full domain, or selected parts of the wider domain?
+   or Airtable list. Or you might mean a whole applicant tracking
+   system: also job postings, sourcing, screening, offers, and
+   reporting. Should we build just this job, the whole system, or
+   only parts of it?
 
    Products: should it be modeled on a product you know, such as
    Greenhouse, Lever or Workable? If not, I'll pick the leading
    ones.
 
-   Reply with scope and product names, or "go" for the narrow
-   version with leading products. You can also change the name or
-   add anything that's missing.
+   Reply with scope and product names, or "go" for just this job
+   with leading products. You can also change the name or add
+   anything that's missing.
    ```
 
    When nothing is open, drop the question and close with: Reply
@@ -349,8 +349,8 @@ user's words for the work.
    `boundary_decisions`, then `optional_features`, then
    `questions`, in that order, unchanged, all of them: there is
    no question cap and no choice is decided silently past a
-   limit. The subset scope question explains the narrow job,
-   expansion groups and full domain in plain work terms and
+   limit. The subset scope question explains the job, the
+   wider parts and the whole system in plain work terms and
    counts once. Narrow only keeps the narrow model. Full domain
    or selected parts requires a second expansion research pass
    that models the chosen wider work as features and entities
