@@ -138,7 +138,10 @@ other question tool or picker your agent has is fine to use.
    nothing, domain entities suggest this domain under another
    name: extend that module instead of building a twin. Inspect
    existing entities (users, departments, people) and reuse via
-   use-semantius deduplication.
+   use-semantius deduplication. Start with the research's shared
+   entities: each names the domain that owns it, and one a
+   neighbor owns is reused when the instance has it, never built
+   a second time.
 7. **Decisions.** The researched entities decide the scope;
    fields, lifecycle states, who takes each step, lists and the
    instance comparison are left to use-semantius. Ask only the

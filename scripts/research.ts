@@ -12,6 +12,8 @@
 //   neighbors       name the neighboring systems
 //   assign_features say for each optional feature whether it belongs
 //                   here or to a neighbor
+//   shared          say for each entity other domains use too which
+//                   domain owns it and whether it is the same thing
 //   vendors         name five to six leading products
 //   check_vendors   confirm each vendor by search, enter its "url"
 //   from_knowledge  say what each vendor does, from memory
@@ -41,12 +43,21 @@
 //                    then) or "users" (people during their daily work)
 //     same_for_all   "yes" when everyone uses the same ones, "no" when
 //                    each department, job or product has its own set
+//     used_elsewhere "yes" when other domains of the company use it
+//                    too: departments, locations, employees, vendors
+//     owner          only when used elsewhere: "here", or the neighbor
+//                    that keeps these records
+//     same_thing     only when used elsewhere: "yes" when it is the
+//                    same thing there, "no" when only the word is shared
 //                    The script sorts each one from these three: few,
 //                    only a name, added by nobody or an admin is a
 //                    list (fixed choices on a field); many, only a
 //                    name is a label (an entity with just a name);
 //                    everything else is an entity, and so is anything
-//                    that is not the same for all.
+//                    that is not the same for all. What other domains
+//                    use too, as the same thing, is a shared entity,
+//                    never a list: this module links to it. When a
+//                    neighbor owns it, it is reused, not built again.
 //     setup          true for what is set up first and then used many
 //                    times: stages, scoring criteria, question sets.
 //                    These are never sorted as a list: the vendors'
@@ -102,7 +113,7 @@ const SCOPES = ["once", "template", "each"];
 const STATUS = ["included", "addon", "no", "unsure"];
 const BUCKETS = ["platform", "neighbor", "detail"];
 
-type Entity = { name: string; values: string; fields: string; added_by: string; same_for_all: string; setup?: boolean; template_name?: string; ways?: string[] };
+type Entity = { name: string; values: string; fields: string; added_by: string; same_for_all: string; used_elsewhere: string; owner?: string; same_thing?: string; setup?: boolean; template_name?: string; ways?: string[] };
 type Feature = { name: string; core?: boolean; entities: Entity[]; belongs_to?: string; leaves_here?: string };
 type Check = { answer?: string; url?: string; searched?: string };
 type Vendor = {
@@ -180,11 +191,11 @@ for (const f of all) {
   if (featureNames.has(key(f.name))) errors.push(`${at} is listed twice.`);
   featureNames.add(key(f.name));
   if (!f.core) optionalBy.set(key(f.name), f);
-  if (entitiesOf(f).length === 0) errors.push(`${at}: list its entities, each as { "name", "values", "fields", "added_by", "same_for_all" }.`);
+  if (entitiesOf(f).length === 0) errors.push(`${at}: list its entities, each as { "name", "values", "fields", "added_by", "same_for_all", "used_elsewhere" }.`);
   for (const e of entitiesOf(f)) {
     const name = typeof e === "string" ? e : e?.name;
     if (typeof e === "string" || !key(name)) {
-      errors.push(`${at}: entity "${name ?? ""}" must be { "name", "values", "fields", "added_by", "same_for_all" }.`);
+      errors.push(`${at}: entity "${name ?? ""}" must be { "name", "values", "fields", "added_by", "same_for_all", "used_elsewhere" }.`);
       continue;
     }
     if (placed.has(key(name))) errors.push(`"${name}" is in feature "${placed.get(key(name))}" and in "${f.name}". Keep it in one place.`);
@@ -194,6 +205,7 @@ for (const f of all) {
     if (!["name", "more"].includes(low(e.fields))) errors.push(`"${name}": fields must be name or more.`);
     if (!["nobody", "admin", "users"].includes(low(e.added_by))) errors.push(`"${name}": added_by must be nobody, admin or users.`);
     if (!["yes", "no"].includes(low(e.same_for_all))) errors.push(`"${name}": same_for_all must be yes or no.`);
+    if (!["yes", "no"].includes(low(e.used_elsewhere))) errors.push(`"${name}": used_elsewhere must be yes or no.`);
     if (f.core) coreBy.set(key(name), e);
     else featureOf.set(key(name), f);
   }
@@ -205,13 +217,23 @@ const find = (name: unknown): Entity | undefined => coreBy.get(key(name));
 // an entity. So is anything whose values are not the same for all: a
 // set per department or per job cannot be fixed choices on a field.
 // What is set up first and reused is never a list here.
+// Shared: other domains use it too, and it is the same thing there. A
+// shared entity is never a list, or every module would keep its own
+// copy of the values and they would drift apart.
+const shared = (e: Entity): boolean => low(e.used_elsewhere) === "yes" && low(e.same_thing) === "yes";
+// Linked: a neighbor owns it. This module points to it and does not
+// decide how it is modeled.
+const linked = (e: Entity): boolean => shared(e) && !["", "here"].includes(low(e.owner));
+const requested = new Set(Object.values(data.request ?? {}).map(key));
 const kind = (e: Entity): string => {
+  if (shared(e)) return "entity";
   if (e.setup || low(e.fields) !== "name" || low(e.same_for_all) === "no") return "entity";
   if (low(e.values) === "many") return "label";
   return low(e.added_by) === "users" ? "entity" : "list";
 };
 // Only entities are asked about: how each vendor handles them.
-const asks = (e: Entity): boolean => kind(e) === "entity";
+const asks = (e: Entity): boolean =>
+  kind(e) === "entity" && !(linked(e) && !requested.has(key(e.name)) && key(e.name) !== key(data.main));
 const parse = (value: unknown): Parsed | undefined => {
   const v = low(value);
   const same = v.match(/^same as (.+)$/);
@@ -279,7 +301,27 @@ stop();
 const features = optional.filter(here);
 const moved = optional.filter((f) => !here(f));
 
-// Step 3: the vendors, from what the agent knows, then confirmed.
+// Step 3: shared use and ownership, only for what other domains use too.
+const everything = all.flatMap((f) => entitiesOf(f));
+const elsewhere = everything.filter((e) => low(e.used_elsewhere) === "yes");
+const unowned = elsewhere.filter((e) => !low(e.owner) || !["yes", "no"].includes(low(e.same_thing)));
+if (unowned.length > 0) {
+  print({
+    status: "shared",
+    hint: 'Take each entity alone. In "owner": which domain keeps these records, "here" or one of the neighbors. In "same_thing": "yes" when it is the same thing in that domain, "no" when only the word is shared.',
+    neighbors,
+    entities: unowned.map((e) => e.name),
+  });
+}
+for (const e of elsewhere) {
+  if (low(e.owner) !== "here" && !neighbors.some((n) => key(n) === key(e.owner))) {
+    errors.push(`"${e.name}": owner "${e.owner}" must be "here" or one of the neighbors: ${neighbors.join(", ")}. Add the domain to neighbors when it is missing.`);
+  }
+}
+if (main && linked(main)) errors.push(`"${main.name}" is the main entity, so this module owns it: its owner must be "here".`);
+stop();
+
+// Step 4: the vendors, from what the agent knows, then confirmed.
 if (vendors.length < MIN_VENDORS) {
   print({ status: "vendors", hint: 'Name five to six leading products in "vendors", from what you know, before any search.' });
 }
@@ -299,7 +341,7 @@ if (unconfirmed.length > 0) {
   });
 }
 
-// Step 4: what each vendor does, one small fact at a time, from memory.
+// Step 5: what each vendor does, one small fact at a time, from memory.
 const entry = <T>(map: Record<string, T> | undefined, name: string): T | undefined =>
   Object.entries(map ?? {}).find(([n]) => key(n) === key(name))?.[1];
 const unanswered = vendors
@@ -371,7 +413,7 @@ for (const [object, name] of Object.entries(data.details_reviewed ?? {})) {
 }
 stop();
 
-// Step 5: search adds what memory missed.
+// Step 6: search adds what memory missed.
 const hasObjects = (v: Vendor): boolean => Object.keys(v.objects ?? {}).length > 0;
 const untried = vendors.filter((v) => !hasObjects(v) && !low(v.no_object_list));
 const read = vendors.filter(hasObjects).length;
@@ -385,7 +427,7 @@ if (read < MIN_OBJECT_LISTS && untried.length > 0) {
 }
 if (read < MIN_OBJECT_LISTS) warnings.push(`Object lists of only ${read} vendor(s) read, ${MIN_OBJECT_LISTS} wanted: entities may be missing.`);
 
-// Step 6: a second look at what was filed as a detail, one at a time.
+// Step 7: a second look at what was filed as a detail, one at a time.
 const details = new Map<string, { object: string; vendors: string[] }>();
 for (const v of vendors) {
   for (const [object, name] of Object.entries(v.objects ?? {})) {
@@ -404,7 +446,7 @@ if (unreviewed.length > 0) {
   });
 }
 
-// Step 7: count. A page counts before memory; without a page, memory stays.
+// Step 8: count. A page counts before memory; without a page, memory stays.
 const onPage = (v: Vendor, name: string): boolean => {
   const c = entry(v.checked, name);
   return low(c?.url) !== "" && !["", "unsure"].includes(low(c?.answer));
@@ -491,7 +533,7 @@ const offered = features
   .sort((a, b) => Number(recommended(b.p)) - Number(recommended(a.p)) || count(b.p, "included").length - count(a.p, "included").length || a.order - b.order)
   .map((x) => x.p);
 
-// Step 8: check the few answers that decide something: the main entity
+// Step 9: check the few answers that decide something: the main entity
 // for every vendor, and every vendor that stands alone.
 const toCheck = new Map<string, { v: Vendor; name: string; question: string }>();
 const mark = (v: Vendor, name: string, choice: string[]): void =>
@@ -520,23 +562,27 @@ const add = (name: string): void => {
   if (!entityList.some((x) => key(x) === key(name))) entityList.push(name);
 };
 const asFields: string[] = [];
-for (const i of infos) {
+// Lists become fixed choices on a field, not entities. A label is an
+// entity with just a name, and a linked entity is one this module
+// points to. Core entries keep the order of the work.
+const built = (e: Entity): boolean => kind(e) !== "list";
+for (const e of core) {
+  const i = infos.find((x) => x.e === e);
+  if (!i) {
+    if (built(e)) add(e.name);
+    continue;
+  }
   const twin = mirrored.get(i);
   if (twin && decide(twin).best?.is === "with") continue;
   const best = twin ? undefined : decide(i).best;
-  if (!best) add(i.e.name);
+  if (!best) add(e.name);
   else if (best.is === "with") add(best.with!);
-  else if (best.entities.length === 0) asFields.push(i.e.name);
+  else if (best.entities.length === 0) asFields.push(e.name);
   else best.entities.forEach(add);
 }
-// Lists become fixed choices on a field, not entities. A label is an
-// entity with just a name. Core entries keep the order of the work.
-const built = (e: Entity): boolean => kind(e) !== "list";
-for (const e of core) if (kind(e) === "label") add(e.name);
 for (const p of offered) if (recommended(p)) p.entities.filter(built).forEach((e) => add(e.name));
 // Vendors only confirm or contradict the sort: a list that vendors keep
 // as an object of its own is noted, never re-sorted.
-const everything = all.flatMap((f) => entitiesOf(f));
 const sortNotes = everything
   .filter((e) => kind(e) !== "entity")
   .map((e) => ({
@@ -588,6 +634,12 @@ print({
   })),
   kept_as_fields: asFields,
   lists_that_vendors_keep_as_objects: sortNotes,
+  shared_entities: everything.filter(shared).map((e) => ({
+    name: e.name,
+    owner: linked(e) ? neighbors.find((n) => key(n) === key(e.owner)) : "this module",
+    link_only: linked(e),
+  })),
+  same_word_elsewhere: elsewhere.filter((e) => !shared(e)).map((e) => e.name),
   past_the_limit: choices.slice(room).map((i) => ({ about: i.e.name, answer: decide(i).best!.meaning })),
   warnings,
 });

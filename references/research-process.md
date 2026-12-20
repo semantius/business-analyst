@@ -72,30 +72,31 @@ are kept, `use-semantius` decides those.
     {
       "name": "Core", "core": true,
       "entities": [
-        { "name": "Account", "values": "many", "fields": "more", "added_by": "users", "same_for_all": "yes" },
-        { "name": "Contact", "values": "many", "fields": "more", "added_by": "users", "same_for_all": "yes" },
-        { "name": "Deal", "values": "many", "fields": "more", "added_by": "users", "same_for_all": "yes" },
-        { "name": "Sales stage", "values": "few", "fields": "name", "added_by": "admin", "same_for_all": "yes", "setup": true, "template_name": "Pipeline", "ways": ["once", "template"] },
-        { "name": "Lost reason", "values": "few", "fields": "name", "added_by": "admin", "same_for_all": "yes" },
-        { "name": "Territory", "values": "few", "fields": "more", "added_by": "admin", "same_for_all": "yes" }
+        { "name": "Account", "values": "many", "fields": "more", "added_by": "users", "same_for_all": "yes", "used_elsewhere": "no" },
+        { "name": "Contact", "values": "many", "fields": "more", "added_by": "users", "same_for_all": "yes", "used_elsewhere": "no" },
+        { "name": "Deal", "values": "many", "fields": "more", "added_by": "users", "same_for_all": "yes", "used_elsewhere": "no" },
+        { "name": "Sales stage", "values": "few", "fields": "name", "added_by": "admin", "same_for_all": "yes", "used_elsewhere": "no", "setup": true, "template_name": "Pipeline", "ways": ["once", "template"] },
+        { "name": "Lost reason", "values": "few", "fields": "name", "added_by": "admin", "same_for_all": "yes", "used_elsewhere": "no" },
+        { "name": "Territory", "values": "few", "fields": "more", "added_by": "admin", "same_for_all": "yes", "used_elsewhere": "no" },
+        { "name": "Product", "values": "many", "fields": "more", "added_by": "admin", "same_for_all": "yes", "used_elsewhere": "yes" }
       ]
     },
     {
       "name": "Quotes", "belongs_to": "here",
       "entities": [
-        { "name": "Quote", "values": "many", "fields": "more", "added_by": "users", "same_for_all": "yes" },
-        { "name": "Quote line", "values": "many", "fields": "more", "added_by": "users", "same_for_all": "yes" }
+        { "name": "Quote", "values": "many", "fields": "more", "added_by": "users", "same_for_all": "yes", "used_elsewhere": "no" },
+        { "name": "Quote line", "values": "many", "fields": "more", "added_by": "users", "same_for_all": "yes", "used_elsewhere": "no" }
       ]
     },
     {
       "name": "Sales targets", "belongs_to": "here",
-      "entities": [{ "name": "Sales target", "values": "many", "fields": "more", "added_by": "users", "same_for_all": "yes" }]
+      "entities": [{ "name": "Sales target", "values": "many", "fields": "more", "added_by": "users", "same_for_all": "yes", "used_elsewhere": "no" }]
     }
   ]
 }
 ```
 
-For every entity, four estimates from what you know. Do not
+For every entity, five estimates from what you know. Do not
 decide yourself whether it is an entity or a list: the script sorts
 it from these.
 
@@ -109,13 +110,17 @@ it from these.
   during their daily work).
 - `same_for_all`: `yes` when everyone uses the same ones, `no` when
   each department, product or team has its own set.
+- `used_elsewhere`: `yes` when other domains of the company use it
+  too: departments, locations, employees, customers, vendors,
+  products.
 
 The sort: few values, only a name, added by nobody or an admin is
 a list, built as fixed choices on a field. Many values with only a
 name is a label, an entity with just a name. Everything else is an
 entity, and so is anything that is not the same for all. In the
 example, Lost reason becomes a list and Territory an entity; lost
-reasons kept per sales team would be an entity too.
+reasons kept per sales team would be an entity too. What other
+domains use too is settled in step 2.
 
 For core entities also:
 
@@ -135,7 +140,7 @@ entity the user's
 goal turns on: the sales stages in a CRM, the approval steps in
 purchasing.
 
-## 2. Draw the line to the neighbors (`neighbors`, `assign_features`)
+## 2. Draw the line to the neighbors (`neighbors`, `assign_features`, `shared`)
 
 Vendors' products reach into neighboring systems, and so does a
 list of optional features written in one go. So the line is drawn
@@ -165,6 +170,25 @@ runs elsewhere, but its result is wanted on the application.
 
 A feature added later, from a vendor's object list, gets the same
 question before anything else is done with it.
+
+**`shared`.** The script hands back every entity that other
+domains use too. Take each one alone and answer two questions:
+
+- `owner`: which domain keeps these records, `here` or one of the
+  neighbors. Add the domain to `neighbors` when it is missing.
+- `same_thing`: `yes` when it is the same thing in that domain, `no`
+  when only the word is shared.
+
+```json
+{ "name": "Product", "values": "many", "fields": "more", "added_by": "admin", "same_for_all": "yes", "used_elsewhere": "yes", "owner": "Order processing", "same_thing": "yes" }
+```
+
+What other domains use as the same thing is a shared entity, never
+a list: as list values in this module, every other module would
+keep its own copy and they would drift apart. When a neighbor owns
+it, this module links to it and does not build it again; the build
+reuses the one the instance already has. It is not asked about,
+unless the request names it.
 
 ## 3. Let the vendors confirm it (`vendors`, `check_vendors`, `from_knowledge`)
 
@@ -293,11 +317,14 @@ The script puts it together:
 - **The neighbors:** named to the user as not part of this module,
   with the features that were moved to each and what they leave
   here.
+- **The shared entities:** `shared_entities` names each with the
+  domain that owns it. Those a neighbor owns are in the entity
+  list as links.
 
 It returns `question_count` (the optional features count as one),
 `entities_when_recommended`, `features_question`, `questions`,
-`lists`, `labels`, `neighbors`, `moved_to_neighbors`, and for the
-research notes
+`lists`, `labels`, `neighbors`, `moved_to_neighbors`,
+`shared_entities`, and for the research notes `same_word_elsewhere`,
 `kept_as_fields`, `past_the_limit` and
 `lists_that_vendors_keep_as_objects`: lists that two or more
 vendors keep as an object of their own. They are noted, not
