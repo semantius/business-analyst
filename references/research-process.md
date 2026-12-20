@@ -49,8 +49,6 @@ of this work.
   The others are optional features of this same work that some
   companies do without. Give each the short name people use for
   it. Every entity belongs to exactly one feature.
-- **`neighbors`**: related work that belongs to another system. It
-  is named, not built.
 
 An entity is something the people doing this work create records
 of and work on. One thing per entry: an order and an invoice are
@@ -74,31 +72,30 @@ are kept, `use-semantius` decides those.
     {
       "name": "Core", "core": true,
       "entities": [
-        { "name": "Account", "values": "many", "fields": "more", "added_by": "users" },
-        { "name": "Contact", "values": "many", "fields": "more", "added_by": "users" },
-        { "name": "Deal", "values": "many", "fields": "more", "added_by": "users" },
-        { "name": "Sales stage", "values": "few", "fields": "name", "added_by": "admin", "setup": true, "template_name": "Pipeline", "ways": ["once", "template"] },
-        { "name": "Lost reason", "values": "few", "fields": "name", "added_by": "admin" },
-        { "name": "Territory", "values": "few", "fields": "more", "added_by": "admin" }
+        { "name": "Account", "values": "many", "fields": "more", "added_by": "users", "same_for_all": "yes" },
+        { "name": "Contact", "values": "many", "fields": "more", "added_by": "users", "same_for_all": "yes" },
+        { "name": "Deal", "values": "many", "fields": "more", "added_by": "users", "same_for_all": "yes" },
+        { "name": "Sales stage", "values": "few", "fields": "name", "added_by": "admin", "same_for_all": "yes", "setup": true, "template_name": "Pipeline", "ways": ["once", "template"] },
+        { "name": "Lost reason", "values": "few", "fields": "name", "added_by": "admin", "same_for_all": "yes" },
+        { "name": "Territory", "values": "few", "fields": "more", "added_by": "admin", "same_for_all": "yes" }
       ]
     },
     {
-      "name": "Quotes",
+      "name": "Quotes", "belongs_to": "here",
       "entities": [
-        { "name": "Quote", "values": "many", "fields": "more", "added_by": "users" },
-        { "name": "Quote line", "values": "many", "fields": "more", "added_by": "users" }
+        { "name": "Quote", "values": "many", "fields": "more", "added_by": "users", "same_for_all": "yes" },
+        { "name": "Quote line", "values": "many", "fields": "more", "added_by": "users", "same_for_all": "yes" }
       ]
     },
     {
-      "name": "Sales targets",
-      "entities": [{ "name": "Sales target", "values": "many", "fields": "more", "added_by": "users" }]
+      "name": "Sales targets", "belongs_to": "here",
+      "entities": [{ "name": "Sales target", "values": "many", "fields": "more", "added_by": "users", "same_for_all": "yes" }]
     }
-  ],
-  "neighbors": ["Order processing", "Invoicing", "Customer support"]
+  ]
 }
 ```
 
-For every entity, three estimates from what you know. Do not
+For every entity, four estimates from what you know. Do not
 decide yourself whether it is an entity or a list: the script sorts
 it from these.
 
@@ -110,12 +107,15 @@ it from these.
 - `added_by`: who adds new ones: `nobody` (they are fixed), `admin`
   (whoever maintains the system, now and then) or `users` (people
   during their daily work).
+- `same_for_all`: `yes` when everyone uses the same ones, `no` when
+  each department, product or team has its own set.
 
 The sort: few values, only a name, added by nobody or an admin is
 a list, built as fixed choices on a field. Many values with only a
 name is a label, an entity with just a name. Everything else is an
-entity. In the example, Lost reason becomes a list and Territory
-an entity.
+entity, and so is anything that is not the same for all. In the
+example, Lost reason becomes a list and Territory an entity; lost
+reasons kept per sales team would be an entity too.
 
 For core entities also:
 
@@ -125,7 +125,7 @@ For core entities also:
   list: how the vendors handle them decides.
 - `ways`: only for the main entity (at least two) and for what the
   request names: the ways systems of this kind really handle it,
-  in the words of step 2. They make sure the user is asked about
+  in the words of step 3. They make sure the user is asked about
   it, whatever the vendors turn out to do.
 
 `request` covers the request word by word: what is tracked, what
@@ -135,7 +135,38 @@ entity the user's
 goal turns on: the sales stages in a CRM, the approval steps in
 purchasing.
 
-## 2. Let the vendors confirm it (`vendors`, `check_vendors`, `from_knowledge`)
+## 2. Draw the line to the neighbors (`neighbors`, `assign_features`)
+
+Vendors' products reach into neighboring systems, and so does a
+list of optional features written in one go. So the line is drawn
+in a step of its own.
+
+**`neighbors`.** Name the systems this work hands over to or gets
+its data from: related work that belongs to another system. Names
+only, from what you know.
+
+**`assign_features`.** Then take each optional feature alone and
+ask: if a company has one of these neighboring systems, would it
+keep these records there? Enter the answer in the feature's
+`belongs_to`: the neighbor's name, or `here`.
+
+A feature that belongs to a neighbor is not built and not offered.
+The user is told where it went. When this work still needs one
+value from it, name that value in `leaves_here`: a background check
+runs elsewhere, but its result is wanted on the application.
+
+```json
+"neighbors": ["Order processing", "Invoicing", "Customer support"],
+"features": [
+  { "name": "Quotes", "belongs_to": "here", "entities": ["..."] },
+  { "name": "Invoices", "belongs_to": "Invoicing", "leaves_here": "invoiced amount on the deal", "entities": ["..."] }
+]
+```
+
+A feature added later, from a vendor's object list, gets the same
+question before anything else is done with it.
+
+## 3. Let the vendors confirm it (`vendors`, `check_vendors`, `from_knowledge`)
 
 Name five to six leading products for the domain in `vendors`,
 from what you know: from the market segment the request names;
@@ -170,9 +201,9 @@ It leaves out lists and labels: those are settled by the sort.
 Setup entities take `once`, `template`, `each` or `field`; the
 others take `own`, `field` or `same as X`.
 
-In its `features`, for every optional feature: `included` (in the
-basic product), `addon` (an add-on, a higher plan or a separate
-product), `no` or `unsure`.
+In its `features`, for every optional feature that belongs here:
+`included` (in the basic product), `addon` (an add-on, a higher
+plan or a separate product), `no` or `unsure`.
 
 Give your best knowledge; `unsure` is only for what you really do
 not know.
@@ -190,7 +221,7 @@ not know.
 }
 ```
 
-## 3. Let search add and check (`object_lists`, `review_details`, `verify`)
+## 4. Let search add and check (`object_lists`, `review_details`, `verify`)
 
 **`object_lists`.** For at least three vendors, read the page that
 lists the product's objects: the index of its API reference, its
@@ -242,7 +273,7 @@ Read official sources only, not review sites, comparison blogs or
 feature summaries. Apart from `llms.txt`, never guess an address:
 open only addresses from a search result or from a page you read.
 
-## 4. Take the result (`done`)
+## 5. Take the result (`done`)
 
 The script puts it together:
 
@@ -259,11 +290,14 @@ The script puts it together:
   then the closest splits. The recommended answer is what most
   vendors do. Evenly split, it is the most flexible way for the
   main entity and the one with the fewest entities for the rest.
-- **The neighbors:** named to the user as not part of this module.
+- **The neighbors:** named to the user as not part of this module,
+  with the features that were moved to each and what they leave
+  here.
 
 It returns `question_count` (the optional features count as one),
 `entities_when_recommended`, `features_question`, `questions`,
-`lists`, `labels`, `neighbors`, and for the research notes
+`lists`, `labels`, `neighbors`, `moved_to_neighbors`, and for the
+research notes
 `kept_as_fields`, `past_the_limit` and
 `lists_that_vendors_keep_as_objects`: lists that two or more
 vendors keep as an object of their own. They are noted, not
@@ -279,7 +313,7 @@ anything the user reads. Check that a name is a term people
 actually use; an invented compound no vendor uses is a naming
 failure, however logical it reads.
 
-## 5. Draft the entry
+## 6. Draft the entry
 
 - Entities: `entities_when_recommended`, the scope under
   recommended answers. The recommended answer of each decision
@@ -315,7 +349,7 @@ failure, however logical it reads.
   and intake answers must answer decisions cleanly or leave them
   open, never half-answer them.
 
-## 6. Review before approval or asking
+## 7. Review before approval or asking
 
 - A note never contradicts its decision and never leaves a choice
   open.
@@ -341,7 +375,7 @@ failure, however logical it reads.
   this research" for what could not be verified. A section called
   "bad things" holding research limits reads as defects to fix.
 
-## 7. Publish or build, then learn
+## 8. Publish or build, then learn
 
 Live path: the short result is shown, the full table offered,
 decisions asked, then built. Playbook path: the entry is

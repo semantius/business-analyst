@@ -109,9 +109,10 @@ other question tool or picker your agent has is fine to use.
    check runs again in step 6 with the researched entities.
 4. **Research.** Read `references/research-process.md` in this
    skill's directory and follow it in full: describing the domain,
-   letting the leading products confirm it, letting search add and
-   check, the script's result, draft and review rules all live
-   there, in one place. Intake specifics the
+   drawing the line to its neighbors, letting the leading products
+   confirm it, letting search add and check, the script's result,
+   draft and review rules all live there, in one place. Intake
+   specifics the
    reference does not carry: products the user named in step 2 are
    in the research set, and the outcome the user named is the goal
    the model must serve.
@@ -122,8 +123,9 @@ other question tool or picker your agent has is fine to use.
    with sources in one line for anyone who wants to check the
    research; do not force it on users who only want the
    decisions. Name in one line each, when there are any: the
-   neighboring systems that are not part of this module, which
-   choices follow what most products do without a question, and
+   neighboring systems that are not part of this module, with the
+   features that were moved to them, which choices follow what
+   most products do without a question, and
    what the research could not verify, plainly, as limits, not as
    flaws. A
    user who wants to decide one of these gets it as a decision.
