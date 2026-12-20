@@ -344,8 +344,14 @@ other question tool or picker your agent has is fine to use.
    the topic, facts and plain-words answers, with what each
    answer changes. The
    aggregate `question_count` is the count before any answer, with
-   `question_breakdown` beside it; decisions inside a feature
-   the user does not choose are skipped and the count drops.
+   `question_breakdown` beside it. The optional-features
+   question is asked first and is not counted or numbered.
+   Once it is answered, count the decisions that remain open,
+   with decisions inside features the user did not choose
+   already out, and number those in the order they are asked:
+   Decision 1 of N, Decision 2 of N, up to Decision N of N.
+   The total N is fixed from that point and numbers are never
+   reused.
    The researched entities decide the scope;
    fields, lifecycle states, who takes each step, lists and the
    instance comparison are left to use-semantius. Ask only the
@@ -420,7 +426,7 @@ other question tool or picker your agent has is fine to use.
    need.
 
    ```
-   **Decision 1 of 6: Optional features**
+   **Optional features**
 
    Which of these features do you need in the module?
 
@@ -434,8 +440,9 @@ other question tool or picker your agent has is fine to use.
    ```
 
    A later modeling decision that belongs to a feature
-   the user did not choose is skipped, and the count in the
-   next message drops with it.
+   the user did not choose is not counted after this answer:
+   it is already out when the remaining decisions are counted
+   and numbered, so the total does not change later.
 8. **Build** per use-semantius, as the module name and slug
    confirmed in step 2, exactly that name and slug, with the
    entity list adjusted by the decision answers, the model notes
