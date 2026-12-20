@@ -184,9 +184,15 @@ other question tool or picker your agent has is fine to use.
    completeness as a limit. No
    optional mark per entity: optional means the feature is
    optional. Each feature names its defining entities, the
-   entities without which it does not exist. Fixed bands,
-   shared-use and ownership check for
-   every thing, and the fixed set of modeling choices. Shared
+   entities without which it does not exist. Fixed bands and
+   the shared-use and ownership check for every thing. Then,
+   before vendor answers, modeling-choice checks for every
+   feature: direct or through another entity, one entity or
+   split across several, child entity or separate entity, and
+   defined where (once, template or each). Each type is
+   candidate found with entities, plain-words answers, what
+   each answer changes and materiality 1 to 3, or explicitly
+   none with a reason. Shared
    means same entity identity and same kind reused across
    domains, owner maintains it, changes propagate. Not shared
    merely because another domain reads it, receives a handoff,
@@ -211,15 +217,20 @@ other question tool or picker your agent has is fine to use.
    may be an added neighboring domain;
    neighboring internal needs the boundary record, the
    handoff, and why it is neither a feature nor a neighboring
-   domain of its own. Then packaging verification per feature and
-   neighboring domain, comparing product boundaries and
-   entities with the process, vendor answers for the choices, and
+   domain of its own. An added feature records the same four
+   modeling-choice checks, and a candidate involving an added
+   entity carries reconciliation origin. Then packaging
+   verification per feature and neighboring domain, comparing
+   product boundaries and entities with the process, vendor
+   answers for every modeling-choice candidate by type, and
    `scripts/aggregate.ts` combines them by fixed rules, with
    completeness first and no question cap. Run it again until
-   zero unclassified remain. Its consistency
-   step removes modeling answers that reopen feature or entity
-   existence: Talent pool or a mark and Agency or a source
-   value duplicate the feature yes or no question. Draft and review
+   zero unclassified remain. Its consistency step does not
+   delete a candidate of any of the four types. It refuses an
+   answer that reopens feature or entity existence: Talent
+   pool or a mark and Agency or a source value duplicate the
+   feature yes or no question and are never written as a
+   candidate. Draft and review
    rules live there, in one place. Intake specifics the
    reference does not carry: products the user named in step 2 are
    in the research set, and the outcome the user named is the goal
@@ -253,9 +264,12 @@ other question tool or picker your agent has is fine to use.
    line: scenario evidence, process coverage, every
    candidate job accounted for as a feature or neighboring
    domain, every thing in exactly one feature, shared
-   reference entities accounted for, and closure with zero
-   unclassified inputs, flows, vendor objects and vendor-only
-   things, or what is missing and not clean. Then products with
+   reference entities accounted for, every final feature
+   checked for all four modeling-choice types with the types
+   found and candidates by type and materiality, and closure
+   with zero unclassified inputs, flows, vendor objects and
+   vendor-only things, or what is missing and not clean. Then
+   products with
    their scenario role, the decision count and their topics only, never
    the questions or their facts: those come one at a time in step 7,
    each with its own context. Offer the full table with sources
@@ -269,10 +283,10 @@ other question tool or picker your agent has is fine to use.
    judgment, closure contradictions explained or not, things
    only products have that memory never named and where each
    was classified, things only memory named and no product read
-   found, choices
-   no product page checked, choices not asked because they
-   reopen feature or entity existence, choices not asked because shared,
-   packaging claims nobody checked per feature and neighboring
+   found, modeling-choice candidates no product page checked,
+   modeling-choice types with no candidate found and the none
+   reasons in summary, packaging claims nobody checked per
+   feature and neighboring
    domain, classification claims the check contradicted, and
    things products keep differently from the bands, lists or
    labels where the band rule or shared rule said entity, or
@@ -323,7 +337,12 @@ other question tool or picker your agent has is fine to use.
    optional, and core feature entities are always built. No
    entity-versus-field question for a defining entity, a
    shared reference entity, or any entity already decided by
-   feature, bands or request. Then every open shape choice. The
+   feature, bands or request. Then every open modeling-choice
+   candidate: direct or through another entity, one or split,
+   child or separate, and defined where. The candidate type
+   and materiality stay in the research record; the user hears
+   the topic, facts and plain-words answers, with what each
+   answer changes. The
    aggregate `question_count` is the count before any answer, with
    `question_breakdown` beside it; decisions inside a feature
    the user does not choose are skipped and the count drops.
@@ -368,18 +387,20 @@ other question tool or picker your agent has is fine to use.
    last:
 
    ```
-   **Decision 1 of 5: Vendor**
+   **Decision 1 of 5: Application link**
 
-   SAP LeanIX, Ardoq and Bizzdesign Alfabet have a Provider or
-   Vendor entity. ServiceNow keeps the vendor on cost lines.
+   <Product A> and <Product B> link Application directly to
+   Candidate and Job. <Product C> links through a separate
+   entity that carries its own status and history.
 
-   A. Vendor entity (recommended). Vendor stays in the entity list.
+   A. Direct link (recommended). Application links directly to
+   Candidate and Job. No linking entity is added.
 
-   B. Name only. Removes Vendor; the entities that named it get a
-   vendor name field.
+   B. Through a linking entity. Adds Candidate Job Link, which
+   carries its own status and history.
 
-   Should Vendor be its own entity, or a name on the application?
-   Reply A or B.
+   Should Application link directly, or through Candidate Job
+   Link? Reply A or B.
    ```
 
    In both shapes the blank lines are required: every option
@@ -425,7 +446,9 @@ other question tool or picker your agent has is fine to use.
    included; only boundary entities in chosen features are.
    Hand over the chosen features with their entities and
    lists, shared reference entities with owner domain and
-   other domains, and each entity's bands: size band,
+   other domains, the chosen and settled modeling-choice
+   answers with their relationships and conditional entities,
+   and each entity's bands: size band,
    name only or own fields with the common field names, and who
    adds values, from the aggregate result, plus the lists as
    lists and the platform labels as small entities with only a

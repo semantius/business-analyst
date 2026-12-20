@@ -56,17 +56,23 @@
 //                         domain, with boundary and handoff; no
 //                         entities are modeled inside them
 //   memory_entities       entities and lists inside those features,
-//                         with fixed bands, shared-use and
-//                         ownership check, and modeling choices
+//                         with fixed bands and the shared-use and
+//                         ownership check
+//   modeling_choice_checks
+//                         after features and entities, before
+//                         vendor answers: one check for every
+//                         final feature and each of the four
+//                         modeling-choice types, candidate found
+//                         or explicitly none with a reason
 //   memory_vendors        vendors from model memory, before search
 //   vendor_verification   search check: each vendor still exists?
 //   vendor_entities       one entry per vendor, from that vendor's
 //                         own object list or data model page
 //   optional_verification search check of packaging claims, per
 //                         feature or neighboring domain
-//   ways                  vendor answers only, for the choices the
-//                         memory path already wrote, and for choices
-//                         on entities added in reconciliation
+//   ways                  vendor answers only, by candidate id,
+//                         for the modeling-choice candidates the
+//                         final model already wrote
 //   reconciliation        closure: additions with source and
 //                         reason, and one classification for every
 //                         input, flow, vendor-only thing and vendor
@@ -116,7 +122,10 @@
 // vendor, or rejected with a reason. Unclassified leftovers
 // are errors naming each one. Added features are always
 // optional, so the core invariant holds. Added entities carry
-// the same bands, shared check and choices as memory entities.
+// the same bands and shared check as memory entities. An added
+// feature records the same four modeling-choice checks, and a
+// candidate involving an added entity carries origin
+// "reconciliation".
 // An added neighboring domain carries job, boundary, handoff
 // and provenance, and no entities modeled inside it.
 // Neighboring internal, rejected, synonym, detail and boundary
@@ -176,10 +185,12 @@
 // copies list values into this module. Consistency step before
 // questions: feature membership, defining entities, bands,
 // shared identity and the request decide which entities exist.
-// Modeling answers that turn an entity into a field, mark,
-// source value or another entity are removed and named, because
-// they duplicate the feature yes or no question. Only shape
-// answers that keep the entity can be asked. Vendor kind
+// The four modeling-choice types decide shape inside that
+// model and are not deleted by consistency. Validation refuses
+// an answer that turns a defining or shared entity into a
+// field, mark or source value, or removes an entity without
+// naming it conditional in another answer, because that would
+// duplicate the feature yes or no question. Vendor kind
 // contradiction is noted; the shared rule decides. Packaging evidence checks classification claims: an
 // optional feature or neighboring domain is expected sold apart
 // or left out, the core feature is expected included. It never
@@ -208,8 +219,26 @@ const CANDIDATE_COVERAGE = 0.2;
 const RECOMMENDED_COVERAGE = 0.4;
 // Vendors that must agree on a page before a choice is a settled fact.
 const MIN_AGREE = 3;
-// From most to least flexible. Decides an even split on the main thing.
-const WAYS = ["template", "each", "own", "once", "with", "field"];
+// The four modeling-choice types checked for every final
+// feature. Answer vocabulary is fixed per type. Defined-where
+// keeps once, template and each. The old own, field and with
+// answers reopened entity existence and are no longer written.
+const CHOICE_TYPES = [
+  "direct_or_through",
+  "one_or_split",
+  "child_or_separate",
+  "defined_where",
+] as const;
+type ChoiceType = (typeof CHOICE_TYPES)[number];
+const CHOICE_ANSWERS: Record<ChoiceType, string[]> = {
+  direct_or_through: ["direct", "through"],
+  one_or_split: ["one", "split"],
+  child_or_separate: ["child", "separate"],
+  defined_where: ["once", "template", "each"],
+};
+// From most to least flexible. Decides an even vendor split on
+// a defined-where choice involving the main thing.
+const DEFINED_WHERE_FLEXIBILITY = ["template", "each", "once"];
 const KINDS = ["entity", "list", "platform", "detail"];
 const SIZES = ["up_to_20", "more_than_20"];
 const FIELDS_KINDS = ["name_only", "own_fields"];
@@ -335,6 +364,15 @@ if (!("scenario" in data))
     `Missing section "scenario". Muse-6 research files are not ` +
       `silently compatible: classify the request first as ` +
       `${SCENARIOS.join(", ")} and add the scenario evidence.`,
+  );
+if (!("modeling_choice_checks" in data))
+  err(
+    `Missing section "modeling_choice_checks". Research files ` +
+      `written before the modeling-choice expansion are not ` +
+      `silently compatible: add one check for every final ` +
+      `feature and each choice type (${CHOICE_TYPES.join(", ")}), ` +
+      `with result "candidate_found" and candidates, or result ` +
+      `"none" with a reason and no candidates.`,
   );
 for (const section of [
   "request",
@@ -1124,9 +1162,10 @@ for (const kind of BOUNDARY_KINDS) {
 }
 
 // Memory paths. Features first, then the entities and lists
-// inside them: the two-level domain model, with fixed bands and
-// the fixed set of modeling choices, all written from domain
-// knowledge before search. Research checks it later.
+// inside them: the two-level domain model with fixed bands,
+// then the four modeling-choice type checks per feature, all
+// written from domain knowledge before search. Research checks
+// it later.
 type FeatureDef = {
   name: string;
   optional: boolean;
@@ -1335,7 +1374,6 @@ type Bands = {
   commonFields: string[];
   addedBy: string;
 };
-type Choice = { is: string; label: string; with?: string };
 type EntityDef = {
   name: string;
   feature: string;
@@ -1343,7 +1381,6 @@ type EntityDef = {
   sharedReference: boolean;
   ownerDomain: string | null;
   alsoUsedBy: string[];
-  choices: Choice[];
   origin: string;
   source?: string;
   reason?: string;
@@ -1499,38 +1536,18 @@ const parseEntity = (
           `must be empty.`,
       );
   }
-  // Modeling choices, fixed set from domain knowledge, usual way
-  // first. Optional per thing: a thing with no genuine choice
-  // carries none. Vendor answers later reference these choices;
-  // research never invents the choice set.
-  const choices: Choice[] = [];
-  if (o.choices !== undefined) {
-    if (!Array.isArray(o.choices) || o.choices.length < 2) {
-      err(`${namedAt}: "choices" must list at least two choices.`);
-    } else {
-      for (const [j, raw] of o.choices.entries()) {
-        const cat = `${namedAt} choice ${j + 1}`;
-        if (!isObj(raw)) {
-          err(`${cat} must be an object.`);
-          continue;
-        }
-        const is = low(raw.is);
-        if (!WAYS.includes(is))
-          err(`${cat}: "is" must be one of ${WAYS.join(", ")}.`);
-        const label = str(raw, "label", cat);
-        const withName = str(raw, "with", cat, false) || undefined;
-        if (is === "with" && !withName)
-          err(`${cat}: choice "with" must name the other thing in "with".`);
-        if (is !== "with" && withName)
-          err(`${cat}: "with" only belongs on a choice with "is": "with".`);
-        choices.push({ is, label, ...(withName ? { with: withName } : {}) });
-      }
-      if (new Set(choices.map((c) => c.is)).size !== choices.length)
-        err(`${namedAt}: two choices have the same "is".`);
-      if (new Set(choices.map((c) => key(c.label))).size !== choices.length)
-        err(`${namedAt}: two choices have the same label.`);
-    }
-  }
+  // Modeling choices are candidates in modeling_choice_checks,
+  // after features and entities. A candidate can involve several
+  // entities, so it does not live on one entity. The old
+  // per-entity choices, including own, field and with, are a
+  // named incompatibility, never silently converted.
+  if ("choices" in o)
+    err(
+      `${namedAt}: per-entity "choices" are removed. Record the ` +
+        `candidate in "modeling_choice_checks" under its feature ` +
+        `and one of ${CHOICE_TYPES.join(", ")}. Entity-versus-field ` +
+        `and same-entity answers are not modeling choices.`,
+    );
   return {
     name,
     feature: feature?.name ?? featureRaw,
@@ -1538,7 +1555,6 @@ const parseEntity = (
     sharedReference,
     ownerDomain,
     alsoUsedBy,
-    choices,
     origin,
     ...(origin === "reconciliation"
       ? {
@@ -1563,9 +1579,11 @@ const memoryEntities = arr("memory_entities").map((o, i) =>
 // domain found from inputs, vendor pages or flows is added here
 // with its source and reason, and merges into the final model
 // with that provenance showing. Added features are optional
-// only. Added entities carry the same bands, shared check and
-// choices as memory entities, and may sit in a memory feature
-// or an added feature.
+// only. Added entities carry the same bands and shared check
+// as memory entities, and may sit in a memory feature or an
+// added feature. Modeling-choice candidates involving them are
+// recorded in modeling_choice_checks with origin
+// "reconciliation" before vendor answers.
 const reconciliation = isObj(data.reconciliation)
   ? data.reconciliation
   : {};
@@ -1639,6 +1657,480 @@ const addedEntityByKey = new Map(
 );
 const addedNeighborByKey = new Map(
   addedNeighbors.map((d) => [key(d.name), d]),
+);
+
+// Modeling-choice checks. This expands the existing modeling
+// choices step in section 1, after features and entities and
+// before vendor answers. It is not a new process step. Every
+// final feature, core and optional, memory and added, records
+// one check for each of the four types: candidates found, or
+// explicitly none with a reason. A candidate is a shape choice
+// inside the feature model. It never reopens whether a feature
+// or a defining or shared entity exists: those entities stay in
+// every answer, and a final-model entity an answer removes must
+// be marked conditional in another answer, so its existence is
+// the shape choice itself and is named as such.
+type ModelingChoiceAnswer = {
+  is: string;
+  label: string;
+  changes: string;
+  entities: string[];
+  relationships: string[];
+  conditionalEntities: string[];
+};
+type ModelingChoiceCandidate = {
+  id: string;
+  topic: string;
+  type: string;
+  feature: string;
+  entities: string[];
+  materiality: number;
+  materialityReason: string;
+  origin: string;
+  answers: ModelingChoiceAnswer[];
+};
+type ModelingChoiceCheck = {
+  feature: string;
+  type: string;
+  result: string;
+  reason?: string;
+  candidates: ModelingChoiceCandidate[];
+};
+const definingEntityKeySet = new Set(
+  allFeatures.flatMap((f) => f.definingEntities.map((name) => key(name))),
+);
+const rejectExtraFields = (o: Obj, allowed: string[], at: string) => {
+  for (const field of Object.keys(o)) {
+    if (!allowed.includes(field))
+      err(
+        `${at}: unknown field "${field}". Allowed fields are ` +
+          `${allowed.join(", ")}.`,
+      );
+  }
+};
+const modelingChoiceChecks: ModelingChoiceCheck[] = arr(
+  "modeling_choice_checks",
+).map((o, i) => {
+  const at = `modeling_choice_checks entry ${i + 1}`;
+  rejectExtraFields(
+    o,
+    ["feature", "type", "result", "reason", "candidates"],
+    at,
+  );
+  const featureRaw = str(o, "feature", at);
+  const feature = featureByKey.get(key(featureRaw));
+  if (featureRaw && !feature && neighboringByKey.has(key(featureRaw)))
+    err(
+      `${at}: "feature" names neighboring domain "${featureRaw}". ` +
+        `Neighboring domains model no entities here, so they take ` +
+        `no modeling-choice check. Boundary entities belong to ` +
+        `the feature that uses them.`,
+    );
+  else if (featureRaw && !feature)
+    err(
+      `${at}: "feature" names "${featureRaw}", which no final ` +
+        `feature lists.`,
+    );
+  const featureName = feature?.name ?? featureRaw;
+  const type = low(o.type);
+  if (!CHOICE_TYPES.includes(type as ChoiceType))
+    err(`${at}: "type" must be one of ${CHOICE_TYPES.join(", ")}.`);
+  const namedAt = `${at} ("${featureName}", "${type}")`;
+  const result = low(o.result);
+  if (result !== "candidate_found" && result !== "none")
+    err(`${namedAt}: "result" must be "candidate_found" or "none".`);
+  const reason = str(o, "reason", namedAt, false) || undefined;
+  if (result === "none" && !reason)
+    err(
+      `${namedAt}: result "none" requires a "reason" in plain ` +
+        `words saying why this feature has no genuine choice of ` +
+        `this type.`,
+    );
+  if (result === "candidate_found" && reason)
+    err(
+      `${namedAt}: "reason" belongs only to result "none". A ` +
+        `found candidate carries its own topic, answers and ` +
+        `materiality reason.`,
+    );
+  const candidateRaw = arrFrom(o.candidates, `${namedAt} "candidates"`);
+  if (result === "none" && candidateRaw.length > 0)
+    err(`${namedAt}: result "none" must carry an empty "candidates" array.`);
+  if (result === "candidate_found" && candidateRaw.length === 0)
+    err(
+      `${namedAt}: result "candidate_found" must list at least ` +
+        `one candidate. Use result "none" with a reason when ` +
+        `the check found no genuine choice.`,
+    );
+  const candidates = candidateRaw.map((raw, j) => {
+    const cat = `${namedAt} candidate ${j + 1}`;
+    rejectExtraFields(
+      raw,
+      [
+        "id",
+        "topic",
+        "type",
+        "feature",
+        "entities",
+        "materiality",
+        "materiality_reason",
+        "origin",
+        "answers",
+      ],
+      cat,
+    );
+    const id = str(raw, "id", cat);
+    if (id && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id))
+      err(
+        `${cat}: "id" must be a lowercase slug with hyphens, ` +
+          `such as "application-link". Vendor answers reference it.`,
+      );
+    const candidateAt = id ? `${cat} ("${id}")` : cat;
+    const candidateType = low(raw.type);
+    if (candidateType !== type)
+      err(
+        `${candidateAt}: "type" is "${candidateType}" but the ` +
+          `check type is "${type}". They must match.`,
+      );
+    const candidateFeatureRaw = str(raw, "feature", candidateAt);
+    if (key(candidateFeatureRaw) !== key(featureName))
+      err(
+        `${candidateAt}: "feature" is "${candidateFeatureRaw}" ` +
+          `but the check feature is "${featureName}". They must match.`,
+      );
+    const minEntities =
+      type === "direct_or_through" || type === "child_or_separate" ? 2 : 1;
+    const entities = stringList(
+      raw.entities,
+      `${candidateAt} "entities"`,
+      minEntities,
+    ).map((name) => entityByKey.get(key(name))?.name ?? name);
+    for (const name of entities) {
+      if (!entityByKey.has(key(name)))
+        err(
+          `${candidateAt}: "entities" names "${name}", which is ` +
+            `not in the final model. Entities involved are final ` +
+            `model entities; a shape entity that exists only ` +
+            `under one answer belongs in that answer's ` +
+            `"conditional_entities".`,
+        );
+    }
+    if (
+      feature &&
+      entities.length > 0 &&
+      !entities.some(
+        (name) =>
+          key(entityByKey.get(key(name))?.feature ?? "") ===
+          key(feature.name),
+      )
+    )
+      err(
+        `${candidateAt}: at least one entity in "entities" must ` +
+          `belong to feature "${feature.name}". Other entities ` +
+          `may be endpoints in other features.`,
+      );
+    const materiality =
+      typeof raw.materiality === "number" ? raw.materiality : 0;
+    if (![1, 2, 3].includes(materiality))
+      err(
+        `${candidateAt}: "materiality" must be 1, 2 or 3. ` +
+          `3 changes core entities or relationships, is hard to ` +
+          `reverse, or changes permissions or reporting. ` +
+          `2 adds or removes a conditional entity in one feature ` +
+          `and can be reversed with a migration. 1 changes a ` +
+          `field, list or default and is easy to reverse.`,
+      );
+    const origin = low(raw.origin);
+    if (origin !== "memory" && origin !== "reconciliation")
+      err(`${candidateAt}: "origin" must be "memory" or "reconciliation".`);
+    if (origin === "memory") {
+      if (feature && feature.origin !== "memory")
+        err(
+          `${candidateAt}: a candidate in added feature ` +
+            `"${feature.name}" has origin "reconciliation", not "memory".`,
+        );
+      for (const name of entities) {
+        if (entityByKey.get(key(name))?.origin === "reconciliation")
+          err(
+            `${candidateAt}: "entities" names added entity ` +
+              `"${name}", so origin must be "reconciliation", ` +
+              `not "memory".`,
+          );
+      }
+    }
+    const allowedAnswers =
+      CHOICE_ANSWERS[type as ChoiceType] ?? [];
+    const answersRaw = arrFrom(raw.answers, `${candidateAt} "answers"`);
+    const answers: ModelingChoiceAnswer[] = answersRaw.map((answerRaw, k) => {
+      const aat = `${candidateAt} answer ${k + 1}`;
+      rejectExtraFields(
+        answerRaw,
+        [
+          "is",
+          "label",
+          "changes",
+          "entities",
+          "relationships",
+          "conditional_entities",
+        ],
+        aat,
+      );
+      const is = low(answerRaw.is);
+      if (!allowedAnswers.includes(is))
+        err(
+          `${aat}: "is" must be one of ${allowedAnswers.join(", ")} ` +
+            `for type "${type}".`,
+        );
+      const answerAt = is ? `${aat} ("${is}")` : aat;
+      const answerEntities = stringList(
+        answerRaw.entities,
+        `${answerAt} "entities"`,
+        1,
+      ).map((name) => entityByKey.get(key(name))?.name ?? name);
+      const conditionalEntities = stringList(
+        answerRaw.conditional_entities,
+        `${answerAt} "conditional_entities"`,
+      ).map((name) => entityByKey.get(key(name))?.name ?? name);
+      for (const name of conditionalEntities) {
+        if (!answerEntities.some((entity) => key(entity) === key(name)))
+          err(
+            `${answerAt}: "conditional_entities" names "${name}", ` +
+              `which this answer's "entities" does not list.`,
+          );
+        const conditional = entityByKey.get(key(name));
+        if (conditional && feature && key(conditional.feature) !== key(feature.name))
+          err(
+            `${answerAt}: conditional entity "${name}" belongs ` +
+              `to feature "${conditional.feature}", not candidate ` +
+              `feature "${feature.name}". A choice in one feature ` +
+              `must not switch an entity in another feature on or off.`,
+          );
+        if (definingEntityKeySet.has(key(name)))
+          err(
+            `${answerAt}: "${name}" is a defining entity, so it ` +
+              `cannot be conditional. A modeling choice must not ` +
+              `reopen feature existence.`,
+          );
+        if (conditional?.sharedReference)
+          err(
+            `${answerAt}: "${name}" is a shared reference entity, ` +
+              `so it cannot be conditional. Shared identity ` +
+              `already settled that it is an entity.`,
+          );
+      }
+      for (const name of answerEntities) {
+        const existing = entityByKey.get(key(name));
+        const conditional = conditionalEntities.some(
+          (entity) => key(entity) === key(name),
+        );
+        if (!existing && !conditional)
+          err(
+            `${answerAt}: "entities" names "${name}", which is ` +
+              `not in the final model and is not listed in ` +
+              `"conditional_entities". A new shape entity exists ` +
+              `only under this answer, so name it conditional.`,
+          );
+        if (
+          existing &&
+          !entities.some((entity) => key(entity) === key(name)) &&
+          !conditional
+        )
+          err(
+            `${answerAt}: "entities" names final model entity ` +
+              `"${name}", which is not in the candidate's ` +
+              `"entities" and is not conditional. Add it to the ` +
+              `candidate entities, or mark it conditional.`,
+          );
+      }
+      if (
+        entities.length > 0 &&
+        !answerEntities.some((name) =>
+          entities.some((entity) => key(entity) === key(name)),
+        )
+      )
+        err(
+          `${answerAt}: "entities" keeps none of the candidate ` +
+            `entities. An answer changes shape; it does not ` +
+            `replace the whole choice with other entities.`,
+        );
+      for (const name of entities) {
+        const existing = entityByKey.get(key(name));
+        const mustStay =
+          definingEntityKeySet.has(key(name)) || existing?.sharedReference;
+        if (
+          mustStay &&
+          !answerEntities.some((entity) => key(entity) === key(name))
+        )
+          err(
+            `${answerAt}: "${name}" is a defining or shared ` +
+              `reference entity and must stay in every answer's ` +
+              `"entities". A modeling choice must not reopen ` +
+              `feature or entity existence.`,
+          );
+      }
+      if (is === "template" && conditionalEntities.length === 0)
+        err(
+          `${answerAt}: a "template" answer must name its ` +
+            `template entity in "conditional_entities".`,
+        );
+      return {
+        is,
+        label: str(answerRaw, "label", answerAt),
+        changes: str(answerRaw, "changes", answerAt),
+        entities: answerEntities,
+        relationships: stringList(
+          answerRaw.relationships,
+          `${answerAt} "relationships"`,
+          1,
+        ),
+        conditionalEntities,
+      };
+    });
+    const answerValues = answers.map((answer) => answer.is);
+    if (new Set(answerValues).size !== answerValues.length)
+      err(`${candidateAt}: two answers have the same "is".`);
+    if (type === "defined_where") {
+      if (answers.length < 2 || answers.length > 3)
+        err(
+          `${candidateAt}: a "defined_where" candidate lists two ` +
+            `or three answers from once, template and each.`,
+        );
+    } else if (
+      allowedAnswers.length === 2 &&
+      !allowedAnswers.every((value) => answerValues.includes(value))
+    ) {
+      err(
+        `${candidateAt}: a "${type}" candidate lists both ` +
+          `answers, ${allowedAnswers.join(" and ")}. A candidate ` +
+          `exists only when both shapes are genuine.`,
+      );
+    }
+    if (
+      new Set(answers.map((answer) => key(answer.label))).size !==
+      answers.length
+    )
+      err(`${candidateAt}: two answers have the same label.`);
+    const signatures = answers.map((answer) =>
+      [
+        [...answer.entities].map(key).sort().join("|"),
+        [...answer.relationships].map(key).sort().join("|"),
+      ].join("::"),
+    );
+    if (new Set(signatures).size !== signatures.length)
+      err(
+        `${candidateAt}: two answers give the same entities and ` +
+          `relationships. That is a naming choice, not a decision.`,
+      );
+    for (const name of entities) {
+      const removedBy = answers.filter(
+        (answer) =>
+          !answer.entities.some((entity) => key(entity) === key(name)),
+      );
+      if (
+        removedBy.length > 0 &&
+        !answers.some((answer) =>
+          answer.conditionalEntities.some(
+            (entity) => key(entity) === key(name),
+          ),
+        )
+      )
+        err(
+          `${candidateAt}: answer "${removedBy[0].is}" removes ` +
+            `"${name}", but no answer marks it in ` +
+            `"conditional_entities". An answer may remove only a ` +
+            `named conditional shape entity, never silently ` +
+            `reopen entity existence.`,
+        );
+    }
+    for (const answer of answers) {
+      for (const name of answer.conditionalEntities) {
+        if (
+          answers.every((other) =>
+            other.entities.some((entity) => key(entity) === key(name)),
+          )
+        )
+          err(
+            `${candidateAt}: "${name}" is marked conditional but ` +
+              `every answer keeps it. Conditional means it exists ` +
+              `only under the answers that list it as conditional.`,
+          );
+      }
+    }
+    if (type === "one_or_split") {
+      const one = answers.find((answer) => answer.is === "one");
+      const split = answers.find((answer) => answer.is === "split");
+      if (one && split && split.entities.length <= one.entities.length)
+        err(
+          `${candidateAt}: the "split" answer must list more ` +
+            `entities than the "one" answer. Split across several ` +
+            `entities, or it is not a one-or-split choice.`,
+        );
+    }
+    return {
+      id,
+      topic: str(raw, "topic", candidateAt),
+      type,
+      feature: featureName,
+      entities,
+      materiality,
+      materialityReason: str(raw, "materiality_reason", candidateAt),
+      origin,
+      answers,
+    };
+  });
+  return {
+    feature: featureName,
+    type,
+    result,
+    ...(reason ? { reason } : {}),
+    candidates,
+  };
+});
+{
+  const seenChecks = new Set<string>();
+  for (const check of modelingChoiceChecks) {
+    const id = `${key(check.feature)}|${check.type}`;
+    if (seenChecks.has(id))
+      err(
+        `modeling_choice_checks lists feature "${check.feature}" ` +
+          `type "${check.type}" twice. One check per feature and type.`,
+      );
+    seenChecks.add(id);
+  }
+  for (const feature of allFeatures) {
+    for (const type of CHOICE_TYPES) {
+      if (
+        !modelingChoiceChecks.some(
+          (check) =>
+            key(check.feature) === key(feature.name) && check.type === type,
+        )
+      )
+        err(
+          `modeling_choice_checks has no "${type}" check for ` +
+            `feature "${feature.name}". Every final feature records ` +
+            `all four modeling-choice types: result ` +
+            `"candidate_found" with candidates, or result "none" ` +
+            `with a reason.`,
+        );
+    }
+  }
+  const seenCandidates = new Set<string>();
+  for (const candidate of modelingChoiceChecks.flatMap(
+    (check) => check.candidates,
+  )) {
+    if (seenCandidates.has(candidate.id))
+      err(
+        `modeling_choice_checks lists candidate id ` +
+          `"${candidate.id}" twice. Candidate ids are unique; ` +
+          `vendor answers reference them.`,
+      );
+    seenCandidates.add(candidate.id);
+  }
+}
+const modelingChoiceCandidates = modelingChoiceChecks.flatMap(
+  (check) => check.candidates,
+);
+const modelingCandidateById = new Map(
+  modelingChoiceCandidates.map((candidate) => [candidate.id, candidate]),
 );
 // Process boundary cross-check. Every final candidate carries
 // process evidence matching its classification. Same team and
@@ -3339,62 +3831,67 @@ for (const [i, o] of arr("optional_verification").entries()) {
     });
 }
 
-// Ways path: vendor answers only. The choices themselves live in
-// memory_entities, written from domain knowledge before search,
-// or on an entity added in reconciliation. Each entry answers
-// one final thing's choices, per vendor, with a page. An answer
-// naming a choice the final model never wrote is an error:
-// research checks the model, it does not extend it here.
+// Ways path: vendor answers only, one entry per modeling-choice
+// candidate, referenced by candidate id. The candidates live in
+// modeling_choice_checks, written after features and entities
+// and before vendor answers. Each vendor answer names the
+// candidate answer that product uses, with a page, or "none"
+// when the product has no such shape. An answer naming a shape
+// the candidate never wrote is an error: research checks the
+// model, it does not extend the choice set here.
 const waysSection: {
-  thing: string;
+  candidate: string;
   answers: { vendor: string; way: string; url: string }[];
 }[] = [];
 for (const [i, o] of arr("ways").entries()) {
   const at = `ways entry ${i + 1}`;
-  const thing = str(o, "thing", at);
-  if ("ways" in o || "choices" in o)
+  rejectExtraFields(o, ["candidate", "answers"], at);
+  if ("thing" in o)
     err(
-      `${at}: choices belong in memory_entities or on an added ` +
-        `entity. This section holds vendor answers only.`,
+      `${at}: "thing" is removed from vendor answers. Name the ` +
+        `modeling-choice candidate in "candidate" by its id ` +
+        `from modeling_choice_checks.`,
     );
-  const memoryThing = entityByKey.get(key(thing));
-  if (thing && !memoryThing)
+  if ("ways" in o || "choices" in o || "candidates" in o)
     err(
-      `${at}: "${thing}" is not in the final model, so it has no ` +
-        `choices to answer.`,
+      `${at}: candidates belong in modeling_choice_checks. ` +
+        `This section holds vendor answers only.`,
     );
-  else if (memoryThing && memoryThing.choices.length === 0)
+  const candidateId = str(o, "candidate", at);
+  const candidate = modelingCandidateById.get(candidateId);
+  if (candidateId && !candidate)
     err(
-      `${at}: "${thing}" has no choices in the final model to answer.`,
+      `${at}: "candidate" names "${candidateId}", which no ` +
+        `modeling_choice_checks candidate lists.`,
     );
   const answers: { vendor: string; way: string; url: string }[] = [];
-  if (o.answers !== undefined && !isObj(o.answers)) {
+  if (!isObj(o.answers)) {
     err(`${at}: "answers" must be an object keyed by vendor.`);
   } else {
-    for (const [rawVendor, raw] of Object.entries(
-      (o.answers as Obj | undefined) ?? {},
-    )) {
+    for (const [rawVendor, raw] of Object.entries(o.answers)) {
       const aat = `${at} answer for "${rawVendor}"`;
       if (!isObj(raw)) {
         err(`${aat} must be an object.`);
         continue;
       }
+      rejectExtraFields(raw, ["way", "url"], aat);
       const way = low(raw.way);
       if (
         way !== "none" &&
-        memoryThing &&
-        !memoryThing.choices.some((c) => c.is === way)
+        candidate &&
+        !candidate.answers.some((answer) => answer.is === way)
       )
         err(
-          `${aat}: "way" "${way}" is not a choice the final model wrote for ` +
-            `"${thing}", and not "none".`,
+          `${aat}: "way" "${way}" is not an answer candidate ` +
+            `"${candidateId}" wrote, and not "none".`,
         );
       const url = str(raw, "url", aat);
       const vendor = resolveVendor(rawVendor);
       if (!vendor) {
         if (isDroppedVendor(rawVendor)) {
           warnings.push(
-            `ways answer for "${thing}" by "${rawVendor}" ignored: vendor dropped.`,
+            `ways answer for candidate "${candidateId}" by ` +
+              `"${rawVendor}" ignored: vendor dropped.`,
           );
           continue;
         }
@@ -3406,9 +3903,9 @@ for (const [i, o] of arr("ways").entries()) {
       answers.push({ vendor, way, url });
     }
   }
-  waysSection.push({ thing, answers });
+  waysSection.push({ candidate: candidateId, answers });
 }
-dupCheck(waysSection.map((w) => w.thing), "ways");
+dupCheck(waysSection.map((w) => w.candidate), "ways");
 
 if (errors.length > 0)
   fail(`${errors.length} error(s):\n- ${errors.join("\n- ")}`);
@@ -3439,7 +3936,6 @@ type Thing = {
   sharedReference: boolean;
   ownerDomain: string | null;
   alsoUsedBy: string[];
-  choices: Choice[];
   objectNames: Map<string, string[]>;
 };
 const things = new Map<string, Thing>();
@@ -3464,7 +3960,6 @@ const thingFor = (name: string, priority: number): Thing => {
       sharedReference: false,
       ownerDomain: null,
       alsoUsedBy: [],
-      choices: [],
       objectNames: new Map(),
     };
     things.set(k, t);
@@ -3556,7 +4051,6 @@ for (const e of allEntities) {
   t.sharedReference = e.sharedReference;
   t.ownerDomain = e.ownerDomain;
   t.alsoUsedBy = e.alsoUsedBy;
-  t.choices = e.choices;
   if (requestNamedThingKeys.has(key(e.name))) {
     t.requestNamed = true;
     t.requestOrder = Math.min(
@@ -3865,8 +4359,11 @@ const droppedSingletons = classified
 // recommended optional features. Optional means the feature is
 // optional, so there is no per-entity recommended mark. Lists
 // and platform labels of those features are built beside the
-// entity list, never asked about as entities.
-const entitiesWhenRecommended = classified
+// entity list, never asked about as entities. The recommended
+// or settled modeling-choice answers then adjust these lists
+// below: a conditional entity they add is in, an entity they
+// remove is out.
+let entitiesWhenRecommended = classified
   .filter(
     (t) =>
       t.inModel && t.sortedAs === "entity" && inRecommendedFeature(t),
@@ -3878,10 +4375,10 @@ const entitiesWhenRecommended = classified
       byName(a, b),
   )
   .map((t) => t.name);
-const listsWhenRecommended = lists
+let listsWhenRecommended = lists
   .filter((t) => t.inModel && inRecommendedFeature(t))
   .map((t) => t.name);
-const platformWhenRecommended = platform
+let platformWhenRecommended = platform
   .filter((t) => t.inModel && inRecommendedFeature(t))
   .map((t) => t.name);
 
@@ -3890,35 +4387,24 @@ const platformWhenRecommended = platform
 // core entities always, optional feature entities when that
 // feature is chosen, defining entities whenever their feature
 // exists, shared entities by identity, lists and platform
-// labels by sorting. A modeling choice may only decide shape
-// inside that model. An answer that turns an entity into a
-// field, a mark, a source value or the same entity as another
-// thing reopens existence and duplicates the feature yes or no
-// question in weaker form, so it is removed and named. Vendor
-// answers using a removed way are evidence that vendor lacks
-// the feature or entity, not votes on shape. Genuine shape
-// answers that keep the entity, such as defined once, in
-// templates or separately each time, remain questions unless
-// settled: at least MIN_AGREE vendors checked on shape and
-// every checked vendor agrees. No cap: ranking is presentation
-// order only, main first, then disagreement, then coverage.
-const choiceEntities = (thing: string, c: Choice): string[] => {
-  switch (c.is) {
-    case "field":
-    case "with":
-      return [];
-    case "template":
-      return [`${thing} template`, thing];
-    default:
-      return [thing];
-  }
-};
+// labels by sorting. The four modeling-choice types decide
+// shape inside that model: direct or through another entity,
+// one entity or split across several, child entity or separate
+// entity, and defined where. Validation already refused an
+// answer that removes a defining or shared entity, or removes
+// any entity without naming it conditional in another answer.
+// The consistency step therefore does not delete a candidate of
+// any of the four types, including one involving a defining,
+// shared, request-named, list-sorted or platform-sorted thing.
+// A candidate is settled when at least MIN_AGREE vendors were
+// checked on shape and every checked vendor agrees. Vendors
+// answering "none" have no such shape; they are named as
+// evidence and never settle or recommend no such thing. No cap:
+// ranking is presentation order only, main thing first, then
+// materiality, disagreement and coverage.
 const thingByKey = new Map(classified.map((t) => [key(t.name), t]));
-const answersByThing = new Map(
-  waysSection.map((w) => [key(w.thing), w.answers]),
-);
-const definingEntityKeys = new Set(
-  allFeatures.flatMap((f) => f.definingEntities.map((name) => key(name))),
+const answersByCandidate = new Map(
+  waysSection.map((w) => [w.candidate, w.answers]),
 );
 const choicesNotAsked: string[] = [];
 const choicesNotAskedSharedReference: string[] = [];
@@ -3932,130 +4418,239 @@ const removedChoiceAnswers: {
   decided_by: string;
 }[] = [];
 type Question = {
-  thing: Classified;
-  choices: Choice[];
+  candidate: ModelingChoiceCandidate;
+  featureOptional: boolean;
+  coverage: number;
   votes: Map<string, string[]>;
   noneVendors: string[];
   checked: number;
-  best: Choice;
+  best: ModelingChoiceAnswer;
   tie: boolean;
   settled: boolean;
   settledWay: string | null;
   disagreement: number;
 };
-const questionsAll: Question[] = [];
-for (const thing of classified.filter((t) => t.choices.length > 0)) {
-  if (thing.sortedAs === "list" || thing.sortedAs === "platform") {
-    choicesNotAsked.push(thing.name);
-    continue;
-  }
-  const defining = definingEntityKeys.has(key(thing.name));
-  const removed = thing.choices.filter(
-    (c) => c.is === "field" || c.is === "with",
-  );
-  const choices = thing.choices.filter(
-    (c) => c.is !== "field" && c.is !== "with",
-  );
-  const decidedBy = defining
-    ? "feature_existence"
-    : thing.sharedReference
-      ? "shared_reference_rule"
-      : thing.requestNamed
-        ? "request"
-        : "band_and_feature_rule";
-  for (const c of removed)
-    removedChoiceAnswers.push({
-      thing: thing.name,
-      feature: thing.feature,
-      answer: c.label,
-      is: c.is,
-      decided_by: decidedBy,
-    });
-  if (choices.length < 2) {
-    if (removed.length > 0) {
-      if (defining) choicesNotAskedFeatureExistence.push(thing.name);
-      else if (thing.sharedReference)
-        choicesNotAskedSharedReference.push(thing.name);
-      else choicesNotAskedEntityExistence.push(thing.name);
-    }
-    continue;
-  }
-  const answers = answersByThing.get(key(thing.name)) ?? [];
-  const votes = new Map<string, string[]>(choices.map((c) => [c.is, []]));
-  const noneVendors: string[] = [];
-  for (const a of answers) {
-    if (a.way === "none" || a.way === "field" || a.way === "with")
-      noneVendors.push(a.vendor);
-    else votes.get(a.way)?.push(a.vendor);
-  }
-  const checked = choices.reduce(
-    (sum, c) => sum + votes.get(c.is)!.length,
-    0,
-  );
-  const counts = choices.map((c) => votes.get(c.is)!.length);
-  const top = Math.max(0, ...counts);
-  const leaders = choices.filter(
-    (c) => votes.get(c.is)!.length === top && top > 0,
-  );
-  const tie = top > 0 && leaders.length > 1;
-  const isMain = mainName !== undefined && key(thing.name) === key(mainName);
-  const best =
-    checked === 0
-      ? choices[0]
-      : [...leaders].sort((a, b) =>
-          isMain
-            ? WAYS.indexOf(a.is) - WAYS.indexOf(b.is)
-            : choiceEntities(thing.name, a).length -
-                choiceEntities(thing.name, b).length ||
-              choices.indexOf(a) - choices.indexOf(b),
-        )[0];
-  const settledWay =
-    checked >= MIN_AGREE && top === checked ? leaders[0].is : null;
-  questionsAll.push({
-    thing,
-    choices,
-    votes,
-    noneVendors,
-    checked,
-    best,
-    tie,
-    settled: settledWay !== null,
-    settledWay,
-    disagreement: checked === 0 ? 0 : checked - top,
-  });
-}
-const asked = questionsAll
-  .filter((q) => !q.settled)
-  .sort((a, b) => {
-    const aMain = mainName && key(a.thing.name) === key(mainName) ? 0 : 1;
-    const bMain = mainName && key(b.thing.name) === key(mainName) ? 0 : 1;
-    return (
-      aMain - bMain ||
-      b.disagreement - a.disagreement ||
-      b.thing.coverage - a.thing.coverage ||
-      a.thing.name.localeCompare(b.thing.name)
+const questionsAll: Question[] = modelingChoiceCandidates.map(
+  (candidate) => {
+    const answers = answersByCandidate.get(candidate.id) ?? [];
+    const votes = new Map<string, string[]>(
+      candidate.answers.map((answer) => [answer.is, []]),
     );
-  });
+    const noneVendors: string[] = [];
+    for (const answer of answers) {
+      if (answer.way === "none") noneVendors.push(answer.vendor);
+      else votes.get(answer.way)?.push(answer.vendor);
+    }
+    const checked = candidate.answers.reduce(
+      (sum, answer) => sum + votes.get(answer.is)!.length,
+      0,
+    );
+    const counts = candidate.answers.map(
+      (answer) => votes.get(answer.is)!.length,
+    );
+    const top = Math.max(0, ...counts);
+    const leaders = candidate.answers.filter(
+      (answer) => votes.get(answer.is)!.length === top && top > 0,
+    );
+    const tie = top > 0 && leaders.length > 1;
+    const involvesMain =
+      mainName !== undefined &&
+      candidate.entities.some((name) => key(name) === key(mainName));
+    const best =
+      checked === 0
+        ? candidate.answers[0]
+        : [...leaders].sort((a, b) =>
+            candidate.type === "defined_where" && involvesMain
+              ? DEFINED_WHERE_FLEXIBILITY.indexOf(a.is) -
+                DEFINED_WHERE_FLEXIBILITY.indexOf(b.is)
+              : candidate.answers.indexOf(a) -
+                candidate.answers.indexOf(b),
+          )[0];
+    const settledWay =
+      checked >= MIN_AGREE && top === checked ? leaders[0].is : null;
+    return {
+      candidate,
+      featureOptional:
+        featureByKey.get(key(candidate.feature))?.optional ?? false,
+      coverage: Math.max(
+        0,
+        ...candidate.entities.map(
+          (name) => thingByKey.get(key(name))?.coverage ?? 0,
+        ),
+      ),
+      votes,
+      noneVendors,
+      checked,
+      best,
+      tie,
+      settled: settledWay !== null,
+      settledWay,
+      disagreement: checked === 0 ? 0 : checked - top,
+    };
+  },
+);
+const questionOrder = (a: Question, b: Question): number => {
+  const aMain =
+    mainName &&
+    a.candidate.entities.some((name) => key(name) === key(mainName))
+      ? 0
+      : 1;
+  const bMain =
+    mainName &&
+    b.candidate.entities.some((name) => key(name) === key(mainName))
+      ? 0
+      : 1;
+  return (
+    aMain - bMain ||
+    b.candidate.materiality - a.candidate.materiality ||
+    b.disagreement - a.disagreement ||
+    b.coverage - a.coverage ||
+    Number(a.featureOptional) - Number(b.featureOptional) ||
+    a.candidate.topic.localeCompare(b.candidate.topic) ||
+    a.candidate.id.localeCompare(b.candidate.id)
+  );
+};
+questionsAll.sort(questionOrder);
+const asked = questionsAll.filter((q) => !q.settled);
 
+const candidateAnswerOut = (q: Question, answer: ModelingChoiceAnswer) => ({
+  answer: answer.label,
+  is: answer.is,
+  changes: answer.changes,
+  entities: answer.entities,
+  relationships: answer.relationships,
+  conditional_entities: answer.conditionalEntities,
+  entities_added: answer.conditionalEntities,
+  entities_removed: q.candidate.entities.filter(
+    (name) =>
+      !answer.entities.some((entity) => key(entity) === key(name)),
+  ),
+  vendors: q.votes.get(answer.is)!,
+});
 const questionOut = (q: Question) => ({
-  about: q.thing.name,
-  feature: q.thing.feature,
+  candidate: q.candidate.id,
+  about: q.candidate.topic,
+  topic: q.candidate.topic,
+  type: q.candidate.type,
+  feature: q.candidate.feature,
+  feature_optional: q.featureOptional,
+  entities: q.candidate.entities,
+  materiality: q.candidate.materiality,
+  materiality_reason: q.candidate.materialityReason,
+  origin: q.candidate.origin,
   recommended: q.best.label,
+  recommended_is: q.best.is,
   evenly_split: q.tie,
   vendors_checked: q.checked,
-  answers: [q.best, ...q.choices.filter((c) => c !== q.best)].map((c) => ({
-    answer: c.label,
-    is: c.is,
-    ...(c.with ? { with: c.with } : {}),
-    entities: choiceEntities(q.thing.name, c),
-    vendors: q.votes.get(c.is)!,
-  })),
+  settled: q.settled,
+  answers: [
+    q.best,
+    ...q.candidate.answers.filter((answer) => answer !== q.best),
+  ].map((answer) => candidateAnswerOut(q, answer)),
   ...(q.noneVendors.length
     ? {
-        vendors_without_the_entity: q.noneVendors,
+        vendors_without_this_shape: q.noneVendors,
       }
     : {}),
 });
+const modelingChoiceCheckOut = (check: ModelingChoiceCheck) => ({
+  feature: check.feature,
+  type: check.type,
+  result: check.result,
+  ...(check.reason ? { reason: check.reason } : {}),
+  candidates: check.candidates.map((candidate) => candidate.id),
+});
+const modelingChoiceSummary = {
+  checks_expected: allFeatures.length * CHOICE_TYPES.length,
+  checks_total: modelingChoiceChecks.length,
+  features_checked: allFeatures.filter((feature) =>
+    CHOICE_TYPES.every((type) =>
+      modelingChoiceChecks.some(
+        (check) =>
+          key(check.feature) === key(feature.name) && check.type === type,
+      ),
+    ),
+  ).length,
+  types: [...CHOICE_TYPES],
+  types_found: CHOICE_TYPES.filter((type) =>
+    modelingChoiceCandidates.some((candidate) => candidate.type === type),
+  ),
+  candidates_total: modelingChoiceCandidates.length,
+  candidates_by_type: Object.fromEntries(
+    CHOICE_TYPES.map((type) => [
+      type,
+      modelingChoiceCandidates.filter(
+        (candidate) => candidate.type === type,
+      ).length,
+    ]),
+  ),
+  candidates_by_materiality: Object.fromEntries(
+    [1, 2, 3].map((materiality) => [
+      String(materiality),
+      modelingChoiceCandidates.filter(
+        (candidate) => candidate.materiality === materiality,
+      ).length,
+    ]),
+  ),
+  checks_by_type: Object.fromEntries(
+    CHOICE_TYPES.map((type) => {
+      const checks = modelingChoiceChecks.filter(
+        (check) => check.type === type,
+      );
+      return [
+        type,
+        {
+          candidate_found: checks.filter(
+            (check) => check.result === "candidate_found",
+          ).length,
+          none: checks.filter((check) => check.result === "none").length,
+          candidates: checks.reduce(
+            (sum, check) => sum + check.candidates.length,
+            0,
+          ),
+        },
+      ];
+    }),
+  ),
+  none_checks: modelingChoiceChecks
+    .filter((check) => check.result === "none")
+    .map((check) => ({
+      feature: check.feature,
+      type: check.type,
+      reason: check.reason,
+    })),
+};
+
+
+// Recommended-path adjustment from modeling choices. A
+// candidate in a recommended feature contributes its
+// recommended or settled answer: conditional entities are
+// added, entities that answer removes are taken out. A
+// conditional entity already sorted as a list or platform
+// label stays in that list and is not duplicated as an entity.
+for (const q of questionsAll) {
+  const feature = featureInfoByKey.get(key(q.candidate.feature));
+  if (!feature?.recommended) continue;
+  const removed = q.candidate.entities.filter(
+    (name) =>
+      !q.best.entities.some((entity) => key(entity) === key(name)),
+  );
+  const withoutRemoved = (names: string[]): string[] =>
+    names.filter(
+      (name) => !removed.some((entity) => key(entity) === key(name)),
+    );
+  entitiesWhenRecommended = withoutRemoved(entitiesWhenRecommended);
+  listsWhenRecommended = withoutRemoved(listsWhenRecommended);
+  platformWhenRecommended = withoutRemoved(platformWhenRecommended);
+  for (const name of q.best.conditionalEntities) {
+    const alreadyListed = [
+      ...entitiesWhenRecommended,
+      ...listsWhenRecommended,
+      ...platformWhenRecommended,
+    ].some((entity) => key(entity) === key(name));
+    if (!alreadyListed) entitiesWhenRecommended.push(name);
+  }
+}
 
 // Variance: disagreement per source, named, never blended away.
 // Classification check: packaging evidence against memory
@@ -4540,6 +5135,12 @@ const featureOut = (f: FeatureInfo) => ({
     .map((t) => t.name),
   lists: f.lists.map((t) => t.name),
   platform_labels: f.platform.map((t) => t.name),
+  modeling_choice_checks: modelingChoiceChecks
+    .filter((check) => key(check.feature) === key(f.name))
+    .map(modelingChoiceCheckOut),
+  modeling_choice_candidates: modelingChoiceCandidates
+    .filter((candidate) => key(candidate.feature) === key(f.name))
+    .map((candidate) => candidate.id),
   counts: {
     things: f.inside.length,
     entities: f.entities.length,
@@ -4574,8 +5175,9 @@ const bandOut = (t: Classified) => ({
 const optionalFeaturesDecision = optionalFeatureInfos.length > 0 ? 1 : 0;
 const boundaryDecisionCount = boundaryDecisions.length;
 const boundaryIntakeQuestionCount = boundaryIntakeQuestion ? 1 : 0;
-const modelingWhenRecommended = asked.filter((q) =>
-  inRecommendedFeature(q.thing),
+const modelingWhenRecommended = asked.filter(
+  (q) =>
+    featureInfoByKey.get(key(q.candidate.feature))?.recommended ?? false,
 ).length;
 const questionCount =
   scopeQuestionCount +
@@ -4818,17 +5420,20 @@ const completeness = {
     .filter((t) => t.present.size === 0)
     .sort(byName)
     .map((t) => t.name),
-  choices_total:
-    questionsAll.length +
-    choicesNotAsked.length +
-    choicesNotAskedSharedReference.length +
-    choicesNotAskedFeatureExistence.length +
-    choicesNotAskedEntityExistence.length,
+  modeling_choice_checks: modelingChoiceSummary,
+  modeling_choice_types_found: modelingChoiceSummary.types_found,
+  modeling_choice_candidates_total:
+    modelingChoiceSummary.candidates_total,
+  modeling_choice_candidates_by_type:
+    modelingChoiceSummary.candidates_by_type,
+  modeling_choice_candidates_by_materiality:
+    modelingChoiceSummary.candidates_by_materiality,
+  choices_total: questionsAll.length,
   choices_settled: questionsAll.filter((q) => q.settled).length,
   choices_open: asked.length,
   choices_zero_vendor_answers: questionsAll
     .filter((q) => q.checked === 0)
-    .map((q) => q.thing.name)
+    .map((q) => q.candidate.id)
     .sort(),
   choices_not_asked_list_or_platform: [...choicesNotAsked].sort(),
   choices_not_asked_shared_reference: [
@@ -4942,7 +5547,13 @@ console.log(
             shared_reference: e.sharedReference,
             owner_domain: e.ownerDomain,
             also_used_by: e.alsoUsedBy,
-            choices: e.choices,
+            modeling_choice_candidates: modelingChoiceCandidates
+              .filter((candidate) =>
+                candidate.entities.some(
+                  (name) => key(name) === key(e.name),
+                ),
+              )
+              .map((candidate) => candidate.id),
             origin: e.origin,
             source: e.source,
             reason: e.reason,
@@ -5001,14 +5612,26 @@ console.log(
       platform_labels_when_recommended: platformWhenRecommended,
       features_when_recommended: recommendedFeatures.map((f) => f.name),
       optional_features: optionalFeaturesOut,
+      modeling_choice_checks: modelingChoiceChecks.map(
+        modelingChoiceCheckOut,
+      ),
+      modeling_choices: questionsAll.map(questionOut),
       questions: asked.map(questionOut),
       settled_facts: questionsAll
         .filter((q) => q.settled)
         .map((q) => ({
-          about: q.thing.name,
-          feature: q.thing.feature,
+          candidate: q.candidate.id,
+          about: q.candidate.topic,
+          topic: q.candidate.topic,
+          type: q.candidate.type,
+          feature: q.candidate.feature,
+          entities: q.candidate.entities,
+          materiality: q.candidate.materiality,
           fact: q.best.label,
           is: q.settledWay,
+          changes: q.best.changes,
+          relationships: q.best.relationships,
+          conditional_entities: q.best.conditionalEntities,
           vendors_checked: q.checked,
           vendors: q.votes.get(q.settledWay!)!,
         })),
@@ -5026,7 +5649,11 @@ console.log(
         shared_reference: t.sharedReference,
         owner_domain: t.ownerDomain,
         also_used_by: t.alsoUsedBy,
-        choices: t.choices,
+        modeling_choice_candidates: modelingChoiceCandidates
+          .filter((candidate) =>
+            candidate.entities.some((name) => key(name) === key(t.name)),
+          )
+          .map((candidate) => candidate.id),
         in_memory: t.inMemory,
         in_model: t.inModel,
         origin: t.origin,

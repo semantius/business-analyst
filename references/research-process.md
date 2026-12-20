@@ -105,7 +105,10 @@ The result is always the same shape:
   core feature, optional feature, or neighboring domain; every
   final thing in exactly one feature; shared reference
   entities accounted for with owner and other domains; every
-  feature holding at least one entity; inputs, vendor objects,
+  feature holding at least one entity; every final feature
+  checked for all four modeling-choice types, with the types
+  found, candidates by type and materiality, and none checks
+  with reasons; inputs, vendor objects,
   vendor-only things and flows classified with zero
   unclassified; boundary checks; additions by source; rejected
   and neighboring internal classifications with reasons;
@@ -165,10 +168,13 @@ Path order:
    step before entities and questions: classify each candidate
    by the process as core feature, optional feature inside
    this domain, or neighboring domain. Then the entities, lists and platform
-   labels inside each feature, fixed bands, shared-use and
-   ownership check for every thing, and the fixed set of
-   modeling choices. Neighboring domains get boundary and
-   handoff, no entities.
+   labels inside each feature, fixed bands, and the shared-use
+   and ownership check for every thing. Then, still in this
+   step and before any vendor answer, the modeling-choice
+   checks: for every feature, one check for each of the four
+   choice types, candidate found or explicitly none with a
+   reason. Neighboring domains get boundary and handoff, no
+   entities and no modeling-choice check.
 2. Verify the vendors with search.
 3. For each vendor, build its entities. One vendor at a time,
    isolated: that vendor's pages only.
@@ -181,7 +187,12 @@ Path order:
    input, flow, vendor-only thing and vendor object that needs
    an explicit classification. Additions found from inputs,
    vendor pages or flows go in `reconciliation` with source
-   and reason; memory sections are never rewritten.
+   and reason; memory sections are never rewritten. An added
+   feature then records the same four modeling-choice checks,
+   and a candidate involving an added entity is added to
+   `modeling_choice_checks` with origin `reconciliation`,
+   before vendor answers. Memory candidates are never edited
+   to hide a miss.
 6. Verify the packaging claims with search, per feature and
    neighboring domain in the final model, added ones included.
    Vendor research compares product boundaries and entities
@@ -190,8 +201,9 @@ Path order:
    Assumed evidence crossing a product boundary, or
    conflicting process evidence, creates an explicit boundary
    decision, not a silent neighboring-domain classification.
-7. Vendor answers for the choices the final model already
-   wrote, memory choices and choices on added entities alike.
+7. Vendor answers for every modeling-choice candidate the
+   final model already wrote, memory and reconciliation
+   candidates alike, checked by candidate type.
 8. Aggregate with `bun scripts/aggregate.ts research.json`.
    Leftovers are errors naming each one. Classify them and run
    it again until zero unclassified remain.
@@ -456,8 +468,11 @@ accounts, reports and custom fields, the platform has them;
 fields, names of states, and whether old values are kept,
 `use-semantius` decides those.
 
-Each entry: `name`, `feature`, fixed bands, shared-use and
-ownership check, and any `choices`. `feature` names the one
+Each entry: `name`, `feature`, fixed bands, and the shared-use
+and ownership check. There is no `choices` field on an entity:
+modeling-choice candidates can involve several entities, so
+they are recorded after the entities in
+`modeling_choice_checks`, below. `feature` names the one
 feature the thing belongs to for scope, and the feature must
 be listed in `memory_features`.
 Naming a neighboring domain there is an error: entities are
@@ -561,11 +576,8 @@ the owner domain. The build reuses the existing entity in the
 instance when present, creates the shared entity when absent,
 links to it, and never copies list values into this module.
 Do not write an entity-versus-field choice for a shared
-reference entity. Shared identity already settled that it is
-an entity. The aggregate names any such choice as not asked
-because shared and does not count it. The same consistency
-rule covers every entity: feature membership, defining
-entities, bands, shared identity and the request already
+reference entity, or for any entity. Shared identity, feature
+membership, defining entities, bands and the request already
 decide which entities exist. A modeling choice may only
 decide shape inside that model. An answer that turns an
 entity into a field, a mark, a source value or the same
@@ -575,34 +587,206 @@ Candidate is not a modeling choice: no talent pools means no
 question, talent pools means Talent pool is an entity. Agency
 entity or only a source value is the same: no agency
 management means source value in core, agency management
-means Agency is an entity. The aggregate removes such answers
-and names them; vendor answers using them are evidence that
-vendor lacks the feature or entity, not votes on shape.
+means Agency is an entity. The old per-entity `choices` with
+`own`, `field` and `with` answers are removed, and the
+aggregate names them as an error. A vendor with no such shape
+is evidence in section 6, never a shape answer here.
 
-Each entry may also carry `choices`: the fixed set of modeling
-choices for that thing, from domain knowledge, usual way
-first, where systems genuinely model the same thing differently
-in a way that changes the entity list. A difference in fields or
-names only is not a choice. Two answers giving the same
+**`modeling_choice_checks`**: after the features and entities
+of this section, before `memory_vendors` and before any vendor
+answer, check every feature for the four modeling-choice
+types. This expands the modeling-choices step; it is not a new
+step. The core feature and every optional feature modeled
+from memory each get exactly four checks, one per type. An
+added feature gets its four checks after reconciliation, and
+a candidate involving an added entity is added then with
+origin `reconciliation`, still before vendor answers. A
+neighboring domain gets no check, because no entities are
+modeled inside it.
+
+The four types, and the only answer vocabulary for each:
+
+- `direct_or_through`: `direct` or `through`. Do two entities
+  link directly, or through another entity that carries facts
+  of its own, such as dates, status, role or history?
+- `one_or_split`: `one` or `split`. Does one entity hold the
+  whole thing, or is part of it split across several entities
+  with their own lifecycle, permissions or reporting?
+- `child_or_separate`: `child` or `separate`. Is an entity a
+  child that lives and dies with its parent, or a separate
+  entity that stands on its own and links to the parent?
+- `defined_where`: `once`, `template` or `each`. Is what is
+  set up first and then used many times, such as stages or
+  scoring criteria, defined once for everyone, defined in a
+  template and picked or copied, or defined separately each
+  time?
+
+Walk each feature from its first work step to its last and ask
+all four questions of the entities and relationships in it.
+Do not write only the type that is easy to see. Defined-where
+was the only type that survived the old vocabulary, so a run
+that finds only defined-where candidates and writes `none`
+for the other three types without a real reason has not done
+the check. A candidate is genuine only where systems model
+the same work differently in a way that changes entities,
+relationships or conditional entities. A difference in fields
+or names only is not a candidate. Two answers giving the same
 entities, relationships and facts under different names are a
-naming choice, not a decision. A choice: `is`, `label` in plain
-words, and `with` naming the other thing when `is` is `with`.
-The `is` vocabulary:
+naming choice, not a decision.
 
-- `own`: an entity of its own.
-- `field`: a value on another entity.
-- `with`: the same entity as another thing.
-- `once`: defined once for everyone.
-- `template`: defined in a template, picked or copied.
-- `each`: defined separately each time.
+Each check is one entry with exactly these fields:
 
-`once`, `template` and `each` are for what is set up first and
-then used many times, such as stages or scoring criteria.
-Write choices for every thing where the choice is real domain
-knowledge and every answer keeps the entity. Defined once,
-in templates or separately each time is the usual shape
-choice. The set is fixed here; research only answers it.
-A thing with no genuine shape choice carries none.
+- `feature`: a final feature name.
+- `type`: one of the four types above.
+- `result`: `candidate_found` or `none`.
+- `reason`: only when `result` is `none`, in plain words,
+  saying why this feature has no genuine choice of this type.
+  A reason that only restates the type, such as "no split
+  choice here", is not a reason. Name the structure that makes
+  the other shape unreal, such as one owner, one lifecycle and
+  no separate permissions or reporting.
+- `candidates`: the candidate entries when `result` is
+  `candidate_found`, at least one. An empty array when
+  `result` is `none`.
+
+Each candidate records exactly these fields:
+
+- `id`: a unique lowercase slug with hyphens, such as
+  `application-link`. Vendor answers reference this id.
+- `topic`: the choice in plain words, such as "Application
+  link" or "Scorecard criteria".
+- `type`: the same type as its check.
+- `feature`: the same feature as its check. The candidate
+  belongs to this feature and is skipped when the user does
+  not choose that optional feature.
+- `entities`: the final-model entities involved, at least one
+  in the candidate feature. Endpoints in other features may
+  be listed. At least two entities for `direct_or_through`
+  and `child_or_separate`, at least one for `one_or_split`
+  and `defined_where`.
+- `materiality`: `1`, `2` or `3`, judged below.
+- `materiality_reason`: in plain words, naming the structure,
+  reach, reversal cost, or permissions and reporting effect
+  that sets the level.
+- `origin`: `memory` for a candidate written in this section,
+  `reconciliation` for a candidate in an added feature or
+  involving an added entity, or found in reconciliation.
+- `answers`: the answers, usual way first. Both answers for
+  `direct_or_through`, `one_or_split` and
+  `child_or_separate`. Two or three of `once`, `template`
+  and `each` for `defined_where`.
+
+Each answer records exactly these fields:
+
+- `is`: one answer value from the type vocabulary above.
+- `label`: the answer in plain words a user can choose, such
+  as "Application links directly to Candidate and Job".
+- `changes`: in plain words, what this answer changes in
+  entities, relationships or conditional entities.
+- `entities`: every entity in the involved scope under this
+  answer. A defining or shared reference entity involved in
+  the candidate stays in every answer.
+- `relationships`: at least one plain-words statement of how
+  the entities relate under this answer, such as "Application
+  links directly to Candidate" or "Each Job defines its own
+  Hiring Stages".
+- `conditional_entities`: entities that exist only under this
+  answer, each also listed in this answer's `entities`. An
+  empty array when the answer adds no conditional entity. A
+  new shape entity that is not in the final model must be
+  named here. A final-model entity an answer removes must be
+  named conditional in another answer. A defining or shared
+  reference entity is never conditional. A `template` answer
+  names its template entity here. The `split` answer lists
+  more entities than the `one` answer.
+
+Materiality, by structure, reach, reversal cost, and
+permissions or reporting effect:
+
+- `3`: changes core entities or relationships, is hard to
+  reverse once data exists, or changes who may see or change
+  what, or what reporting can count.
+- `2`: adds or removes a conditional entity inside one
+  feature, and can be reversed with a migration.
+- `1`: changes a field, list or default, and is easy to
+  reverse.
+
+Materiality never drops a candidate and never caps the
+question count. It records how much the answer matters, for
+ordering and later review. A candidate with materiality `1`
+that changes no entity, relationship or conditional entity
+is not a candidate at all: fields and defaults belong to the
+build, not to this check.
+
+Example, one found check and one none check:
+
+```json
+[
+  {
+    "feature": "Applicant tracking",
+    "type": "direct_or_through",
+    "result": "candidate_found",
+    "candidates": [
+      {
+        "id": "application-link",
+        "topic": "Application link",
+        "type": "direct_or_through",
+        "feature": "Applicant tracking",
+        "entities": ["Application", "Candidate", "Job"],
+        "materiality": 3,
+        "materiality_reason": "Core relationship and reporting; hard to reverse.",
+        "origin": "memory",
+        "answers": [
+          {
+            "is": "direct",
+            "label": "Application links directly to Candidate and Job",
+            "changes": "No linking entity is added.",
+            "entities": ["Application", "Candidate", "Job"],
+            "relationships": [
+              "Application links directly to Candidate",
+              "Application links directly to Job"
+            ],
+            "conditional_entities": []
+          },
+          {
+            "is": "through",
+            "label": "Application links through Candidate Job Link",
+            "changes": "Adds Candidate Job Link with its own status.",
+            "entities": [
+              "Application",
+              "Candidate",
+              "Job",
+              "Candidate Job Link"
+            ],
+            "relationships": [
+              "Application links to Candidate Job Link",
+              "Candidate Job Link links to Candidate and Job"
+            ],
+            "conditional_entities": ["Candidate Job Link"]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "feature": "Applicant tracking",
+    "type": "child_or_separate",
+    "result": "none",
+    "reason": "No entity here lives and dies only inside a parent.",
+    "candidates": []
+  }
+]
+```
+
+The consistency step does not delete a candidate of any of
+the four types, including one involving a defining, shared,
+request-named, list-sorted or platform-sorted thing. What it
+refuses is an answer that reopens existence: removing a
+defining or shared entity, removing an entity without naming
+it conditional in another answer, or switching an entity in
+another feature on or off. Research files written before this
+expansion, without `modeling_choice_checks`, fail with that
+incompatibility named. They are never silently converted.
 
 **`memory_vendors`** follows the scenario. For `saas_domain`,
 five to six leading products for the domain, from the market
@@ -705,9 +889,9 @@ sections:
   `optional` true, with defining entities. The core feature
   comes from memory only.
 - `additions.entities`: same fields as `memory_entities`,
-  plus `source` and `reason`, including fixed bands, the
-  shared-use and ownership check, and any `choices`. The
-  `feature` may be a memory feature or an added feature.
+  plus `source` and `reason`, including fixed bands and the
+  shared-use and ownership check. The `feature` may be a
+  memory feature or an added feature.
 - `additions.neighboring_domains`: same fields as
   `neighboring_domains`, plus `source` and `reason`, and still
   no entities modeled inside.
@@ -716,7 +900,15 @@ Additions merge into the final model. The aggregate reports
 origin, source and reason on added features, things and
 neighboring domains, and additions by source. Packaging
 verification may check an added feature or neighboring
-domain. Vendor answers may answer choices on an added entity.
+domain. Before vendor answers, an added feature records the
+same four modeling-choice checks as a memory feature, and a
+candidate involving an added entity, or found in
+reconciliation, is added to `modeling_choice_checks` with
+origin `reconciliation`. Adding a candidate to a check that
+said `none` changes that check to `candidate_found` and
+removes its reason; the candidate origin shows where it came
+from. Memory candidates are never edited. Vendor answers may
+answer reconciliation candidates the same as memory ones.
 The request may name an added feature, thing or neighboring
 domain, and a request input classified as a synonym counts
 its target as request named.
@@ -866,21 +1058,50 @@ feature is still the user's decision.
 
 ## 6. Vendor answers for the choices
 
-The `ways` section holds vendor answers only. The choices live
-in `memory_entities`, written before search, or on an entity
-added in reconciliation. One entry per thing that carries
-choices: `thing`, and `answers` per vendor.
-An answer: `way`, the `is` of the choice that vendor uses, or
-`none` when the vendor has no such thing, and `url`, the
-official page that shows it. Only page-confirmed answers count.
-What you believe without a page does not enter this section;
-search for the page, once for the way you expect and once for
-the other way, and read it before answering. A vendor with no
-answer is simply absent, and the aggregate counts only
-confirmed votes. An answer naming a choice the final model
-never wrote is an error: research checks the model, it does
-not extend the choice set here. A choice nobody checked stays a question, and
-completeness names it as unchecked.
+The `ways` section holds vendor answers only. The candidates
+live in `modeling_choice_checks`, written after features and
+entities and before vendor answers, memory and reconciliation
+candidates alike. One entry per candidate checked:
+`candidate`, the candidate `id`, and `answers` per vendor. An
+answer: `way`, the `is` of the candidate answer that vendor
+uses, or `none` when the vendor has no such shape, and `url`,
+the official page that shows it. Only page-confirmed answers
+count. What you believe without a page does not enter this
+section; search for the page, once for the way you expect and
+once for the other way, and read it before answering. A vendor
+with no answer is simply absent, and the aggregate counts
+only confirmed shape votes. `none` is evidence that the
+vendor lacks the shape, feature or entity; it never settles a
+candidate and is never recommended as no such thing. An answer
+naming a shape the candidate never wrote is an error:
+research checks the model, it does not extend the choice set
+here. A candidate nobody checked stays a question, and
+completeness names it as unchecked. The old entry shape with
+`thing` instead of `candidate` is an error naming the change.
+
+Check each candidate by its type, on the product's own object,
+data model, settings and workflow pages:
+
+- `direct_or_through`: does the product link the two entities
+  directly, or is there a linking entity between them with its
+  own fields, status or history? A join shown only as a list
+  of links is not through. The linking entity must carry facts
+  of its own.
+- `one_or_split`: does one entity hold the whole thing, or
+  does the product split part of it into entities with their
+  own lifecycle, permissions or reporting? A section, tab or
+  field group on one entity is still one.
+- `child_or_separate`: does the entity live inside its parent,
+  created and deleted with it and never used on its own, or
+  does it stand separate, with its own list, lifecycle and
+  links to other entities?
+- `defined_where`: is the setup defined once for everyone,
+  defined in a template and picked or copied, or defined
+  separately each time? A template that is only copied once
+  and then edited freely is evidence for both template and
+  each; record the page-confirmed behavior the candidate
+  answers describe, and leave the vendor absent when the page
+  does not establish it.
 
 ## 7. Aggregate
 
@@ -890,6 +1111,9 @@ and refuses a broken file. Then it aggregates by fixed rules:
 
 - Scenario: primary, secondary flags, evidence and vendor role.
   A missing scenario is a named muse-6 incompatibility error.
+  A missing `modeling_choice_checks` section is a named
+  incompatibility with research files written before the
+  modeling-choice expansion.
 - Vendors: verified existing only, current names applied.
   Dropped vendors contribute nothing and are named. Their role is
   leading, comparison, wider-domain or adjacent by scenario.
@@ -930,13 +1154,22 @@ and refuses a broken file. Then it aggregates by fixed rules:
   evidence and no boundary decision or bundled intake
   question, completeness names it and
   says scope expansion to a separate domain model is required.
-  Plus things with zero vendor coverage, choices
-  with zero vendor answers, choices not asked because they
-  sit on a list or platform label, choices not asked because
-  the thing is a shared reference entity, choices not asked
-  because they reopen feature or entity existence, removed
-  choice answers with what decided them, and packaging claims
-  nobody checked, per feature and neighboring domain. Read
+  Plus `modeling_choice_checks` in completeness: checks
+  expected and total, features checked for all four types,
+  `types_found`, candidates total, candidates by type and by
+  materiality, checks by type split into candidate found and
+  none, and every none check with its reason. The same counts
+  are named beside it as `modeling_choice_types_found`,
+  `modeling_choice_candidates_total`,
+  `modeling_choice_candidates_by_type` and
+  `modeling_choice_candidates_by_materiality`. Plus things
+  with zero vendor coverage, candidate ids with zero vendor
+  answers in `choices_zero_vendor_answers`, and packaging
+  claims nobody checked, per feature and neighboring domain.
+  The old `choices_not_asked_*` lists and
+  `removed_choice_answers` stay in the result and are empty:
+  consistency does not delete a candidate of the four types.
+  Read
   this before questions. Complete is true only with zero
   leftovers, the existing accounting, and no unexplained
   closure contradiction. A model that is not complete is not
@@ -967,8 +1200,11 @@ and refuses a broken file. Then it aggregates by fixed rules:
   `leave_out`, `defining_entities`, `origin` and, for added
   features, `source` and `reason`, `recommended`, coverage,
   its entities, its shared reference entities, its lists, its
-  platform labels, counts, process boundary evidence, whether
-  a boundary decision is open, and packaging detail. Feature
+  platform labels, its four `modeling_choice_checks` with
+  result, reason or candidate ids, its
+  `modeling_choice_candidates`, counts, process boundary
+  evidence, whether a boundary decision is open, and packaging
+  detail. Feature
   coverage is the highest coverage among its entities, and
   `recommendation_basis` says why it is or is not recommended.
   Coverage at least 40% recommends only in a SaaS domain, or in a
@@ -1002,7 +1238,8 @@ and refuses a broken file. Then it aggregates by fixed rules:
 - Every thing in the result carries `feature`,
   `feature_optional`, `size`, `fields`, `common_fields`,
   `added_by`, `shared_reference`, `owner_domain`,
-  `also_used_by`, `choices`, `sorted_as`, `band_sorted_as`,
+  `also_used_by`, `modeling_choice_candidates` naming the
+  candidate ids that involve it, `sorted_as`, `band_sorted_as`,
   `in_memory`, `in_model`, `origin` and, for added things,
   `source` and `reason`. A classified vendor-only thing
   carries its classification. This is the handoff to the
@@ -1010,11 +1247,14 @@ and refuses a broken file. Then it aggregates by fixed rules:
   volume, first fields, who may add values.
 - `entities_when_recommended`: every entity in the core
   feature and in recommended optional features, request order
-  first, then coverage, then name.
+  first, then coverage, then name, adjusted by the
+  recommended or settled modeling-choice answers in those
+  features: a conditional entity the answer adds is in, an
+  entity it removes is out.
   `lists_when_recommended` and
   `platform_labels_when_recommended` are built beside this
-  list, platform labels as small name-only entities, never
-  asked about.
+  list and adjusted the same way, platform labels as small
+  name-only entities, never asked about.
 - `scope_question`: for an unresolved subset only, one guided
   question explaining the narrow job, expansion groups and full
   domain in plain work terms, with narrow only, full domain and
@@ -1033,18 +1273,31 @@ and refuses a broken file. Then it aggregates by fixed rules:
   when neighboring work is brought inside.
 - `optional_features`: the optional features for the yes or no
   decision, each with the entities and lists it holds.
-- `questions`: every genuine shape choice from the fixed set
-  on final things, memory and added alike, that is not
-  settled, after the consistency step removes answers that
-  reopen feature or entity existence.
-  No cap, nothing past a limit. Ranking is
-  presentation order only: main thing first, then disagreement,
-  then coverage. Recommended is what most checked vendors do,
-  by confirmed shape votes. Vendors without the entity are
-  named as evidence, never recommended as no such thing.
-  Even split: the most flexible choice for the main
-  thing, the fewest entities for the rest. A choice with zero
-  vendor answers is still asked, usual choice recommended, and
+- `modeling_choice_checks`: every check with feature, type,
+  result, reason when none, and candidate ids when found.
+  `modeling_choices`: every candidate, settled and open, with
+  candidate id, topic, type, feature, entities involved,
+  materiality and its reason, origin, recommended answer,
+  vendors checked, and each answer with label, `is`, changes,
+  entities, relationships, conditional entities, entities
+  added and removed, and vendors. Vendors answering `none`
+  are named in `vendors_without_this_shape`.
+- `questions`: every open modeling-choice candidate, memory
+  and reconciliation alike, that is not settled. Consistency
+  does not delete a candidate of any of the four types,
+  including one involving a defining, shared, request-named,
+  list-sorted or platform-sorted thing. No cap, nothing past
+  a limit, and materiality never drops a candidate. Ranking
+  is presentation order only: a candidate involving the main
+  thing first, then materiality, disagreement, coverage, core
+  feature before optional, then topic. Recommended is what
+  most checked vendors do, by confirmed shape votes. Vendors
+  without the shape are named as evidence, never recommended
+  as no such thing. Even split: the usual answer listed first
+  wins, except a defined-where candidate involving the main
+  thing, where the most flexible answer wins, template before
+  each before once. A candidate with zero vendor answers is
+  still asked, with the usual answer recommended.
 - Decisions and counts: the subset scope question first when
   unresolved, counted once, then the bundled intake question when
   present, counted once, then boundary decisions, then
@@ -1053,10 +1306,8 @@ and refuses a broken file. Then it aggregates by fixed rules:
   count no question. No
   optional entities questions. No entity-versus-field question
   for a defining entity, a shared reference entity, or any
-  entity the bands, feature or request already decided; such
-  choices are named in `choices_not_asked_feature_existence`,
-  `choices_not_asked_shared_reference` or
-  `choices_not_asked_entity_existence` and not counted.
+  entity the bands, feature or request already decided. That
+  question is never written; it is not a candidate type.
   `question_count` is that count before any answer; modeling
   choices inside a feature the user does not choose are
   skipped and the count drops.
@@ -1064,8 +1315,11 @@ and refuses a broken file. Then it aggregates by fixed rules:
   arithmetic on the recommended path, and `question_breakdown`
   shows both. Counts are reported, never capped.
 - `settled_facts`: at least three vendors checked on shape
-  and every checked vendor agrees. Vendors without the entity
-  do not settle shape. Not asked, shown in the overview as settled.
+  and every checked vendor agrees, with candidate id, topic,
+  type, feature, entities, materiality, the settled answer,
+  its changes, relationships and conditional entities.
+  Vendors answering `none` do not settle shape. Not asked,
+  shown in the overview as settled.
 - `variance`: where the sources disagree, with the contradiction
   rule stated: scenario classification decides what product
   evidence may prove; the user's process decides domain boundaries;
@@ -1155,8 +1409,11 @@ failure, however logical it reads.
   must invent the facts or leave them out. It names only vendors
   in that answer's `vendors` list; when there are none, it says
   what is usual and that no product page confirmed it. Each
-  answer names the entities it adds or removes and the modeling
-  facts it sets.
+  answer names the entities it adds or removes, its
+  conditional entities, its relationships and the modeling
+  facts it sets, from the candidate answer fields. The
+  candidate type and materiality stay in the research record;
+  the user hears the topic, facts and plain-words answers.
   When a recommended answer holds only unless the request asks
   otherwise, say so in the mark: "(recommended, unless the
   prompt asks for ...)". A decision the request already answers, in
@@ -1191,6 +1448,17 @@ failure, however logical it reads.
 - Two answers giving the same entities, relationships and facts
   under different names are a naming choice, not a decision.
   Check answers against each other, not only against the list.
+- Every final feature has four modeling-choice checks. Read
+  the none reasons as claims a reader can judge, especially
+  when only defined-where candidates were found. Read each
+  candidate against its type: a through answer names a linking
+  entity with facts of its own, a split answer splits across
+  several entities, a child answer lives and dies with its
+  parent, and a template answer names its template entity.
+  Materiality matches its reason: core structure, hard
+  reversal or permissions and reporting at `3`, a conditional
+  entity in one feature at `2`, a field, list or default at
+  `1`. No candidate reopens feature or entity existence.
 - No silently chosen defaults: every default is a recommended
   answer, visible and reversible.
 - The decisions, their order and their recommended answers are the

@@ -1,4 +1,5 @@
-// Synthetic checks for scenario classification in aggregate.ts.
+// Synthetic checks for scenario classification and modeling
+// choices in aggregate.ts.
 // Run: bun scripts/test-aggregate-scenarios.ts
 
 import { mkdtempSync, writeFileSync } from "node:fs";
@@ -7,6 +8,23 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
 type Obj = Record<string, unknown>;
+
+const CHOICE_TYPES = [
+  "direct_or_through",
+  "one_or_split",
+  "child_or_separate",
+  "defined_where",
+];
+const noneChecks = (features: string[]): Obj[] =>
+  features.flatMap((feature) =>
+    CHOICE_TYPES.map((type) => ({
+      feature,
+      type,
+      result: "none",
+      reason: `No genuine ${type} choice in ${feature}.`,
+      candidates: [],
+    })),
+  );
 
 const entity = (name: string, feature: string): Obj => ({
   name,
@@ -142,6 +160,7 @@ const base = (scenario: Obj): Obj => ({
     entity("Core Thing", "Core feature"),
     entity("Wider Thing", "Wider feature"),
   ],
+  modeling_choice_checks: noneChecks(["Core feature", "Wider feature"]),
   memory_vendors: [{ name: "Product A" }, { name: "Product B" }],
   vendor_verification: [
     { name: "Product A", exists: true, url: "https://example.com/a" },
@@ -295,6 +314,9 @@ const subsetBase = (
   features[0].subset_scope = "narrow";
   data.memory_features = [features[0]];
   data.memory_entities = [(data.memory_entities as Obj[])[0]];
+  data.modeling_choice_checks = (
+    data.modeling_choice_checks as Obj[]
+  ).filter((check) => check.feature === "Core feature");
   const process = data.process as Obj;
   const steps = process.steps as Obj[];
   steps[1].records = ["Core Thing"];
@@ -523,6 +545,465 @@ expect(unlabeledResult.status !== 0, "unlabeled JTBD vendor must fail.");
 expect(
   unlabeledResult.stderr.includes("no forced leading-product set"),
   "unlabeled JTBD vendor error must name the rule.",
+);
+
+// Modeling-choice expansion: one candidate of each type in the
+// core feature, explicit none checks in the optional feature,
+// vendor answers by candidate id, and consistency keeping every
+// type even when defining, shared or list-sorted things are
+// involved.
+const candidate = (
+  id: string,
+  topic: string,
+  type: string,
+  entities: string[],
+  materiality: number,
+  answers: Obj[],
+): Obj => ({
+  id,
+  topic,
+  type,
+  feature: "Core feature",
+  entities,
+  materiality,
+  materiality_reason: `Materiality ${materiality} by structure and reversal cost.`,
+  origin: "memory",
+  answers,
+});
+const answer = (
+  is: string,
+  label: string,
+  entities: string[],
+  relationships: string[],
+  conditionalEntities: string[] = [],
+): Obj => ({
+  is,
+  label,
+  changes: `${label} changes the entities and relationships as listed.`,
+  entities,
+  relationships,
+  conditional_entities: conditionalEntities,
+});
+const modelingBase = (): Obj => {
+  const data = base(scenarios.saas_domain);
+  const entities = data.memory_entities as Obj[];
+  entities[1].shared_reference = true;
+  entities[1].owner_domain = "Other domain";
+  entities[1].also_used_by = ["Other domain"];
+  entities.push({
+    name: "Core Stage",
+    feature: "Core feature",
+    size: "up_to_20",
+    fields: "name_only",
+    common_fields: [],
+    added_by: "admin",
+    shared_reference: false,
+    owner_domain: null,
+    also_used_by: [],
+  });
+  const candidates: Record<string, Obj> = {
+    direct_or_through: candidate(
+      "core-link",
+      "Core link",
+      "direct_or_through",
+      ["Core Thing", "Wider Thing"],
+      3,
+      [
+        answer(
+          "direct",
+          "Core Thing links directly to Wider Thing",
+          ["Core Thing", "Wider Thing"],
+          ["Core Thing links directly to Wider Thing"],
+        ),
+        answer(
+          "through",
+          "Core Thing links through Core Link",
+          ["Core Thing", "Wider Thing", "Core Link"],
+          [
+            "Core Thing links to Core Link",
+            "Core Link links to Wider Thing",
+          ],
+          ["Core Link"],
+        ),
+      ],
+    ),
+    one_or_split: candidate(
+      "core-split",
+      "Core split",
+      "one_or_split",
+      ["Core Thing"],
+      2,
+      [
+        answer(
+          "one",
+          "One Core Thing holds every part",
+          ["Core Thing"],
+          ["Core Thing holds every part"],
+        ),
+        answer(
+          "split",
+          "Core Part is split out of Core Thing",
+          ["Core Thing", "Core Part"],
+          ["Core Thing has many Core Parts"],
+          ["Core Part"],
+        ),
+      ],
+    ),
+    child_or_separate: candidate(
+      "wider-placement",
+      "Wider placement",
+      "child_or_separate",
+      ["Wider Thing", "Core Thing"],
+      3,
+      [
+        answer(
+          "child",
+          "Wider Thing is a child of Core Thing",
+          ["Wider Thing", "Core Thing"],
+          ["Core Thing has many Wider Things"],
+        ),
+        answer(
+          "separate",
+          "Wider Thing stands separate",
+          ["Wider Thing", "Core Thing"],
+          ["Wider Thing links to Core Thing and stands separate"],
+        ),
+      ],
+    ),
+    defined_where: candidate(
+      "core-stages",
+      "Core stages",
+      "defined_where",
+      ["Core Stage", "Core Thing"],
+      1,
+      [
+        answer(
+          "once",
+          "Core stages defined once for everyone",
+          ["Core Stage", "Core Thing"],
+          ["Every Core Thing uses the same Core Stages"],
+        ),
+        answer(
+          "template",
+          "Core stages defined in a template",
+          ["Core Stage", "Core Thing", "Core Stage Template"],
+          ["Core Thing picks a Core Stage Template"],
+          ["Core Stage Template"],
+        ),
+        answer(
+          "each",
+          "Core stages defined for each Core Thing",
+          ["Core Stage", "Core Thing"],
+          ["Each Core Thing defines its own Core Stages"],
+        ),
+      ],
+    ),
+  };
+  data.modeling_choice_checks = (data.modeling_choice_checks as Obj[]).map(
+    (check) =>
+      check.feature === "Core feature"
+        ? {
+            feature: check.feature,
+            type: check.type,
+            result: "candidate_found",
+            candidates: [candidates[check.type as string]],
+          }
+        : check,
+  );
+  (data.memory_vendors as Obj[]).push({ name: "Product C" });
+  (data.vendor_verification as Obj[]).push({
+    name: "Product C",
+    exists: true,
+    url: "https://example.com/c",
+  });
+  (data.vendor_entities as Obj[]).push({
+    vendor: "Product C",
+    url: "https://example.com/c",
+    objects: [
+      { object: "Core Thing", thing: "Core Thing", kind: "entity" },
+      { object: "Wider Thing", thing: "Wider Thing", kind: "entity" },
+    ],
+  });
+  const vendorAnswers = (ways: Record<string, string>): Obj => ({
+    answers: Object.fromEntries(
+      Object.entries(ways).map(([vendor, way]) => [
+        vendor,
+        { way, url: `https://example.com/${vendor.slice(-1).toLowerCase()}` },
+      ]),
+    ),
+  });
+  data.ways = [
+    {
+      candidate: "core-link",
+      ...vendorAnswers({
+        "Product A": "direct",
+        "Product B": "direct",
+        "Product C": "direct",
+      }),
+    },
+    {
+      candidate: "core-split",
+      ...vendorAnswers({ "Product A": "split", "Product B": "one" }),
+    },
+    {
+      candidate: "wider-placement",
+      ...vendorAnswers({ "Product A": "child", "Product B": "none" }),
+    },
+    {
+      candidate: "core-stages",
+      ...vendorAnswers({ "Product A": "template" }),
+    },
+  ];
+  return data;
+};
+
+const modeling = run("modeling-choices", modelingBase());
+expect(modeling.status === 0, `modeling choices failed: ${modeling.stderr}`);
+const modelingParsed = JSON.parse(modeling.stdout) as Obj;
+const modelingQuestions = modelingParsed.questions as Obj[];
+expect(
+  modelingQuestions.map((q) => q.type).sort().join(",") ===
+    "child_or_separate,defined_where,one_or_split",
+  "consistency must not delete child, defined-where or split candidates involving defining, shared or list-sorted things.",
+);
+expect(
+  (modelingParsed.settled_facts as Obj[]).length === 1 &&
+    (modelingParsed.settled_facts as Obj[])[0].candidate === "core-link" &&
+    (modelingParsed.settled_facts as Obj[])[0].is === "direct",
+  "three agreeing vendor answers must settle the direct-or-through candidate.",
+);
+const modelingCompleteness = modelingParsed.completeness as Obj;
+const modelingSummary = modelingCompleteness.modeling_choice_checks as Obj;
+expect(
+  modelingSummary.checks_expected === 8 &&
+    modelingSummary.checks_total === 8 &&
+    modelingSummary.features_checked === 2 &&
+    (modelingSummary.types_found as string[]).join(",") ===
+      CHOICE_TYPES.join(",") &&
+    modelingSummary.candidates_total === 4,
+  "completeness must report every feature check and every choice type found.",
+);
+expect(
+  (modelingSummary.candidates_by_type as Obj).direct_or_through === 1 &&
+    (modelingSummary.candidates_by_materiality as Obj)["3"] === 2 &&
+    (modelingSummary.none_checks as Obj[]).length === 4,
+  "completeness must report candidates by type and materiality and the none checks.",
+);
+const splitQuestion = modelingQuestions.find(
+  (q) => q.candidate === "core-split",
+)!;
+expect(
+  splitQuestion.materiality === 2 &&
+    (splitQuestion.answers as Obj[]).some(
+      (a) =>
+        a.is === "split" &&
+        (a.conditional_entities as string[]).join(",") === "Core Part" &&
+        (a.entities_added as string[]).join(",") === "Core Part",
+    ),
+  "question answers must carry materiality and conditional entities.",
+);
+expect(
+  (modelingParsed.entities_when_recommended as string[]).includes(
+    "Core Stage Template",
+  ) &&
+    !(modelingParsed.entities_when_recommended as string[]).includes(
+      "Core Part",
+    ),
+  "entities when recommended must add the recommended answer's conditional entity and not another answer's.",
+);
+const widerQuestion = modelingQuestions.find(
+  (q) => q.candidate === "wider-placement",
+)!;
+expect(
+  (widerQuestion.vendors_without_this_shape as string[]).join(",") ===
+    "Product B",
+  "a vendor answering none is evidence, not a shape vote.",
+);
+
+const missingChecks = base(scenarios.saas_domain);
+delete missingChecks.modeling_choice_checks;
+const missingChecksResult = run("modeling-missing-section", missingChecks);
+expect(
+  missingChecksResult.status !== 0 &&
+    missingChecksResult.stderr.includes(
+      "written before the modeling-choice expansion are not silently compatible",
+    ),
+  "an old research file without modeling_choice_checks must fail with the named incompatibility.",
+);
+
+const missingOneCheck = base(scenarios.saas_domain);
+missingOneCheck.modeling_choice_checks = (
+  missingOneCheck.modeling_choice_checks as Obj[]
+).filter(
+  (check) =>
+    !(check.feature === "Wider feature" && check.type === "one_or_split"),
+);
+const missingOneCheckResult = run("modeling-missing-check", missingOneCheck);
+expect(
+  missingOneCheckResult.status !== 0 &&
+    missingOneCheckResult.stderr.includes(
+      'has no "one_or_split" check for feature "Wider feature"',
+    ),
+  "every final feature must record all four choice types.",
+);
+
+const noneWithoutReason = base(scenarios.saas_domain);
+delete (noneWithoutReason.modeling_choice_checks as Obj[])[0].reason;
+const noneWithoutReasonResult = run(
+  "modeling-none-without-reason",
+  noneWithoutReason,
+);
+expect(
+  noneWithoutReasonResult.status !== 0 &&
+    noneWithoutReasonResult.stderr.includes('result "none" requires a "reason"'),
+  "an explicit none check must carry a reason.",
+);
+
+const badVocabulary = modelingBase();
+const badCheck = (badVocabulary.modeling_choice_checks as Obj[]).find(
+  (check) => check.type === "direct_or_through",
+)!;
+((badCheck.candidates as Obj[])[0].answers as Obj[])[0].is = "field";
+const badVocabularyResult = run("modeling-bad-vocabulary", badVocabulary);
+expect(
+  badVocabularyResult.status !== 0 &&
+    badVocabularyResult.stderr.includes(
+      '"is" must be one of direct, through for type "direct_or_through"',
+    ),
+  "the old field answer must not enter the new vocabulary.",
+);
+
+const badMateriality = modelingBase();
+const materialityCheck = (
+  badMateriality.modeling_choice_checks as Obj[]
+).find((check) => check.type === "one_or_split")!;
+(materialityCheck.candidates as Obj[])[0].materiality = 4;
+const badMaterialityResult = run("modeling-bad-materiality", badMateriality);
+expect(
+  badMaterialityResult.status !== 0 &&
+    badMaterialityResult.stderr.includes('"materiality" must be 1, 2 or 3'),
+  "materiality outside 1 to 3 must fail.",
+);
+
+const unknownField = modelingBase();
+const unknownFieldCheck = (
+  unknownField.modeling_choice_checks as Obj[]
+).find((check) => check.type === "one_or_split")!;
+(unknownFieldCheck.candidates as Obj[])[0].materialityReason = "Typo field.";
+const unknownFieldResult = run("modeling-unknown-field", unknownField);
+expect(
+  unknownFieldResult.status !== 0 &&
+    unknownFieldResult.stderr.includes('unknown field "materialityReason"'),
+  "unknown candidate fields must fail so schema typos are named.",
+);
+
+const removesDefining = modelingBase();
+const splitCheck = (removesDefining.modeling_choice_checks as Obj[]).find(
+  (check) => check.type === "one_or_split",
+)!;
+const splitAnswers = (splitCheck.candidates as Obj[])[0].answers as Obj[];
+splitAnswers[1].entities = ["Core Part"];
+const removesDefiningResult = run(
+  "modeling-removes-defining",
+  removesDefining,
+);
+expect(
+  removesDefiningResult.status !== 0 &&
+    removesDefiningResult.stderr.includes(
+      "must stay in every answer",
+    ),
+  "an answer removing a defining entity must fail instead of reopening feature existence.",
+);
+
+const unmarkedConditional = modelingBase();
+const throughCheck = (
+  unmarkedConditional.modeling_choice_checks as Obj[]
+).find((check) => check.type === "direct_or_through")!;
+const throughAnswers = (throughCheck.candidates as Obj[])[0]
+  .answers as Obj[];
+throughAnswers[1].conditional_entities = [];
+const unmarkedConditionalResult = run(
+  "modeling-unmarked-conditional",
+  unmarkedConditional,
+);
+expect(
+  unmarkedConditionalResult.status !== 0 &&
+    unmarkedConditionalResult.stderr.includes("conditional_entities"),
+  "a new shape entity must be named conditional.",
+);
+
+const legacyChoices = base(scenarios.saas_domain);
+(legacyChoices.memory_entities as Obj[])[0].choices = [
+  { is: "own", label: "Own entity" },
+  { is: "field", label: "A field" },
+];
+const legacyChoicesResult = run("modeling-legacy-choices", legacyChoices);
+expect(
+  legacyChoicesResult.status !== 0 &&
+    legacyChoicesResult.stderr.includes('per-entity "choices" are removed'),
+  "legacy per-entity choices must fail with the migration error.",
+);
+
+const legacyWays = modelingBase();
+legacyWays.ways = [{ thing: "Core Thing", answers: {} }];
+const legacyWaysResult = run("modeling-legacy-ways", legacyWays);
+expect(
+  legacyWaysResult.status !== 0 &&
+    legacyWaysResult.stderr.includes('"thing" is removed from vendor answers'),
+  "legacy vendor answers by thing must fail with the migration error.",
+);
+
+// An added feature records the same four checks, and a candidate
+// involving its added entity carries reconciliation origin.
+const addedFeatureBase = (): Obj => {
+  const data = base(scenarios.saas_domain);
+  const features = data.memory_features as Obj[];
+  const entities = data.memory_entities as Obj[];
+  const widerFeature = {
+    ...features[1],
+    source: "vendor_page",
+    reason: "Products show wider work as its own job.",
+  };
+  const widerEntity = {
+    ...entities[1],
+    source: "vendor_page",
+    reason: "Products keep Wider Thing as an entity.",
+  };
+  data.memory_features = [features[0]];
+  data.memory_entities = [entities[0]];
+  const reconciliation = data.reconciliation as Obj;
+  reconciliation.additions = {
+    features: [widerFeature],
+    entities: [widerEntity],
+    neighboring_domains: [],
+  };
+  return data;
+};
+const addedFeature = run("modeling-added-feature", addedFeatureBase());
+expect(
+  addedFeature.status === 0,
+  `added feature with all four checks failed: ${addedFeature.stderr}`,
+);
+const addedMissingCheck = addedFeatureBase();
+addedMissingCheck.modeling_choice_checks = (
+  addedMissingCheck.modeling_choice_checks as Obj[]
+).filter(
+  (check) =>
+    !(
+      check.feature === "Wider feature" &&
+      check.type === "child_or_separate"
+    ),
+);
+const addedMissingCheckResult = run(
+  "modeling-added-missing-check",
+  addedMissingCheck,
+);
+expect(
+  addedMissingCheckResult.status !== 0 &&
+    addedMissingCheckResult.stderr.includes(
+      'has no "child_or_separate" check for feature "Wider feature"',
+    ),
+  "an added feature must record all four modeling-choice checks.",
 );
 
 console.log(`Scenario aggregate checks passed: ${checks}`);
