@@ -7,10 +7,6 @@ frozen into playbooks.json. Improvements land here once and
 benefit both. Do not keep a second copy of this process elsewhere;
 link to this file.
 
-On this branch, `scripts/aggregate.ts` replaces
-`scripts/rank-decisions.ts`. The old script stays in the repo for
-comparison; do not run it.
-
 Classify the request first, before process, features or product
 research. One primary scenario controls what product evidence may
 prove and what may be recommended. Secondary flags record overlap.
