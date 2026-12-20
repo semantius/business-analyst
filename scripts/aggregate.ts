@@ -10,7 +10,8 @@
 // optional features. The build creates
 // one Semantius module from the chosen features; the word for
 // that build target is the only place the domain model uses it.
-// A feature without entities does not exist.
+// A feature without entities does not exist. Each feature
+// names its defining entities, without which it does not exist.
 // Research checks the model; it does not discover it from zero
 // each run.
 //
@@ -95,8 +96,13 @@
 // exactly one feature for scope; ownership is separate. The
 // build reuses the existing entity in the instance when present,
 // creates the shared entity when absent, links to it, and never
-// copies list values into this module. No entity-versus-field
-// question is asked for a shared reference entity. Vendor kind
+// copies list values into this module. Consistency step before
+// questions: feature membership, defining entities, bands,
+// shared identity and the request decide which entities exist.
+// Modeling answers that turn an entity into a field, mark,
+// source value or another entity are removed and named, because
+// they duplicate the feature yes or no question. Only shape
+// answers that keep the entity can be asked. Vendor kind
 // contradiction is noted; the shared rule decides. Packaging evidence checks classification claims: an
 // optional feature or neighboring domain is expected sold apart
 // or left out, the core feature is expected included. It never
@@ -107,9 +113,9 @@
 // vendors only.
 //
 // There is no question cap. Completeness comes first, then the
-// optional features yes or no decision, and every open modeling
+// optional features yes or no decision, and every open shape
 // choice. A choice is settled when at least three vendors were
-// checked and every checked vendor agrees.
+// checked on shape and every checked vendor agrees.
 
 import { readFileSync } from "node:fs";
 
@@ -218,12 +224,30 @@ const mainName =
 // knowledge before search. Research checks it later.
 const memoryFeatures = arr("memory_features").map((o, i) => {
   const at = `memory_features entry ${i + 1}`;
+  const name = str(o, "name", at);
+  const namedAt = name ? `${at} ("${name}")` : at;
+  const definingEntities: string[] = [];
+  if (!("defining_entities" in o))
+    err(`${namedAt}: missing "defining_entities".`);
+  else if (!Array.isArray(o.defining_entities) || o.defining_entities.length === 0)
+    err(`${namedAt}: "defining_entities" must name at least one entity.`);
+  else {
+    for (const entity of o.defining_entities) {
+      if (typeof entity === "string" && entity.trim()) {
+        if (definingEntities.some((x) => key(x) === key(entity)))
+          err(`${namedAt}: "defining_entities" lists "${entity.trim()}" twice.`);
+        else definingEntities.push(entity.trim());
+      } else
+        err(`${namedAt}: every "defining_entities" entry must be a non-empty string.`);
+    }
+  }
   return {
-    name: str(o, "name", at),
-    optional: bool(o, "optional", at),
-    job: str(o, "job", at),
-    leaveOut: str(o, "leave_out", at),
-    note: str(o, "note", at, false) || undefined,
+    name,
+    optional: bool(o, "optional", namedAt),
+    job: str(o, "job", namedAt),
+    leaveOut: str(o, "leave_out", namedAt),
+    definingEntities,
+    note: str(o, "note", namedAt, false) || undefined,
   };
 });
 const featureByKey = new Map(memoryFeatures.map((f) => [key(f.name), f]));
@@ -501,6 +525,25 @@ for (const f of memoryFeatures) {
         `A feature without entities does not exist; list its ` +
         `entities in "memory_entities" or drop the feature.`,
     );
+  for (const defining of f.definingEntities) {
+    const entity = memoryEntities.find((e) => key(e.name) === key(defining));
+    if (!entity)
+      err(
+        `memory_features ("${f.name}"): defining entity "${defining}" ` +
+          `is not listed in "memory_entities".`,
+      );
+    else if (key(entity.feature) !== key(f.name))
+      err(
+        `memory_features ("${f.name}"): defining entity "${defining}" ` +
+          `belongs to feature "${entity.feature}", not this feature.`,
+      );
+    else if (memoryBandSortedAs(entity) !== "entity")
+      err(
+        `memory_features ("${f.name}"): defining entity "${defining}" ` +
+          `does not sort as an entity. A defining entity is an entity ` +
+          `whenever its feature is chosen.`,
+      );
+  }
 }
 dupCheck(memoryVendors, "memory_vendors");
 if (memoryVendors.length === 0) err(`"memory_vendors" is empty.`);
@@ -950,6 +993,7 @@ type FeatureInfo = {
   entities: Classified[];
   job: string;
   leaveOut: string;
+  definingEntities: string[];
   lists: Classified[];
   platform: Classified[];
   packagingChecked: number;
@@ -982,6 +1026,7 @@ const featureInfos: FeatureInfo[] = memoryFeatures.map((f) => {
     entities,
     job: f.job,
     leaveOut: f.leaveOut,
+    definingEntities: f.definingEntities,
     lists: inside.filter((t) => t.sortedAs === "list"),
     platform: inside.filter((t) => t.sortedAs === "platform"),
     packagingChecked: checks.length,
@@ -1038,19 +1083,23 @@ const platformWhenRecommended = platform
   .filter((t) => t.inMemory && inRecommendedFeature(t))
   .map((t) => t.name);
 
-// Questions from the fixed choice set memory wrote. Every choice
-// is a question unless settled: at least MIN_AGREE vendors checked
-// and every checked vendor agrees, including agreeing the thing
-// does not exist ("none"). No cap: ranking is presentation order
-// only, main first, then disagreement, then coverage. Majority of
-// page-confirmed vendor answers is recommended. Even split: most
-// flexible choice for the main thing, fewest entities for the
-// rest, usual choice first when still tied. With no vendor
-// answers at all, the usual choice memory wrote first is
-// recommended and the question is still asked, named in
-// completeness as unchecked. Entity counts per choice are
-// computed: field and with need none, own, once and each need
-// the thing, template needs a template and the thing.
+// Consistency step before questions. The feature model and the
+// band and shared rules already decide which entities exist:
+// core entities always, optional feature entities when that
+// feature is chosen, defining entities whenever their feature
+// exists, shared entities by identity, lists and platform
+// labels by sorting. A modeling choice may only decide shape
+// inside that model. An answer that turns an entity into a
+// field, a mark, a source value or the same entity as another
+// thing reopens existence and duplicates the feature yes or no
+// question in weaker form, so it is removed and named. Vendor
+// answers using a removed way are evidence that vendor lacks
+// the feature or entity, not votes on shape. Genuine shape
+// answers that keep the entity, such as defined once, in
+// templates or separately each time, remain questions unless
+// settled: at least MIN_AGREE vendors checked on shape and
+// every checked vendor agrees. No cap: ranking is presentation
+// order only, main first, then disagreement, then coverage.
 const choiceEntities = (thing: string, c: Choice): string[] => {
   switch (c.is) {
     case "field":
@@ -1066,23 +1115,27 @@ const thingByKey = new Map(classified.map((t) => [key(t.name), t]));
 const answersByThing = new Map(
   waysSection.map((w) => [key(w.thing), w.answers]),
 );
-// Choices on a list or platform label are never asked: sorting
-// settled what they are, and a platform label is built as a
-// small name-only entity without a decision. They are named, not
-// silently dropped. A request-named thing sorts as entity, so
-// its choices are asked. A shared reference entity gets no
-// entity-versus-field question: shared identity already settled
-// that it is an entity other domains link to. Defined-where
-// choices on a shared entity can still be asked.
+const definingEntityKeys = new Set(
+  memoryFeatures.flatMap((f) => f.definingEntities.map((name) => key(name))),
+);
 const choicesNotAsked: string[] = [];
 const choicesNotAskedSharedReference: string[] = [];
+const choicesNotAskedFeatureExistence: string[] = [];
+const choicesNotAskedEntityExistence: string[] = [];
+const removedChoiceAnswers: {
+  thing: string;
+  feature: string | null;
+  answer: string;
+  is: string;
+  decided_by: string;
+}[] = [];
 type Question = {
   thing: Classified;
   choices: Choice[];
   votes: Map<string, string[]>;
   noneVendors: string[];
   checked: number;
-  best: Choice | null;
+  best: Choice;
   tie: boolean;
   settled: boolean;
   settledWay: string | null;
@@ -1090,58 +1143,75 @@ type Question = {
 };
 const questionsAll: Question[] = [];
 for (const thing of classified.filter((t) => t.choices.length > 0)) {
-  if (
-    thing.sharedReference &&
-    thing.choices.some((c) => c.is === "field" || c.is === "with")
-  ) {
-    choicesNotAskedSharedReference.push(thing.name);
-    continue;
-  }
   if (thing.sortedAs === "list" || thing.sortedAs === "platform") {
     choicesNotAsked.push(thing.name);
     continue;
   }
-  const answers = answersByThing.get(key(thing.name)) ?? [];
-  const votes = new Map<string, string[]>(
-    thing.choices.map((c) => [c.is, []]),
+  const defining = definingEntityKeys.has(key(thing.name));
+  const removed = thing.choices.filter(
+    (c) => c.is === "field" || c.is === "with",
   );
+  const choices = thing.choices.filter(
+    (c) => c.is !== "field" && c.is !== "with",
+  );
+  const decidedBy = defining
+    ? "feature_existence"
+    : thing.sharedReference
+      ? "shared_reference_rule"
+      : thing.requestNamed
+        ? "request"
+        : "band_and_feature_rule";
+  for (const c of removed)
+    removedChoiceAnswers.push({
+      thing: thing.name,
+      feature: thing.feature,
+      answer: c.label,
+      is: c.is,
+      decided_by: decidedBy,
+    });
+  if (choices.length < 2) {
+    if (removed.length > 0) {
+      if (defining) choicesNotAskedFeatureExistence.push(thing.name);
+      else if (thing.sharedReference)
+        choicesNotAskedSharedReference.push(thing.name);
+      else choicesNotAskedEntityExistence.push(thing.name);
+    }
+    continue;
+  }
+  const answers = answersByThing.get(key(thing.name)) ?? [];
+  const votes = new Map<string, string[]>(choices.map((c) => [c.is, []]));
   const noneVendors: string[] = [];
   for (const a of answers) {
-    if (a.way === "none") noneVendors.push(a.vendor);
+    if (a.way === "none" || a.way === "field" || a.way === "with")
+      noneVendors.push(a.vendor);
     else votes.get(a.way)?.push(a.vendor);
   }
-  const checked = answers.length;
-  const counts = [
-    ...thing.choices.map((c) => votes.get(c.is)!.length),
-    noneVendors.length,
-  ];
+  const checked = choices.reduce(
+    (sum, c) => sum + votes.get(c.is)!.length,
+    0,
+  );
+  const counts = choices.map((c) => votes.get(c.is)!.length);
   const top = Math.max(0, ...counts);
-  const leaders = thing.choices.filter(
+  const leaders = choices.filter(
     (c) => votes.get(c.is)!.length === top && top > 0,
   );
-  const noneLeads = top > 0 && noneVendors.length === top;
-  const tie = top > 0 && leaders.length + (noneLeads ? 1 : 0) > 1;
+  const tie = top > 0 && leaders.length > 1;
   const isMain = mainName !== undefined && key(thing.name) === key(mainName);
-  let best: Choice | null;
-  if (checked === 0) best = thing.choices[0];
-  else if (noneLeads && leaders.length === 0) best = null;
-  else
-    best = [...leaders].sort((a, b) =>
-      isMain
-        ? WAYS.indexOf(a.is) - WAYS.indexOf(b.is)
-        : choiceEntities(thing.name, a).length -
-            choiceEntities(thing.name, b).length ||
-          thing.choices.indexOf(a) - thing.choices.indexOf(b),
-    )[0];
+  const best =
+    checked === 0
+      ? choices[0]
+      : [...leaders].sort((a, b) =>
+          isMain
+            ? WAYS.indexOf(a.is) - WAYS.indexOf(b.is)
+            : choiceEntities(thing.name, a).length -
+                choiceEntities(thing.name, b).length ||
+              choices.indexOf(a) - choices.indexOf(b),
+        )[0];
   const settledWay =
-    checked >= MIN_AGREE && top === checked
-      ? noneLeads
-        ? "none"
-        : leaders[0].is
-      : null;
+    checked >= MIN_AGREE && top === checked ? leaders[0].is : null;
   questionsAll.push({
     thing,
-    choices: thing.choices,
+    choices,
     votes,
     noneVendors,
     checked,
@@ -1168,13 +1238,10 @@ const asked = questionsAll
 const questionOut = (q: Question) => ({
   about: q.thing.name,
   feature: q.thing.feature,
-  recommended: q.best ? q.best.label : "No such thing in the chosen features",
+  recommended: q.best.label,
   evenly_split: q.tie,
   vendors_checked: q.checked,
-  answers: [
-    ...(q.best ? [q.best] : []),
-    ...q.choices.filter((c) => c !== q.best),
-  ].map((c) => ({
+  answers: [q.best, ...q.choices.filter((c) => c !== q.best)].map((c) => ({
     answer: c.label,
     is: c.is,
     ...(c.with ? { with: c.with } : {}),
@@ -1183,8 +1250,7 @@ const questionOut = (q: Question) => ({
   })),
   ...(q.noneVendors.length
     ? {
-        vendors_without_it: q.noneVendors,
-        none_recommended: q.best === null,
+        vendors_without_the_entity: q.noneVendors,
       }
     : {}),
 });
@@ -1356,6 +1422,7 @@ const featureOut = (f: FeatureInfo) => ({
   core_feature: !f.optional,
   job: f.job,
   leave_out: f.leaveOut,
+  defining_entities: f.definingEntities,
   ...(f.note ? { note: f.note } : {}),
   recommended: f.recommended,
   request_named: f.namedDirectly,
@@ -1475,7 +1542,9 @@ const completeness = {
   choices_total:
     questionsAll.length +
     choicesNotAsked.length +
-    choicesNotAskedSharedReference.length,
+    choicesNotAskedSharedReference.length +
+    choicesNotAskedFeatureExistence.length +
+    choicesNotAskedEntityExistence.length,
   choices_settled: questionsAll.filter((q) => q.settled).length,
   choices_open: asked.length,
   choices_zero_vendor_answers: questionsAll
@@ -1486,6 +1555,13 @@ const completeness = {
   choices_not_asked_shared_reference: [
     ...choicesNotAskedSharedReference,
   ].sort(),
+  choices_not_asked_feature_existence: [
+    ...choicesNotAskedFeatureExistence,
+  ].sort(),
+  choices_not_asked_entity_existence: [
+    ...choicesNotAskedEntityExistence,
+  ].sort(),
+  removed_choice_answers: removedChoiceAnswers,
   packaging_claims_unchecked: featureClaims
     .filter((c) => c.checked === 0)
     .map((c) => c.feature),
@@ -1536,15 +1612,10 @@ console.log(
         .map((q) => ({
           about: q.thing.name,
           feature: q.thing.feature,
-          fact: q.best
-            ? q.best.label
-            : "No such thing in the chosen features",
+          fact: q.best.label,
           is: q.settledWay,
           vendors_checked: q.checked,
-          vendors:
-            q.settledWay === "none"
-              ? q.noneVendors
-              : q.votes.get(q.settledWay!)!,
+          vendors: q.votes.get(q.settledWay!)!,
         })),
       dropped_singletons: droppedSingletons.map((t) => ({
         name: t.name,
@@ -1576,8 +1647,8 @@ console.log(
       })),
       variance: {
         contradiction_rule:
-          "Boundary classification, feature membership, the " +
-          "shared reference rule and the band rule decide; vendor " +
+          "Boundary classification, feature membership, defining " +
+          "entities, the shared reference rule and the band rule decide; vendor " +
           "contradiction is noted only, unless the request names " +
           "the thing, then the request wins over the band sort.",
         memory_only: classified
@@ -1609,6 +1680,13 @@ console.log(
         choices_not_asked_shared_reference: [
           ...choicesNotAskedSharedReference,
         ].sort(),
+        choices_not_asked_feature_existence: [
+          ...choicesNotAskedFeatureExistence,
+        ].sort(),
+        choices_not_asked_entity_existence: [
+          ...choicesNotAskedEntityExistence,
+        ].sort(),
+        removed_choice_answers: removedChoiceAnswers,
       },
       warnings,
     },

@@ -122,7 +122,9 @@ other question tool or picker your agent has is fine to use.
    that uses them. If the request names a neighboring domain,
    scope expands to a separate domain model for it. No
    optional mark per entity: optional means the feature is
-   optional. Fixed bands, shared-use and ownership check for
+   optional. Each feature names its defining entities, the
+   entities without which it does not exist. Fixed bands,
+   shared-use and ownership check for
    every thing, and the fixed set of modeling choices. Shared
    means same entity identity and same kind reused across
    domains, owner maintains it, changes propagate. Not shared
@@ -135,7 +137,10 @@ other question tool or picker your agent has is fine to use.
    vendor, packaging verification per feature and neighboring
    domain, vendor answers for the choices, and
    `scripts/aggregate.ts` combines them by fixed rules, with
-   completeness first and no question cap. Draft and review
+   completeness first and no question cap. Its consistency
+   step removes modeling answers that reopen feature or entity
+   existence: Talent pool or a mark and Agency or a source
+   value duplicate the feature yes or no question. Draft and review
    rules live there, in one place. Intake specifics the
    reference does not carry: products the user named in step 2 are
    in the research set, and the outcome the user named is the goal
@@ -163,7 +168,8 @@ other question tool or picker your agent has is fine to use.
    variance lines, in plain words, one line each when there are
    any: things only products have that memory never named,
    things only memory named and no product read found, choices
-   no product page checked, choices not asked because shared,
+   no product page checked, choices not asked because they
+   reopen feature or entity existence, choices not asked because shared,
    packaging claims nobody checked per feature and neighboring
    domain, classification claims the check contradicted, and
    things products keep differently from the bands, lists or
@@ -193,8 +199,9 @@ other question tool or picker your agent has is fine to use.
    they were named in the overview with their handoffs. No
    optional entities questions: optional means the feature is
    optional, and core feature entities are always built. No
-   entity-versus-field question for a shared reference entity.
-   Then every open modeling choice. The
+   entity-versus-field question for a defining entity, a
+   shared reference entity, or any entity already decided by
+   feature, bands or request. Then every open shape choice. The
    aggregate `question_count` is the count before any answer, with
    `question_breakdown` beside it; decisions inside a feature
    the user does not choose are skipped and the count drops.
