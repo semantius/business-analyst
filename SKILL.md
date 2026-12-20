@@ -72,7 +72,10 @@ other question tool or picker your agent has is fine to use.
    slug, and which products to model it on. Ask only what the
    request leaves open. Do not turn intake into a long
    interview, and do not re-ask process facts the request
-   already states:
+   already states. When intake holds more than one question,
+   label each question on its own line, Scope, Products, or
+   Ownership, so the user can answer by label. Never run two
+   questions together unlabeled:
    - **Scenario first.** Classify one primary scenario before
      products: `cross_domain` when the user's process crosses
      known SaaS categories, `saas_domain` when the request asks
@@ -139,6 +142,29 @@ other question tool or picker your agent has is fine to use.
 
    Reply with product names, or "go" to start. You can also change
    the name or add anything that's missing.
+   ```
+
+   Shape, when scope and products are both open:
+
+   ```
+   I'll build a **Recruitment** module (`recruitment`) to track job
+   applicants and plan interviews.
+
+   Scope: by "track applicants and plan interviews" you might mean
+   the narrow job: keep applicants for your jobs, where they came
+   from, their stage, and interview plans, replacing a spreadsheet
+   or Airtable list. Or you might mean the full recruitment domain
+   (an applicant tracking system): also job postings, sourcing,
+   screening, offers, and reporting. Should we build narrow only,
+   the full domain, or selected parts of the wider domain?
+
+   Products: should it be modeled on a product you know, such as
+   Greenhouse, Lever or Workable? If not, I'll pick the leading
+   ones.
+
+   Reply with scope and product names, or "go" for the narrow
+   version with leading products. You can also change the name or
+   add anything that's missing.
    ```
 
    When nothing is open, drop the question and close with: Reply
