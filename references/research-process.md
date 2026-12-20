@@ -120,8 +120,12 @@ before writing entities or questions:
 
 **`memory_features`** holds the core and optional features.
 Each entry: `name`, `optional`, `job` saying in plain words
-what work the feature does, and `leave_out` saying what
-happens when it is left out whole, the leave-out test. The
+what work the feature does, `leave_out` saying what
+happens when it is left out whole, the leave-out test, and
+`defining_entities`, the entities without which the feature
+does not exist. Talent pools defines Talent pool. Agency
+management defines Agency. Every defining entity must belong
+to that feature and sort as an entity. The
 core feature is `optional` false. Optional features are
 `optional` true. A feature that cannot be left out whole is
 not optional. A name with one entity and no own job is not a
@@ -272,7 +276,21 @@ links to it, and never copies list values into this module.
 Do not write an entity-versus-field choice for a shared
 reference entity. Shared identity already settled that it is
 an entity. The aggregate names any such choice as not asked
-because shared and does not count it.
+because shared and does not count it. The same consistency
+rule covers every entity: feature membership, defining
+entities, bands, shared identity and the request already
+decide which entities exist. A modeling choice may only
+decide shape inside that model. An answer that turns an
+entity into a field, a mark, a source value or the same
+entity as another thing duplicates the feature yes or no
+question in weaker form. Talent pool entity or a mark on
+Candidate is not a modeling choice: no talent pools means no
+question, talent pools means Talent pool is an entity. Agency
+entity or only a source value is the same: no agency
+management means source value in core, agency management
+means Agency is an entity. The aggregate removes such answers
+and names them; vendor answers using them are evidence that
+vendor lacks the feature or entity, not votes on shape.
 
 Each entry may also carry `choices`: the fixed set of modeling
 choices for that thing, from domain knowledge, usual way
@@ -294,8 +312,10 @@ The `is` vocabulary:
 `once`, `template` and `each` are for what is set up first and
 then used many times, such as stages or scoring criteria.
 Write choices for every thing where the choice is real domain
-knowledge. The set is fixed here; research only answers it.
-A thing with no genuine choice carries none.
+knowledge and every answer keeps the entity. Defined once,
+in templates or separately each time is the usual shape
+choice. The set is fixed here; research only answers it.
+A thing with no genuine shape choice carries none.
 
 **`memory_vendors`**: five to six leading products for the
 domain, from the market segment the request names; when it names
@@ -427,7 +447,9 @@ and refuses a broken file. Then it aggregates by fixed rules:
   memory things with zero vendor coverage, choices with zero
   vendor answers, choices not asked because they sit on a list
   or platform label, choices not asked because the thing is a
-  shared reference entity, and packaging claims nobody checked,
+  shared reference entity, choices not asked because they
+  reopen feature or entity existence, removed choice answers
+  with what decided them, and packaging claims nobody checked,
   per feature and neighboring domain. Read this before questions.
   A model that is not complete is not ready to ask about.
 - Sorting, memory things, by the band rule: list when size is
@@ -449,7 +471,7 @@ and refuses a broken file. Then it aggregates by fixed rules:
   candidates named in completeness, dropped singletons below
   20% coverage, named either way.
 - `features`: each feature with `optional`, `job`,
-  `leave_out`, `recommended`, coverage, its entities, its
+  `leave_out`, `defining_entities`, `recommended`, coverage, its entities, its
   shared reference entities, its lists, its platform labels,
   counts, and its packaging status. Feature coverage is the highest coverage among its
   entities. An optional feature is recommended when the
@@ -483,32 +505,38 @@ and refuses a broken file. Then it aggregates by fixed rules:
   asked about.
 - `optional_features`: the optional features for the yes or no
   decision, each with the entities and lists it holds.
-- `questions`: every choice from the fixed memory set that is
-  not settled, no cap, nothing past a limit. Ranking is
+- `questions`: every genuine shape choice from the fixed
+  memory set that is not settled, after the consistency step
+  removes answers that reopen feature or entity existence.
+  No cap, nothing past a limit. Ranking is
   presentation order only: main thing first, then disagreement,
   then coverage. Recommended is what most checked vendors do,
-  by confirmed votes, including most vendors having no such
-  thing. Even split: the most flexible choice for the main
+  by confirmed shape votes. Vendors without the entity are
+  named as evidence, never recommended as no such thing.
+  Even split: the most flexible choice for the main
   thing, the fewest entities for the rest. A choice with zero
   vendor answers is still asked, usual choice recommended, and
 - Decisions and counts: one optional features yes or no
   decision when optional features exist, then every open
   modeling choice. Neighboring domains count no question. No
   optional entities questions. No entity-versus-field question
-  for a shared reference entity; any such choice is named in
-  `choices_not_asked_shared_reference` and not counted.
+  for a defining entity, a shared reference entity, or any
+  entity the bands, feature or request already decided; such
+  choices are named in `choices_not_asked_feature_existence`,
+  `choices_not_asked_shared_reference` or
+  `choices_not_asked_entity_existence` and not counted.
   `question_count` is that count before any answer; modeling
   choices inside a feature the user does not choose are
   skipped and the count drops.
   `question_count_when_recommended` is the same
   arithmetic on the recommended path, and `question_breakdown`
   shows both. Counts are reported, never capped.
-- `settled_facts`: at least three vendors checked and every
-  checked vendor agrees, including agreeing the thing does not
-  exist. Not asked, shown in the overview as settled.
+- `settled_facts`: at least three vendors checked on shape
+  and every checked vendor agrees. Vendors without the entity
+  do not settle shape. Not asked, shown in the overview as settled.
 - `variance`: where the sources disagree, with the contradiction
   rule stated: boundary classification, feature membership,
-  the shared reference rule and the band rule decide, vendor
+  defining entities, the shared reference rule and the band rule decide, vendor
   contradiction is noted only, unless the request names the
   thing. Memory-only things,
   vendor-only things, `feature_claims` with `feature_confirmed`
