@@ -74,37 +74,55 @@ are kept, `use-semantius` decides those.
     {
       "name": "Core", "core": true,
       "entities": [
-        { "name": "Account", "type": "record" },
-        { "name": "Contact", "type": "record" },
-        { "name": "Deal", "type": "record" },
-        { "name": "Sales stage", "type": "record", "setup": true, "template_name": "Pipeline", "ways": ["once", "template"] },
-        { "name": "Lost reason", "type": "list" }
+        { "name": "Account", "values": "many", "fields": "more", "added_by": "users" },
+        { "name": "Contact", "values": "many", "fields": "more", "added_by": "users" },
+        { "name": "Deal", "values": "many", "fields": "more", "added_by": "users" },
+        { "name": "Sales stage", "values": "few", "fields": "name", "added_by": "admin", "setup": true, "template_name": "Pipeline", "ways": ["once", "template"] },
+        { "name": "Lost reason", "values": "few", "fields": "name", "added_by": "admin" },
+        { "name": "Territory", "values": "few", "fields": "more", "added_by": "admin" }
       ]
     },
     {
       "name": "Quotes",
       "entities": [
-        { "name": "Quote", "type": "record" },
-        { "name": "Quote line", "type": "record" }
+        { "name": "Quote", "values": "many", "fields": "more", "added_by": "users" },
+        { "name": "Quote line", "values": "many", "fields": "more", "added_by": "users" }
       ]
     },
     {
       "name": "Sales targets",
-      "entities": [{ "name": "Sales target", "type": "record" }]
+      "entities": [{ "name": "Sales target", "values": "many", "fields": "more", "added_by": "users" }]
     }
   ],
   "neighbors": ["Order processing", "Invoicing", "Customer support"]
 }
 ```
 
-For every entity, `type`: `record`, or `list` for a short list of
-values other entities pick from: reasons, sources, categories.
+For every entity, three estimates from what you know. Do not
+decide yourself whether it is an entity or a list: the script sorts
+it from these.
+
+- `values`: how many of them a company has: `few` (up to about 20)
+  or `many`.
+- `fields`: `name` when it is only a name, perhaps with an order or
+  a short description; `more` when it has fields of its own. A
+  department has a manager, a location an address.
+- `added_by`: who adds new ones: `nobody` (they are fixed), `admin`
+  (whoever maintains the system, now and then) or `users` (people
+  during their daily work).
+
+The sort: few values, only a name, added by nobody or an admin is
+a list, built as fixed choices on a field. Many values with only a
+name is a label, an entity with just a name. Everything else is an
+entity. In the example, Lost reason becomes a list and Territory
+an entity.
 
 For core entities also:
 
 - `setup`: true for what is set up first and then used many times:
   stages, scoring criteria, question sets. `template_name` is what
-  a reusable set of them is called.
+  a reusable set of them is called. These are never sorted as a
+  list: how the vendors handle them decides.
 - `ways`: only for the main entity (at least two) and for what the
   request names: the ways systems of this kind really handle it,
   in the words of step 2. They make sure the user is asked about
@@ -135,7 +153,8 @@ one owner, keep both only when their models genuinely differ.
 Then say what each vendor does (`from_knowledge`). Take one vendor
 at a time, from what you know, before any search.
 
-In its `answers`, one word for every core entity:
+In its `answers`, one word for every core entity the script lists.
+It leaves out lists and labels: those are settled by the sort.
 
 | Word | The vendor has it as |
 |---|---|
@@ -164,7 +183,7 @@ not know.
     {
       "name": "Product A",
       "url": "https://...",
-      "answers": { "Account": "own", "Contact": "same as Account", "Deal": "own", "Sales stage": "template", "Lost reason": "field" },
+      "answers": { "Account": "own", "Contact": "same as Account", "Deal": "own", "Sales stage": "template", "Territory": "own" },
       "features": { "Quotes": "addon", "Sales targets": "included" }
     }
   ]
@@ -228,7 +247,9 @@ open only addresses from a search result or from a page you read.
 The script puts it together:
 
 - **The entity list:** the core entities, and the entities of the
-  optional features that are recommended.
+  optional features that are recommended. Lists are not in it:
+  they become fixed choices on a field and are handed over in
+  `lists`.
 - **The optional features:** every one is offered to the user, all
   in one question, with its entities and the vendors that include
   it, sell it separately or lack it. One is recommended when every
@@ -242,8 +263,11 @@ The script puts it together:
 
 It returns `question_count` (the optional features count as one),
 `entities_when_recommended`, `features_question`, `questions`,
-`neighbors`, and for the research notes `kept_as_fields` and
-`past_the_limit`.
+`lists`, `labels`, `neighbors`, and for the research notes
+`kept_as_fields`, `past_the_limit` and
+`lists_that_vendors_keep_as_objects`: lists that two or more
+vendors keep as an object of their own. They are noted, not
+changed.
 
 Take the result as it is: never add, drop or reorder a question,
 and never change a recommendation. When something looks wrong, an

@@ -30,10 +30,22 @@
 //              optional features of this same work that some companies
 //              do without. Every entity is in exactly one feature:
 //     name           one thing, the name people in this work use
-//     type           "record", or "list" (a short list of values other
-//                    records pick from: reasons, sources, categories)
+//     values         how many of them a company has: "few" (up to
+//                    about 20) or "many"
+//     fields         "name" when it is only a name, "more" when it has
+//                    fields of its own
+//     added_by       who adds new ones: "nobody" (they are fixed),
+//                    "admin" (whoever maintains the system, now and
+//                    then) or "users" (people during their daily work)
+//                    The script sorts each one from these three: few,
+//                    only a name, added by nobody or an admin is a
+//                    list (fixed choices on a field); many, only a
+//                    name is a label (an entity with just a name);
+//                    everything else is an entity.
 //     setup          true for what is set up first and then used many
-//                    times: stages, scoring criteria, question sets
+//                    times: stages, scoring criteria, question sets.
+//                    These are never sorted as a list: the vendors'
+//                    ways decide.
 //     template_name  for setup entities: what a reusable set of them
 //                    is called, such as "Pipeline"
 //     ways           only for the main entity (at least two) and for
@@ -80,7 +92,7 @@ const SCOPES = ["once", "template", "each"];
 const STATUS = ["included", "addon", "no", "unsure"];
 const BUCKETS = ["platform", "neighbor", "detail"];
 
-type Entity = { name: string; type: string; setup?: boolean; template_name?: string; ways?: string[] };
+type Entity = { name: string; values: string; fields: string; added_by: string; setup?: boolean; template_name?: string; ways?: string[] };
 type Feature = { name: string; core?: boolean; entities: Entity[] };
 type Check = { answer?: string; url?: string; searched?: string };
 type Vendor = {
@@ -158,36 +170,47 @@ for (const f of all) {
   if (featureNames.has(key(f.name))) errors.push(`${at} is listed twice.`);
   featureNames.add(key(f.name));
   if (!f.core) optionalBy.set(key(f.name), f);
-  if (entitiesOf(f).length === 0) errors.push(`${at}: list its entities, each as { "name", "type" }.`);
+  if (entitiesOf(f).length === 0) errors.push(`${at}: list its entities, each as { "name", "values", "fields", "added_by" }.`);
   for (const e of entitiesOf(f)) {
     const name = typeof e === "string" ? e : e?.name;
     if (typeof e === "string" || !key(name)) {
-      errors.push(`${at}: entity "${name ?? ""}" must be { "name", "type" }, with type record or list.`);
+      errors.push(`${at}: entity "${name ?? ""}" must be { "name", "values", "fields", "added_by" }.`);
       continue;
     }
     if (placed.has(key(name))) errors.push(`"${name}" is in feature "${placed.get(key(name))}" and in "${f.name}". Keep it in one place.`);
     placed.set(key(name), f.name);
     if (multi(name)) errors.push(`"${name}" names more than one thing: make one entry for each.`);
-    if (!["record", "list"].includes(low(e.type))) errors.push(`"${name}": type must be record or list.`);
-    if (e.setup && low(e.type) === "list") errors.push(`"${name}": a list cannot be setup. Make it a record, or drop setup.`);
+    if (!["few", "many"].includes(low(e.values))) errors.push(`"${name}": values must be few or many.`);
+    if (!["name", "more"].includes(low(e.fields))) errors.push(`"${name}": fields must be name or more.`);
+    if (!["nobody", "admin", "users"].includes(low(e.added_by))) errors.push(`"${name}": added_by must be nobody, admin or users.`);
     if (f.core) coreBy.set(key(name), e);
     else featureOf.set(key(name), f);
   }
 }
 const find = (name: unknown): Entity | undefined => coreBy.get(key(name));
-const isList = (e: Entity): boolean => low(e.type) === "list";
+// The fixed sort. Few values, only a name, and nobody or an admin adds
+// to them: a list, built as fixed choices on a field. Many values with
+// only a name: a label, an entity with just a name. Everything else is
+// an entity. What is set up first and reused is never a list here.
+const kind = (e: Entity): string => {
+  if (e.setup || low(e.fields) !== "name") return "entity";
+  if (low(e.values) === "many") return "label";
+  return low(e.added_by) === "users" ? "entity" : "list";
+};
+// Only entities are asked about: how each vendor handles them.
+const asks = (e: Entity): boolean => kind(e) === "entity";
 const parse = (value: unknown): Parsed | undefined => {
   const v = low(value);
   const same = v.match(/^same as (.+)$/);
   if (same) return { is: "with", with: same[1] };
   return ["own", "field", ...SCOPES, "no", "unsure"].includes(v) ? { is: v } : undefined;
 };
-const words = (e: Entity): string[] => (e.setup ? [...SCOPES, "field"] : isList(e) ? ["own", "field"] : ["own", "field", "same as <core entity>"]);
+const words = (e: Entity): string[] => (e.setup ? [...SCOPES, "field"] : ["own", "field", "same as <core entity>"]);
 const fits = (e: Entity, p: Parsed | undefined, any: boolean): boolean => {
   if (!p) return false;
   if (["no", "unsure"].includes(p.is)) return any;
   if (e.setup) return [...SCOPES, "field"].includes(p.is);
-  if (p.is === "with") return !isList(e) && !!find(p.with) && key(p.with) !== key(e.name);
+  if (p.is === "with") return !!find(p.with) && asks(find(p.with)!) && key(p.with) !== key(e.name);
   return ["own", "field"].includes(p.is);
 };
 for (const e of core) {
@@ -197,6 +220,7 @@ for (const e of core) {
 }
 const main = find(data.main);
 if (!main) errors.push(`main: "${data.main ?? ""}" is not in core. Name the core entity the user's goal turns on.`);
+else if (!asks(main)) errors.push(`"${main.name}" is the main entity, but its values, fields and added_by make it a ${kind(main)}. Correct them, or mark it setup when it is set up first and then reused.`);
 else if (new Set((main.ways ?? []).map(low)).size < 2) {
   errors.push(`"${main.name}" is the main entity: list in "ways" at least two ways systems of this kind handle it, from ${words(main).join(", ")}.`);
 }
@@ -239,7 +263,7 @@ const entry = <T>(map: Record<string, T> | undefined, name: string): T | undefin
 const unanswered = vendors
   .map((v) => ({
     vendor: v.name,
-    core: core.filter((e) => !low(entry(v.answers, e.name))).map((e) => e.name),
+    core: core.filter((e) => asks(e) && !low(entry(v.answers, e.name))).map((e) => e.name),
     features: features.filter((p) => !low(entry(v.features, p.name))).map((p) => p.name),
   }))
   .filter((x) => x.core.length + x.features.length > 0);
@@ -259,6 +283,7 @@ if (unanswered.length > 0) {
     },
     setup_entities_take: [...SCOPES, "field", "no", "unsure"],
     setup_entities: core.filter((e) => e.setup).map((e) => e.name),
+    not_asked_lists_and_labels: core.filter((e) => !asks(e)).map((e) => e.name),
     the_others_take: ["own", "field", "same as <core entity>", "no", "unsure"],
     words_for_features: {
       included: "in the basic product",
@@ -274,7 +299,7 @@ for (const v of vendors) {
   for (const [n, value] of Object.entries(v.answers ?? {})) {
     const e = find(n);
     if (!e) errors.push(`${v.name}: answers names "${n}", which is not in core.`);
-    else if (!fits(e, parse(value), true)) errors.push(`${v.name}, "${n}": "${value}" must be one of ${[...words(e), "no", "unsure"].join(", ")}.`);
+    else if (asks(e) && !fits(e, parse(value), true)) errors.push(`${v.name}, "${n}": "${value}" must be one of ${[...words(e), "no", "unsure"].join(", ")}.`);
   }
   for (const [n, value] of Object.entries(v.features ?? {})) {
     if (!optionalBy.has(key(n))) errors.push(`${v.name}: features names "${n}", which is not an optional feature.`);
@@ -363,7 +388,7 @@ const makeWay = (e: Entity, p: Parsed): Way => {
   return { is: p.is, ...(p.is === "with" ? { with: label(p.with) } : {}), meaning: meaning[p.is], entities: needs[p.is], vendors: [] };
 };
 const N = vendors.length;
-const infos: Info[] = core.map((e, order) => {
+const infos: Info[] = core.filter(asks).map((e, order) => {
   const ways = new Map<string, Way>();
   for (const v of vendors) {
     const p = answer(v, e);
@@ -398,7 +423,7 @@ const decide = (i: Info) => {
 // first, then what the request names, then the closest splits.
 const place = (i: Info): number => (i.e === main ? 0 : named.has(i.e) ? 1 : 2);
 const ranked = infos
-  .filter((i) => i.ways.length > 1 && (!isList(i.e) || named.has(i.e) || i.e === main))
+  .filter((i) => i.ways.length > 1)
   .sort((a, b) => place(a) - place(b) || decide(b).minority - decide(a).minority || a.order - b.order);
 // "A is one entity with B" and "B is one entity with A" are one question.
 const pairs = (i: Info): string[] => i.ways.filter((w) => w.is === "with").map((w) => [key(i.e.name), key(w.with)].sort().join("|"));
@@ -462,7 +487,22 @@ for (const i of infos) {
   else if (best.entities.length === 0) asFields.push(i.e.name);
   else best.entities.forEach(add);
 }
-for (const p of offered) if (recommended(p)) p.entities.forEach((e) => add(e.name));
+// Lists become fixed choices on a field, not entities. A label is an
+// entity with just a name. Core entries keep the order of the work.
+const built = (e: Entity): boolean => kind(e) !== "list";
+for (const e of core) if (kind(e) === "label") add(e.name);
+for (const p of offered) if (recommended(p)) p.entities.filter(built).forEach((e) => add(e.name));
+// Vendors only confirm or contradict the sort: a list that vendors keep
+// as an object of its own is noted, never re-sorted.
+const everything = all.flatMap((f) => entitiesOf(f));
+const sortNotes = everything
+  .filter((e) => kind(e) !== "entity")
+  .map((e) => ({
+    name: e.name,
+    sorted_as: kind(e),
+    vendors_with_an_object: vendors.filter((v) => Object.values(v.objects ?? {}).some((n) => key(n) === key(e.name))).map((v) => v.name),
+  }))
+  .filter((n) => n.sorted_as === "list" && n.vendors_with_an_object.length >= 2);
 const names = (list: Vendor[]): string[] => list.map((v) => v.name);
 
 print({
@@ -472,8 +512,8 @@ print({
   entities_when_recommended: entityList,
   features_question: offered.map((p) => ({
     feature: p.name,
-    entities: p.entities.map((e) => e.name),
-    lists: p.entities.filter((e) => low(e.type) === "list").map((e) => e.name),
+    entities: p.entities.filter(built).map((e) => e.name),
+    lists: p.entities.filter((e) => kind(e) === "list").map((e) => e.name),
     recommended: recommended(p),
     included_in: names(count(p, "included")),
     sold_separately_by: names(count(p, "addon")),
@@ -495,8 +535,11 @@ print({
       })),
     };
   }),
+  lists: core.filter((e) => kind(e) === "list").map((e) => e.name),
+  labels: everything.filter((e) => kind(e) === "label").map((e) => e.name),
   neighbors: data.neighbors ?? [],
   kept_as_fields: asFields,
+  lists_that_vendors_keep_as_objects: sortNotes,
   past_the_limit: choices.slice(room).map((i) => ({ about: i.e.name, answer: decide(i).best!.meaning })),
   warnings,
 });
