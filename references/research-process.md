@@ -37,18 +37,43 @@ vendors. It does not discover the model from zero each run.
 First get the model complete and stable; questions follow from
 it. There is no question cap.
 
+Closure reconciliation before questions: nothing that entered
+the process may disappear unclassified. Record every input
+with its source, the memory model first, then vendor reading,
+then a boundary and handoff walk before, during and after the
+main work, checking external actors, approvals, money and
+compliance. Then classify every leftover: each input, each
+flow, each vendor-only thing, and each vendor object that
+needs an explicit classification. Memory sections are never
+rewritten to hide a miss. A feature, entity or neighboring
+domain found from inputs, vendor pages or flows is added in
+reconciliation with its source and reason, and merges into the
+final model with that provenance showing. Added features are
+always optional. Run the aggregate again until zero
+unclassified remain. Closure catches disappearance. It does
+not by itself catch a wrong semantic classification, so
+neighboring internal, rejected, synonym, detail and boundary
+record classifications carry a structured justification a
+reader can judge.
+
 The result is always the same shape:
 
 - **Completeness**: every candidate job accounted for as a
   core feature, optional feature, or neighboring domain; every
-  memory thing in exactly one feature; shared reference
+  final thing in exactly one feature; shared reference
   entities accounted for with owner and other domains; every
-  feature holding at least one entity; vendor-only candidates
-  and unchecked claims named. The headline, before questions.
+  feature holding at least one entity; inputs, vendor objects,
+  vendor-only things and flows classified with zero
+  unclassified; boundary checks; additions by source; rejected
+  and neighboring internal classifications with reasons;
+  closure contradictions named; unchecked claims named. The
+  headline, before questions.
 - **Features**: each feature with its entities, shared
-  reference entities, lists and platform labels.
+  reference entities, lists and platform labels. Added
+  features show their origin, source and reason.
 - **Neighboring domains**: each with its job, boundary and
-  handoff, and no entities modeled inside it.
+  handoff, and no entities modeled inside it. Added
+  neighboring domains show their origin, source and reason.
 - **Entities**: the entity list of the chosen features, the
   scope when every recommended answer is taken.
 - **Similar products**: the researched products the model follows,
@@ -72,25 +97,43 @@ aggregation: deterministic code, no judgment.
 
 Path order:
 
-1. Domain model from memory, and vendors from memory. Before
-   search. Feature-first discovery: candidate features from
-   domain knowledge first, each a job. Boundary step before
-   entities and questions: classify each candidate as core
-   feature, optional feature inside this domain, or neighboring
-   domain. Then the entities, lists and platform labels inside
-   each feature, fixed bands, shared-use and ownership check
-   for every thing, and the fixed set of modeling choices.
-   Neighboring domains get boundary and handoff, no entities.
+1. Inputs recorded, then domain model from memory, and vendors
+   from memory. Before search. Write `inputs`: every name that
+   entered the process, with its source, such as `request`,
+   `catalog_entity_hint`, `catalog_vendor_hint` or
+   `user_named_product`. A catalog hint is an input even when
+   memory drops it. Feature-first discovery: candidate
+   features from domain knowledge first, each a job. Boundary
+   step before entities and questions: classify each candidate
+   as core feature, optional feature inside this domain, or
+   neighboring domain. Then the entities, lists and platform
+   labels inside each feature, fixed bands, shared-use and
+   ownership check for every thing, and the fixed set of
+   modeling choices. Neighboring domains get boundary and
+   handoff, no entities.
 2. Verify the vendors with search.
 3. For each vendor, build its entities. One vendor at a time,
    isolated: that vendor's pages only.
-4. Verify the packaging claims from memory with search, per
-   feature and neighboring domain. Evidence checks the
-   classification and notes contradictions; it never moves a
-   classification by itself.
-5. Vendor answers for the choices memory already wrote.
-6. Aggregate with `bun scripts/aggregate.ts research.json`.
-7. Draft the entry from the aggregate result, completeness first.
+4. Boundary and handoff walk: write `flows` before, during and
+   after the main work, and `boundary_checks`, one each for
+   external actors, approvals, money and compliance. Who
+   crosses in, who approves, where money facts move, and what
+   compliance record comes back.
+5. Closure reconciliation, before questions. Classify every
+   input, flow, vendor-only thing and vendor object that needs
+   an explicit classification. Additions found from inputs,
+   vendor pages or flows go in `reconciliation` with source
+   and reason; memory sections are never rewritten.
+6. Verify the packaging claims with search, per feature and
+   neighboring domain in the final model, added ones included.
+   Evidence checks the classification and notes contradictions;
+   it never moves a classification by itself.
+7. Vendor answers for the choices the final model already
+   wrote, memory choices and choices on added entities alike.
+8. Aggregate with `bun scripts/aggregate.ts research.json`.
+   Leftovers are errors naming each one. Classify them and run
+   it again until zero unclassified remain.
+9. Draft the entry from the aggregate result, completeness first.
 
 A page that does not load never removes a choice. What official
 pages do not establish is "not established in the pages checked",
@@ -104,6 +147,31 @@ addresses from a search result or from a page you read.
 Write these sections from what you know, before searching
 anything. Search later corrects them in its own sections; it
 never rewrites these.
+
+**`inputs`** first: every name that entered the process, each
+with `name` and `source` as a plain string, such as `request`,
+`catalog_entity_hint`, `catalog_vendor_hint` or
+`user_named_product`. The same name from two sources is two
+inputs. The same name and source twice is an error. Every
+input needs exactly one explicit classification in
+reconciliation, later. A catalog hint memory dropped is still
+an input: Job Requisition as a catalog entity hint cannot
+vanish because the memory model has no requisition entity.
+
+**`flows`** and **`boundary_checks`** come from the boundary
+and handoff walk, after vendor reading and before closure.
+Each flow: `name`, `phase` as `before`, `during` or `after`,
+`kinds` from `handoff`, `external_actor`, `approval`, `money`
+and `compliance`, `from`, `to`, and optional `record` and
+`actor`. At least one flow in each phase, so the walk cannot
+stop at the main job: what happens before it starts, who
+crosses in while it runs, and what is handed off after it
+ends. `boundary_checks` holds exactly one check each for
+`external_actor`, `approval`, `money` and `compliance`, each
+with `result` as `flow_recorded` or `none` and a `reason`.
+`flow_recorded` needs a flow of that kind. `none` needs the
+reason and no flow of that kind. Every flow needs exactly one
+explicit classification in reconciliation.
 
 **Candidate features and boundary step**: write candidate
 features first, from domain knowledge, before any entity. Ask
@@ -145,6 +213,21 @@ that uses them. In an ATS, applicant tracking is core; talent
 pools and agency management can be optional features;
 assessment, background check, sourcing campaign, workforce
 planning and new hire onboarding are neighboring domains.
+Requisitions sit between workforce planning and applicant
+tracking, and the label does not decide the classification.
+Workforce planning plans and budgets headcount. Requisition
+or headcount management authorizes a specific position or
+opening. The ATS fills it. Requisitions may be an optional
+ATS feature in some products and company shapes, when
+requesting and approving an opening is hiring work inside the
+ATS and can be left out whole. They may be a neighboring
+domain of their own, requisition or headcount management,
+when ownership, users, lifecycle and a separate system of
+record sit outside the ATS and only an approved opening
+crosses in. They may be a boundary Opening only in the ATS.
+Classify by ownership, users, lifecycle, separate vendors or
+system of record, and handoff. Do not file requisitions as
+workforce planning internal to make a leftover go away.
 Assessment invitation and result and background check result
 can sit in core as boundary entities. Onboarding plan and
 step do not. If the request names a neighboring domain, scope
@@ -220,8 +303,8 @@ estimates, so a weak model does not wobble on "few" and "many":
   users add during work has to be an entity, even if it is
   small.
 
-The aggregate sorts memory things by a fixed rule over these
-bands (section 6), so list versus entity is decided once, in
+The aggregate sorts final things by a fixed rule over these
+bands (section 7), so list versus entity is decided once, in
 the path that measured stable, not remade per vendor page.
 Bands are defaults the user sees, not silent facts: a specific
 company can differ, and the build hands them over as size,
@@ -367,11 +450,17 @@ none, and `kind`:
 - `detail`: a field, a setting or an action.
 
 An object that fits no memory thing is a vendor-only thing. Map
-it to null and let aggregation name it as a candidate memory
-missed. Do not add it to `memory_entities` or invent a feature
-for it; those sections are what memory said before search, and
-rewriting them hides the disagreement. A candidate reaches the
-build only after a later memory path assigns it a feature.
+it to null. Do not add it to `memory_entities` and do not
+rewrite the memory sections to hide the miss; those sections
+are what memory said before search. Closure reconciliation
+classifies it instead: an added thing or feature in
+`reconciliation` with source and reason when the evidence and
+domain knowledge say it belongs, a synonym, detail, list,
+shared reference, boundary record or neighboring internal
+classification with its justification, or rejected with a
+reason. An unclassified vendor-only thing is an aggregate
+error naming it. It cannot disappear while completeness says
+complete.
 
 For memory things, `kind` is a check, not the sorter. The
 band rule sorts them, and shared identity forces entity.
@@ -380,17 +469,162 @@ aggregate reports both, with who decided. A vendor list or
 platform kind for a shared reference entity is a noted
 contradiction; the shared rule decides.
 Record the kind the vendor page shows, even when it
-disagrees with the bands. Vendor-only things have no
-feature and no bands, so their kind still sorts them for the
-candidate list, and aggregation names them as candidates
-memory missed.
+disagrees with the bands. Platform and detail objects are
+classified by their kind. Entity and list objects mapped to a
+final memory or added thing are classified by that mapping.
+Every other entity or list object needs an explicit
+classification in reconciliation.
 
-## 4. Verify the packaging claims
+## 4. Boundary walk and closure reconciliation
 
-Packaging is checked per feature and neighboring domain only.
-Optional means the feature is optional, so there is no
-packaging claim per thing. For each feature and neighboring
-domain, check with search whether vendors sell it apart,
+After vendor reading, walk the boundary and handoffs before,
+during and after the main work. Write `flows` and
+`boundary_checks` as section 1 describes: external actors who
+cross in, approvals, money facts, and compliance records.
+Then close the process before any question is asked.
+
+Write `reconciliation` with `additions` and `classifications`.
+Additions preserve provenance and never rewrite memory
+sections:
+
+- `additions.features`: same fields as `memory_features`,
+  plus `source` and `reason`. An added feature must be
+  `optional` true, with defining entities. The core feature
+  comes from memory only.
+- `additions.entities`: same fields as `memory_entities`,
+  plus `source` and `reason`, including fixed bands, the
+  shared-use and ownership check, and any `choices`. The
+  `feature` may be a memory feature or an added feature.
+- `additions.neighboring_domains`: same fields as
+  `neighboring_domains`, plus `source` and `reason`, and still
+  no entities modeled inside.
+
+Additions merge into the final model. The aggregate reports
+origin, source and reason on added features, things and
+neighboring domains, and additions by source. Packaging
+verification may check an added feature or neighboring
+domain. Vendor answers may answer choices on an added entity.
+The request may name an added feature, thing or neighboring
+domain, and a request input classified as a synonym counts
+its target as request named.
+
+`classifications` gives every leftover exactly one outcome.
+Each entry: `subject_type` as `input`, `vendor_thing`,
+`vendor_object` or `flow`; `subject`, or a grouped `subjects`
+array; for one vendor object, `vendor` and `object`, or
+subjects as vendor and object pairs; `outcome`; `target` and
+`feature` when the outcome needs them; and `reason`, always.
+Grouping subjects is allowed. Duplicate classification of a
+subject is an error, and duplicate explicit and automatic
+vendor object coverage is an error.
+
+Outcomes: `existing_feature`, `existing_thing`, `synonym`,
+`added_feature`, `added_thing`, `added_neighboring_domain`,
+`shared_reference`, `neighboring_internal`, `boundary_record`,
+`detail`, `platform_label`, `list`, `existing_vendor`,
+`rejected`. Targets are checked against the final model: an
+added feature target must be an added feature, an added
+neighboring domain target must be an added neighboring
+domain, a shared reference target must be a shared reference
+thing, a list target must sort as a list, a boundary record
+target is a final thing and its `feature` field equals that
+thing's feature, a neighboring internal target is a final
+neighboring domain, an existing vendor target is a memory or
+verified vendor, and rejected takes no target. An unknown
+target is an error naming it. A neighboring domain discovered
+from inputs, vendor objects or flows is added the same way as
+a feature or entity: job, boundary, handoff, source and
+reason in additions, then an `added_neighboring_domain`
+classification pointing at it. Packaging verification and
+request-named scope expansion work for added neighboring
+domains the same as memory ones.
+
+Vendor closure: every vendor object is classified. Platform
+and detail objects are classified by kind. Entity and list
+objects mapped to a final memory or added thing are
+classified by that mapping. An entity or list object with
+`thing` null, a thing outside the final model, or a distinct
+vendor-only thing needs an explicit classification. A
+`vendor_thing` classification covers every object mapped to
+that thing. A distinct vendor-only thing needs a
+`vendor_thing` classification, or a `vendor_object`
+classification for every one of its objects. No vendor-only
+leftovers remain in a complete result.
+
+Neighboring internal is not a dumping ground. Closure alone
+catches disappearance, not a wrong semantic classification.
+`neighboring_internal`, `rejected`, `synonym`, `detail` and
+`boundary_record` classifications carry a structured
+`justification`, not only a free reason. The plain exceptions
+are a synonym for a vendor and a rejected vendor hint, which
+could not be a thing or feature. Justification fields:
+`why_not_feature_or_entity` in plain words, `ownership` as
+`inside_this_domain`, `outside_this_domain` or `shared`,
+`separate_vendors_or_system_of_record` named or `none`, and
+`feature_test` with `own_job`, `users`, `lifecycle`,
+`can_leave_out_whole` and `defining_entity_candidate`, each
+named or `none`. Neighboring internal and rejected also need
+`why_not_neighboring_domain`: why the subject is neither a
+feature in this domain nor a neighboring domain of its own.
+Neighboring internal also needs `neighboring_domain`,
+`boundary_record` naming the final thing this domain keeps,
+`handoff` saying what crosses, and ownership outside this
+domain. Boundary record also needs `boundary_record` equal
+to its target and `handoff`.
+
+Judge the feature-versus-neighboring-domain test honestly:
+ownership, users, lifecycle, separate vendors or system of
+record, and handoff. If a subject has its own job, users and
+lifecycle inside this domain, an approval, money or
+compliance record of its own, can be left out whole, and has
+a defining entity candidate, classify it as a candidate
+optional feature first. If its own job, users, lifecycle and
+system of record are outside this domain, with a clear
+handoff in, classify it as an added neighboring domain.
+Neighboring internal fits only when the work, users,
+lifecycle and ownership are inside another named neighboring
+domain and this domain keeps only a boundary or handoff
+record. Requisitions are the standing example, and no single
+answer is forced: workforce planning plans and budgets
+headcount; requisition or headcount management authorizes a
+specific position or opening; the ATS fills it. The options
+are an optional ATS feature, an added neighboring domain for
+requisition or headcount management, a boundary Opening only
+in the ATS, neighboring internal, or rejected. The test
+decides, not the label. A catalog hint or vendor object for
+requisitions cannot vanish. Calling requisitions workforce
+planning internal must name the boundary record, the
+handoff, and why they are neither an ATS feature nor a
+neighboring domain of their own, in the open.
+
+A catalog hint or vendor thing present as an entity or object
+in checked products and classified neighboring internal or
+rejected is a closure contradiction in the aggregate result.
+It is explained only when a boundary record and handoff are
+named. Unexplained, completeness is false and the status is
+not clean. Explained contradictions stay listed, with the
+neighboring internal and rejected classifications, for a
+reader to judge. The script enforces the shape
+deterministically and names every leftover. The agent makes
+the semantic classification. The script cannot prove it true.
+
+Run the aggregate. Unclassified inputs, flows, vendor objects
+and vendor-only things, invalid targets, duplicate
+classifications, rejected without a reason, an added feature
+without defining entities, and an added thing without a
+feature, bands or shared check are errors naming each one.
+Classify, add with provenance, and run it again until zero
+unclassified remain. Questions come after closure, never
+before.
+
+## 5. Verify the packaging claims
+
+Packaging is checked per feature and neighboring domain only,
+in the final model after closure, added features and added
+neighboring domains included. Optional means the feature is
+optional, so there is no packaging claim per thing. For each
+feature and neighboring domain, check with search whether
+vendors sell it apart,
 leave it out, reach it by integration, or include it. Write
 `optional_verification` entries naming exactly one of
 `feature` or `neighboring_domain`, plus `vendor`,
@@ -406,11 +640,12 @@ contradictions; it never moves a classification by itself.
 Whether this user needs the optional feature is still the
 user's decision.
 
-## 5. Vendor answers for the choices
+## 6. Vendor answers for the choices
 
 The `ways` section holds vendor answers only. The choices live
-in `memory_entities`, written before search. One entry per
-thing that carries choices: `thing`, and `answers` per vendor.
+in `memory_entities`, written before search, or on an entity
+added in reconciliation. One entry per thing that carries
+choices: `thing`, and `answers` per vendor.
 An answer: `way`, the `is` of the choice that vendor uses, or
 `none` when the vendor has no such thing, and `url`, the
 official page that shows it. Only page-confirmed answers count.
@@ -418,12 +653,12 @@ What you believe without a page does not enter this section;
 search for the page, once for the way you expect and once for
 the other way, and read it before answering. A vendor with no
 answer is simply absent, and the aggregate counts only
-confirmed votes. An answer naming a choice memory never wrote
-is an error: research checks the model, it does not extend the
-choice set here. A choice nobody checked stays a question, and
+confirmed votes. An answer naming a choice the final model
+never wrote is an error: research checks the model, it does
+not extend the choice set here. A choice nobody checked stays a question, and
 completeness names it as unchecked.
 
-## 6. Aggregate
+## 7. Aggregate
 
 Run `bun scripts/aggregate.ts research.json`, the script from the
 skill's directory. It validates every section, lists all errors
@@ -431,57 +666,85 @@ and refuses a broken file. Then it aggregates by fixed rules:
 
 - Vendors: verified existing only, current names applied.
   Dropped vendors contribute nothing and are named.
-- Things: the union of memory, vendor paths and the request.
+- Things: the union of the final model, vendor paths and the
+  request. The final model is memory plus reconciliation
+  additions, with origin, source and reason on every addition.
   Coverage is the share of verified vendors that keep the thing
-  as an entity or a list.
-- `completeness`, first in the result and the headline: every
-  candidate job accounted for as a core feature, optional
-  feature, or neighboring domain; every memory thing in
-  exactly one feature, accounted count equal to the memory
-  total; shared reference entities named and counted; and
-  every feature holding at least one entity.
-  Neighboring domains hold no entities here. If the request
-  named a neighboring domain, completeness names it and says
-  scope expansion to a separate domain model is required.
-  Plus vendor-only candidates memory missed with coverage,
-  memory things with zero vendor coverage, choices with zero
-  vendor answers, choices not asked because they sit on a list
-  or platform label, choices not asked because the thing is a
-  shared reference entity, choices not asked because they
-  reopen feature or entity existence, removed choice answers
-  with what decided them, and packaging claims nobody checked,
-  per feature and neighboring domain. Read this before questions.
-  A model that is not complete is not ready to ask about.
-- Sorting, memory things, by the band rule: list when size is
+  as an entity or a list. A vendor-only thing classified as an
+  added or existing thing, a synonym, a shared reference, a
+  list or a boundary record counts its vendors as present for
+  the target thing.
+- `completeness`, first in the result and the headline, with
+  `closure` beside it: inputs total, classified and
+  unclassified; vendor objects total, classified and
+  unclassified; vendor-only leftovers and vendor-only things
+  classified with outcome, target and reason; flows total,
+  classified and unclassified; boundary checks; additions
+  counts and additions by source; rejected count and rejected
+  list with reasons; neighboring internal count and list;
+  closure contradictions, explained and unexplained. Then
+  every candidate job accounted for as a core feature,
+  optional feature, or neighboring domain; every final thing
+  in exactly one feature, accounted count equal to the final
+  total, memory accounted beside it; shared reference entities
+  named and counted; and every feature holding at least one
+  entity. Neighboring domains hold no entities here. If the
+  request named a neighboring domain, completeness names it
+  and says scope expansion to a separate domain model is
+  required. Plus things with zero vendor coverage, choices
+  with zero vendor answers, choices not asked because they
+  sit on a list or platform label, choices not asked because
+  the thing is a shared reference entity, choices not asked
+  because they reopen feature or entity existence, removed
+  choice answers with what decided them, and packaging claims
+  nobody checked, per feature and neighboring domain. Read
+  this before questions. Complete is true only with zero
+  leftovers, the existing accounting, and no unexplained
+  closure contradiction. A model that is not complete is not
+  ready to ask about, and a not clean status says so.
+- Sorting, final things, by the band rule: list when size is
   up to 20, fields name only, added by never or admin; platform
   label when more than 20 and name only, the tag case, built as
   a small entity with only a name and never asked about; entity
   otherwise, and anything users add during work is an entity
   even when small. Shared identity forces entity even when
   bands sort list or platform; the band sort is still reported.
-  Vendor-only things keep kind sorting. Lists
+  Classified vendor-only things keep kind sorting in the thing
+  list, with their classification showing. Lists
   and platform labels are separate sections. A thing the
   request names wins over the band sort and is built as an
-  entity in its feature; the band sort is still reported.
+  entity in its feature; the band sort is still reported. A
+  request input classified as a synonym names its target the
+  same way.
 - No boxes. Core feature entities are always built. Optional
-  feature entities are built when that feature is chosen.
-  Sorting runs first: a list or platform label is never an
-  entity, whatever its coverage, unless the request names it.
-  Vendor-only and request-only things belong to no feature:
-  candidates named in completeness, dropped singletons below
-  20% coverage, named either way.
+  feature entities are built when that feature is chosen,
+  added optional features the same as memory ones. Sorting
+  runs first: a list or platform label is never an entity,
+  whatever its coverage, unless the request names it.
+  Vendor-only leftovers and unclassified request-only names
+  are errors, not candidates. There is no coverage threshold
+  that drops a leftover silently.
 - `features`: each feature with `optional`, `job`,
-  `leave_out`, `defining_entities`, `recommended`, coverage, its entities, its
-  shared reference entities, its lists, its platform labels,
-  counts, and its packaging status. Feature coverage is the highest coverage among its
-  entities. An optional feature is recommended when the
-  request names it or a thing in it, or when its coverage is
-  at least 40%.
+  `leave_out`, `defining_entities`, `origin` and, for added
+  features, `source` and `reason`, `recommended`, coverage,
+  its entities, its shared reference entities, its lists, its
+  platform labels, counts, and its packaging status. Feature
+  coverage is the highest coverage among its entities. An
+  optional feature is recommended when the request names it
+  or a thing in it, or when its coverage is at least 40%.
 - `neighboring_domains`: each with `job`, `boundary`,
-  `handoff`, whether the request named it, whether a separate
-  domain model is required, empty entity and list lists, and
-  packaging status. Overview names neighboring domains and
-  handoffs. No question is counted for them.
+  `handoff`, `origin` and, for added neighboring domains,
+  `source` and `reason`, whether the request named it,
+  whether a separate domain model is required, empty entity
+  and list lists, and packaging status. Overview names
+  neighboring domains and handoffs. No question is counted
+  for them.
+- `inputs`, `flows`, `boundary_checks` and `reconciliation`:
+  every input and flow with its classification, the boundary
+  checks with their flows, and additions and classifications
+  with provenance, so a reader can see what entered, where it
+  went, and what was rejected or filed as neighboring
+  internal.
 - `shared_reference_entities`: each shared entity with its
   feature for scope, `owner_domain`, `also_used_by`,
   `sorted_as` and `band_sorted_as`. Build instruction: reuse
@@ -491,11 +754,12 @@ and refuses a broken file. Then it aggregates by fixed rules:
 - Every thing in the result carries `feature`,
   `feature_optional`, `size`, `fields`, `common_fields`,
   `added_by`, `shared_reference`, `owner_domain`,
-  `also_used_by`, `choices`, `sorted_as` and
-  `band_sorted_as`, null feature and bands for vendor-only
-  things. This is the handoff to the build: which feature it
-  belongs to, who owns it, sample volume, first fields, who
-  may add values.
+  `also_used_by`, `choices`, `sorted_as`, `band_sorted_as`,
+  `in_memory`, `in_model`, `origin` and, for added things,
+  `source` and `reason`. A classified vendor-only thing
+  carries its classification. This is the handoff to the
+  build: which feature it belongs to, who owns it, sample
+  volume, first fields, who may add values.
 - `entities_when_recommended`: every entity in the core
   feature and in recommended optional features, request order
   first, then coverage, then name.
@@ -505,9 +769,10 @@ and refuses a broken file. Then it aggregates by fixed rules:
   asked about.
 - `optional_features`: the optional features for the yes or no
   decision, each with the entities and lists it holds.
-- `questions`: every genuine shape choice from the fixed
-  memory set that is not settled, after the consistency step
-  removes answers that reopen feature or entity existence.
+- `questions`: every genuine shape choice from the fixed set
+  on final things, memory and added alike, that is not
+  settled, after the consistency step removes answers that
+  reopen feature or entity existence.
   No cap, nothing past a limit. Ranking is
   presentation order only: main thing first, then disagreement,
   then coverage. Recommended is what most checked vendors do,
@@ -538,14 +803,16 @@ and refuses a broken file. Then it aggregates by fixed rules:
   rule stated: boundary classification, feature membership,
   defining entities, the shared reference rule and the band rule decide, vendor
   contradiction is noted only, unless the request names the
-  thing. Memory-only things,
-  vendor-only things, `feature_claims` with `feature_confirmed`
-  and `feature_contradicted`, and `neighboring_domain_claims`
+  thing. Memory-only things, vendor-only leftovers beside
+  vendor-only things classified, neighboring internal and
+  rejected classifications, closure contradictions,
+  `feature_claims` with `feature_confirmed` and
+  `feature_contradicted`, and `neighboring_domain_claims`
   with confirmed and contradicted lists, from packaging
-  evidence, vendors
-  dropped by verification, mixed kinds, and `kind_confirmed` /
-  `kind_contradicted`: vendor kinds against the band rule, per
-  memory thing, each contradicted entry naming who decided.
+  evidence, vendors dropped by verification, mixed kinds, and
+  `kind_confirmed` / `kind_contradicted`: vendor kinds
+  against the band rule, per final thing, each contradicted
+  entry naming who decided.
   Read this before drafting. It is the research telling
   you where it does not agree with itself.
 
@@ -559,13 +826,21 @@ anything the user reads. Check that a name is a term people
 actually use; an invented compound no vendor uses is a naming
 failure, however logical it reads.
 
-## 7. Draft the entry
+## 8. Draft the entry
 
 - Features, neighboring domains and entities:
   `features_when_recommended`, `neighboring_domains` with
   boundary and handoff, `shared_reference_entities` with owner
   and other domains, and `entities_when_recommended`, the scope
   under recommended answers, with each entity under its feature.
+  Added features, entities and neighboring domains are in the
+  same lists as memory ones, with their origin, source and
+  reason named in the overview: what was found from inputs,
+  vendor pages or flows after the memory model, and why it was
+  added. Rejected leftovers are named with count and reasons
+  in summary. Neighboring internal classifications and closure
+  contradictions are named as judgments a reader can check,
+  not buried in a count.
   Shared reference entities are reused when present in the
   instance, created when absent, and linked, never copied as
   list values. The recommended answer of each decision
@@ -584,10 +859,11 @@ failure, however logical it reads.
   switches on or off, and holds under every answer. Background is
   not a note.
 - Decisions: optional features first as one yes or no
-  decision, which features go into the Semantius module, then
-  all `questions` in the script's order, uncapped.
-  Neighboring domains are named in the overview with their
-  handoffs and count no question. If the request named one,
+  decision, which features go into the Semantius module, added
+  optional features the same as memory ones, then all
+  `questions` in the script's order, uncapped. Neighboring
+  domains are named in the overview with their handoffs and
+  count no question. If the request named one,
   scope expands to a separate domain model for it. No optional
   entities decisions. Completeness gaps are named in the
   draft limits, not hidden by a cap. Numbered questions, lettered answers a, b, c,
@@ -610,8 +886,20 @@ failure, however logical it reads.
   and intake answers must answer decisions cleanly or leave them
   open, never half-answer them.
 
-## 8. Review before approval or asking
+## 9. Review before approval or asking
 
+- Closure is zero unclassified, or the draft is not ready.
+  Read every neighboring internal and rejected classification
+  against its feature-versus-neighboring-domain test:
+  ownership, users, lifecycle, separate vendors or system of
+  record, and handoff. Own job, users and lifecycle inside
+  this domain, able to be left out whole, with a defining
+  entity candidate, is a candidate optional feature. Own job,
+  users, lifecycle and system of record outside is a
+  neighboring domain of its own. Neither is a dumping ground
+  outcome. Read every closure contradiction, explained ones
+  included, and judge whether the named boundary record and
+  handoff really explain it.
 - A note never contradicts its decision and never leaves a choice
   open.
 - An answer never adds an entity duplicating one already listed;
@@ -637,7 +925,7 @@ failure, however logical it reads.
   this research" for what could not be verified. A section called
   "bad things" holding research limits reads as defects to fix.
 
-## 9. Publish or build, then learn
+## 10. Publish or build, then learn
 
 Live path: the short result is shown, the full table offered,
 decisions asked, then built. Playbook path: the entry is
