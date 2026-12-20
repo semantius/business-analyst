@@ -11,12 +11,18 @@ On this branch, `scripts/aggregate.ts` replaces
 `scripts/rank-decisions.ts`. The old script stays in the repo for
 comparison; do not run it.
 
-Features come from domain knowledge and entities come from
-domain knowledge, both written from memory before search.
-Features hold entities and lists. Exactly one feature is the
-core feature, the main job, always built with its entities and
-lists. Optional features are yes or no, each with its entities
-and lists inside. Every entity and list belongs to exactly one
+Candidate features come from domain knowledge and entities come
+from domain knowledge, both written from memory before search.
+Boundary step first: classify each candidate job as the core
+feature, an optional feature inside this domain, or a
+neighboring domain. Features hold entities and lists. Exactly
+one feature is the core feature, the main job, always built
+with its entities and lists. Optional features are yes or no,
+each with its entities and lists inside. Neighboring domains
+are not optional features: name the boundary and handoff, and
+model no entities inside them. Boundary entities and results
+this domain stores belong to the core or optional feature that
+uses them. Every entity and list belongs to exactly one
 feature. There is no optional mark per entity: optional means
 the feature is optional. A feature without entities does not
 exist.
@@ -29,12 +35,15 @@ it. There is no question cap.
 
 The result is always the same shape:
 
-- **Completeness**: every memory thing in exactly one feature,
-  every feature holding at least one entity, with vendor-only
-  candidates and unchecked claims named. The headline, before
-  questions.
+- **Completeness**: every candidate job accounted for as a
+  core feature, optional feature, or neighboring domain; every
+  memory thing in exactly one feature; every feature holding
+  at least one entity; vendor-only candidates and unchecked
+  claims named. The headline, before questions.
 - **Features**: each feature with its entities, lists and
   platform labels.
+- **Neighboring domains**: each with its job, boundary and
+  handoff, and no entities modeled inside it.
 - **Entities**: the entity list of the chosen features, the
   scope when every recommended answer is taken.
 - **Similar products**: the researched products the model follows,
@@ -59,15 +68,21 @@ aggregation: deterministic code, no judgment.
 Path order:
 
 1. Domain model from memory, and vendors from memory. Before
-   search. Feature-first discovery: features from domain
-   knowledge first, each with its job and leave-out test, then
-   the entities, lists and platform labels inside each feature,
-   fixed bands, and the fixed set of modeling choices.
+   search. Feature-first discovery: candidate features from
+   domain knowledge first, each a job. Boundary step before
+   entities and questions: classify each candidate as core
+   feature, optional feature inside this domain, or neighboring
+   domain. Then the entities, lists and platform labels inside
+   each feature, fixed bands, and the fixed set of modeling
+   choices. Neighboring domains get boundary and handoff, no
+   entities.
 2. Verify the vendors with search.
 3. For each vendor, build its entities. One vendor at a time,
    isolated: that vendor's pages only.
 4. Verify the packaging claims from memory with search, per
-   feature.
+   feature and neighboring domain. Evidence checks the
+   classification and notes contradictions; it never moves a
+   classification by itself.
 5. Vendor answers for the choices memory already wrote.
 6. Aggregate with `bun scripts/aggregate.ts research.json`.
 7. Draft the entry from the aggregate result, completeness first.
@@ -85,24 +100,48 @@ Write these sections from what you know, before searching
 anything. Search later corrects them in its own sections; it
 never rewrites these.
 
-**`memory_features`**: write features first, from domain
-knowledge, before any entity. Ask what jobs this domain
-covers. Each job that can be left out whole is an optional
-feature. The one job the request asks for is the core feature,
-`optional` false, always built. Optional features, `optional`
-true, are yes or no. Each entry: `name`, `optional`, `job`
-saying in plain words what work the feature does, and
-`leave_out` saying what happens when it is left out whole, the
-leave-out test. A feature that cannot be left out whole is not
-optional. A name with one entity and no own job is not a
-feature. In an ATS the core feature is applicant tracking.
-Assessment, background check, demographic survey, sourcing
-campaign, new hire onboarding, talent pools and agency
-management are optional features when the domain model holds
-them, each with its own entities. Name features for the
-reader, in words users ask with. A feature is not an entity:
-it exists only through the entities and lists it holds, and
-the aggregate refuses a feature with no entities.
+**Candidate features and boundary step**: write candidate
+features first, from domain knowledge, before any entity. Ask
+what jobs this domain touches. Then classify each candidate
+before writing entities or questions:
+
+- **Core feature**: the one job the request asks for, always
+  built.
+- **Optional feature**: a job inside this domain that can be
+  left out whole, yes or no.
+- **Neighboring domain**: its own job, users, lifecycle,
+  vendors or market, and entities, with a clear handoff from
+  this domain. Sold separately is evidence, not the verdict.
+
+**`memory_features`** holds the core and optional features.
+Each entry: `name`, `optional`, `job` saying in plain words
+what work the feature does, and `leave_out` saying what
+happens when it is left out whole, the leave-out test. The
+core feature is `optional` false. Optional features are
+`optional` true. A feature that cannot be left out whole is
+not optional. A name with one entity and no own job is not a
+feature. Name features for the reader, in words users ask
+with. A feature is not an entity: it exists only through the
+entities and lists it holds, and the aggregate refuses a
+feature with no entities.
+
+**`neighboring_domains`** holds neighboring domains, separate
+from `memory_features`. Each entry: `name`, `job`, `boundary`
+saying where this domain ends, and `handoff` saying what
+crosses the boundary. No entities or lists are modeled inside
+a neighboring domain, and it has no `optional` mark, because
+it is not an optional feature. Boundary entities and results
+this domain stores belong to the core or optional feature
+that uses them. In an ATS, applicant tracking is core; talent
+pools and agency management can be optional features;
+assessment, background check, sourcing campaign, workforce
+planning and new hire onboarding are neighboring domains.
+Assessment invitation and result and background check result
+can sit in core as boundary entities. Onboarding plan and
+step do not. If the request names a neighboring domain, scope
+expands to a separate domain model for it. Do not silently
+absorb it as an optional feature, and count no question for it
+in this domain.
 
 **`memory_entities`**: then, inside each feature, list the
 entities and lists that feature needs, from domain knowledge.
@@ -124,6 +163,8 @@ fields, names of states, and whether old values are kept,
 Each entry: `name`, `feature`, fixed bands, and any
 `choices`. `feature` names the one feature the thing belongs
 to, and the feature must be listed in `memory_features`.
+Naming a neighboring domain there is an error: entities are
+not modeled inside neighboring domains.
 Every entity and list belongs to exactly one feature,
 including lists and platform labels. There is no `optional`
 field on an entity, and the aggregate names it as an error:
@@ -137,17 +178,20 @@ feature holding agency and submission entities. A feature and
 an entity may carry the same name; the fields keep them apart.
 There is no `scope` field either; feature membership replaces
 it, and the aggregate names the old field as an error.
-Packaging evidence in path 4 checks feature claims: an
-optional feature is expected sold apart or left out, the core
-feature is expected included. When vendors contradict the
-sort or a feature claim, feature membership and the band rule
+Packaging evidence in path 4 checks classification claims:
+an optional feature or neighboring domain is expected sold
+apart or left out, the core feature is expected included.
+When vendors contradict the sort or a classification claim,
+boundary classification, feature membership and the band rule
 decide and the contradiction is only noted, unless the
 request names the thing: then the request wins over the band
 sort, and a list or platform label is built as an entity in
 its feature. Otherwise the vendors bring the flipping back
 in. A request that names an optional feature answers the
 optional features decision for it; it does not turn the
-feature into the core feature.
+feature into the core feature. A request that names a
+neighboring domain expands scope to a separate domain model
+for that domain.
 
 Fixed bands say what kind of thing it is, judged for a
 mid-sized organization, before any search. Bands, not free
@@ -205,7 +249,8 @@ partner. Products the user names to model on are always in the
 set. Names only, from memory.
 
 Also write `request`: the request text, and `named`, the
-features and things it names, in the order it names them. And
+features, neighboring domains and things it names, in the
+order it names them. And
 `main`: the one thing the user's goal turns on, the sales
 stages in a CRM, the approval steps in purchasing.
 
@@ -263,19 +308,24 @@ memory missed.
 
 ## 4. Verify the packaging claims
 
-Packaging is checked per feature only. Optional means the
-feature is optional, so there is no packaging claim per thing.
-For each feature, check with search whether vendors sell it
-apart, leave it out, reach it by integration, or include it.
-Write `optional_verification` entries naming `feature`, plus
-`vendor`, `sold_apart_or_left_out`, and `url` of the official
-page that shows it, pricing and packaging pages first. An
-optional feature is expected sold apart or left out; the core
-feature is expected included. Check as many vendors as the
-pages allow; an unchecked claim stays unverified and the
-aggregate says so, per feature. This path verifies packaging
-facts. Whether this user needs the optional feature is still
-the user's decision.
+Packaging is checked per feature and neighboring domain only.
+Optional means the feature is optional, so there is no
+packaging claim per thing. For each feature and neighboring
+domain, check with search whether vendors sell it apart,
+leave it out, reach it by integration, or include it. Write
+`optional_verification` entries naming exactly one of
+`feature` or `neighboring_domain`, plus `vendor`,
+`sold_apart_or_left_out`, and `url` of the official page that
+shows it, pricing and packaging pages first. An optional
+feature or neighboring domain is expected sold apart or left
+out; the core feature is expected included. Check as many
+vendors as the pages allow; an unchecked claim stays
+unverified and the aggregate says so, per feature and
+neighboring domain. This path verifies packaging facts and
+checks the boundary classification. Evidence notes
+contradictions; it never moves a classification by itself.
+Whether this user needs the optional feature is still the
+user's decision.
 
 ## 5. Vendor answers for the choices
 
@@ -306,14 +356,19 @@ and refuses a broken file. Then it aggregates by fixed rules:
   Coverage is the share of verified vendors that keep the thing
   as an entity or a list.
 - `completeness`, first in the result and the headline: every
-  memory thing in exactly one feature, accounted count equal
-  to the memory total, and every feature holding at least one
-  entity. Plus vendor-only candidates memory missed with
-  coverage, memory things with zero vendor coverage, choices
-  with zero vendor answers, choices not asked because they sit
-  on a list or platform label, and packaging claims nobody
-  checked, per feature. Read this before questions. A model
-  that is not complete is not ready to ask about.
+  candidate job accounted for as a core feature, optional
+  feature, or neighboring domain; every memory thing in
+  exactly one feature, accounted count equal to the memory
+  total; and every feature holding at least one entity.
+  Neighboring domains hold no entities here. If the request
+  named a neighboring domain, completeness names it and says
+  scope expansion to a separate domain model is required.
+  Plus vendor-only candidates memory missed with coverage,
+  memory things with zero vendor coverage, choices with zero
+  vendor answers, choices not asked because they sit on a list
+  or platform label, and packaging claims nobody checked, per
+  feature and neighboring domain. Read this before questions.
+  A model that is not complete is not ready to ask about.
 - Sorting, memory things, by the band rule: list when size is
   up to 20, fields name only, added by never or admin; platform
   label when more than 20 and name only, the tag case, built as
@@ -337,6 +392,11 @@ and refuses a broken file. Then it aggregates by fixed rules:
   entities. An optional feature is recommended when the
   request names it or a thing in it, or when its coverage is
   at least 40%.
+- `neighboring_domains`: each with `job`, `boundary`,
+  `handoff`, whether the request named it, whether a separate
+  domain model is required, empty entity and list lists, and
+  packaging status. Overview names neighboring domains and
+  handoffs. No question is counted for them.
 - Every thing in the result carries `feature`,
   `feature_optional`, `size`, `fields`, `common_fields`,
   `added_by`, `choices`, `sorted_as` and `band_sorted_as`,
@@ -362,7 +422,8 @@ and refuses a broken file. Then it aggregates by fixed rules:
   vendor answers is still asked, usual choice recommended, and
 - Decisions and counts: one optional features yes or no
   decision when optional features exist, then every open
-  modeling choice. No optional entities questions.
+  modeling choice. Neighboring domains count no question. No
+  optional entities questions.
   `question_count` is that count before any answer; modeling
   choices inside a feature the user does not choose are
   skipped and the count drops.
@@ -373,11 +434,13 @@ and refuses a broken file. Then it aggregates by fixed rules:
   checked vendor agrees, including agreeing the thing does not
   exist. Not asked, shown in the overview as settled.
 - `variance`: where the sources disagree, with the contradiction
-  rule stated: feature membership and the band rule decide,
-  vendor contradiction is noted only, unless the request names
-  the thing. Memory-only things, vendor-only things,
-  `feature_claims` with `feature_confirmed` and
-  `feature_contradicted` from packaging evidence, vendors
+  rule stated: boundary classification, feature membership and
+  the band rule decide, vendor contradiction is noted only,
+  unless the request names the thing. Memory-only things,
+  vendor-only things, `feature_claims` with `feature_confirmed`
+  and `feature_contradicted`, and `neighboring_domain_claims`
+  with confirmed and contradicted lists, from packaging
+  evidence, vendors
   dropped by verification, mixed kinds, and `kind_confirmed` /
   `kind_contradicted`: vendor kinds against the band rule, per
   memory thing, each contradicted entry naming who decided.
@@ -396,8 +459,10 @@ failure, however logical it reads.
 
 ## 7. Draft the entry
 
-- Features and entities: `features_when_recommended` and
-  `entities_when_recommended`, the scope under recommended
+- Features, neighboring domains and entities:
+  `features_when_recommended`, `neighboring_domains` with
+  boundary and handoff, and `entities_when_recommended`, the
+  scope under recommended
   answers, with each entity under its feature. The recommended answer of each decision
   defines this list; an entity a recommended answer removes is not
   in it, an entity it adds is. Lists are named as lists with
@@ -415,7 +480,10 @@ failure, however logical it reads.
   not a note.
 - Decisions: optional features first as one yes or no
   decision, which features go into the Semantius module, then
-  all `questions` in the script's order, uncapped. No optional
+  all `questions` in the script's order, uncapped.
+  Neighboring domains are named in the overview with their
+  handoffs and count no question. If the request named one,
+  scope expands to a separate domain model for it. No optional
   entities decisions. Completeness gaps are named in the
   draft limits, not hidden by a cap. Numbered questions, lettered answers a, b, c,
   recommended answer first and marked in line. This is the draft's

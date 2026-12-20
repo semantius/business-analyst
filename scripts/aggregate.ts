@@ -5,7 +5,9 @@
 // The domain model is two levels, written from memory before
 // search: features hold entities and lists. Exactly one feature
 // is the core feature, the main job. Optional features are
-// neighboring jobs or optional capabilities. The build creates
+// optional capabilities inside this domain. Neighboring domains
+// are separate domains with a boundary and handoff, not
+// optional features. The build creates
 // one Semantius module from the chosen features; the word for
 // that build target is the only place the domain model uses it.
 // A feature without entities does not exist.
@@ -17,13 +19,17 @@
 //   request               what the user asked, and the things and
 //                         features it names
 //   memory_features       features from memory, before any search
+//   neighboring_domains   candidate jobs classified outside this
+//                         domain, with boundary and handoff; no
+//                         entities are modeled inside them
 //   memory_entities       entities and lists inside those features,
 //                         with fixed bands and modeling choices
 //   memory_vendors        vendors from model memory, before search
 //   vendor_verification   search check: each vendor still exists?
 //   vendor_entities       one entry per vendor, from that vendor's
 //                         own object list or data model page
-//   optional_verification search check of packaging claims, per feature
+//   optional_verification search check of packaging claims, per
+//                         feature or neighboring domain
 //   ways                  vendor answers only, for the choices the
 //                         memory path already wrote
 //
@@ -31,6 +37,22 @@
 // no judgment: same research.json in, same result out. Where the
 // sources disagree, the disagreement is reported in "variance"
 // instead of being blended away.
+//
+// Boundary step before entities and questions: every candidate
+// job from domain knowledge is a core feature, an optional
+// feature inside this domain, or a neighboring domain. A
+// neighboring domain has its own job, users, lifecycle,
+// vendors or market, and entities, with a clear handoff from
+// this domain. Sold separately is evidence, not the verdict.
+// Neighboring domains are not optional features and carry no
+// entities here. Boundary entities and results this domain
+// stores belong to the core or optional feature that uses them.
+// Packaging evidence checks the classification and notes
+// contradictions; it never moves a feature or neighboring
+// domain by itself. If the request names a neighboring domain,
+// scope expands to a separate domain model for it; it is never
+// silently absorbed as an optional feature, and no question is
+// counted for it in this domain.
 //
 // No boxes and no optional mark per entity. Optional means the
 // feature is optional. The core feature is always built with its
@@ -54,9 +76,10 @@
 // decide, and a vendor contradiction is only noted, unless the
 // request names the thing: then the request wins over the band
 // sort and a list or label is built as an entity in its
-// feature. Packaging evidence checks feature claims: an optional
-// feature is expected sold apart or left out, the core feature
-// is expected included. It never moves a thing or a feature.
+// feature. Packaging evidence checks classification claims: an
+// optional feature or neighboring domain is expected sold apart
+// or left out, the core feature is expected included. It never
+// moves a thing, a feature, or a neighboring domain.
 // An optional feature is recommended when the request names it
 // or a thing in it, or when its coverage, the highest coverage
 // among its entities, is at least 40%. Coverage counts verified
@@ -113,6 +136,7 @@ const err = (m: string) => errors.push(m);
 for (const section of [
   "request",
   "memory_features",
+  "neighboring_domains",
   "memory_entities",
   "memory_vendors",
   "vendor_verification",
@@ -189,6 +213,45 @@ if (coreFeatures.length !== 1)
     `"memory_features" must hold exactly one core feature ` +
       `(optional false); it holds ${coreFeatures.length}.`,
   );
+// Boundary step: candidate jobs that are neighboring domains sit
+// in their own section, never in memory_features as optional
+// features. Each one names its job, where this domain ends, and
+// what crosses the boundary. No entities are modeled inside a
+// neighboring domain; boundary entities and results this domain
+// stores belong to the feature that uses them.
+const neighboringDomains = arr("neighboring_domains").map((o, i) => {
+  const at = `neighboring_domains entry ${i + 1}`;
+  const name = str(o, "name", at);
+  const namedAt = name ? `${at} ("${name}")` : at;
+  if ("entities" in o || "lists" in o)
+    err(
+      `${namedAt}: neighboring domains carry no entities or lists ` +
+        `in this domain model. Boundary entities belong to the ` +
+        `core or optional feature that uses them.`,
+    );
+  if ("optional" in o)
+    err(
+      `${namedAt}: a neighboring domain is not an optional ` +
+        `feature, so it has no "optional" mark.`,
+    );
+  return {
+    name,
+    job: str(o, "job", namedAt),
+    boundary: str(o, "boundary", namedAt),
+    handoff: str(o, "handoff", namedAt),
+    note: str(o, "note", namedAt, false) || undefined,
+  };
+});
+const neighboringByKey = new Map(
+  neighboringDomains.map((d) => [key(d.name), d]),
+);
+for (const d of neighboringDomains) {
+  if (featureByKey.has(key(d.name)))
+    err(
+      `"${d.name}" is listed as both a feature and a neighboring ` +
+        `domain. Classify each candidate job once.`,
+    );
+}
 type Bands = {
   size: string;
   fields: string;
@@ -220,7 +283,14 @@ const memoryEntities = arr("memory_entities").map((o, i) => {
     );
   const featureRaw = str(o, "feature", namedAt);
   const feature = featureByKey.get(key(featureRaw));
-  if (featureRaw && !feature)
+  if (featureRaw && !feature && neighboringByKey.has(key(featureRaw)))
+    err(
+      `${namedAt}: "feature" names neighboring domain ` +
+        `"${featureRaw}". Entities are not modeled inside a ` +
+        `neighboring domain; a boundary entity belongs to the ` +
+        `core or optional feature that uses it.`,
+    );
+  else if (featureRaw && !feature)
     err(
       `${namedAt}: "feature" names "${featureRaw}", which ` +
         `"memory_features" does not list.`,
@@ -322,6 +392,7 @@ const dupCheck = (names: string[], section: string) => {
   }
 };
 dupCheck(memoryFeatures.map((f) => f.name), "memory_features");
+dupCheck(neighboringDomains.map((d) => d.name), "neighboring_domains");
 dupCheck(memoryEntities.map((e) => e.name), "memory_entities");
 // A feature without entities does not exist. Lists and platform
 // labels inside it do not save it: at least one thing must sort
@@ -450,11 +521,15 @@ for (const v of vendors) {
     );
 }
 
-// Optional verification path: packaging claims, per feature
-// only. Optional means the feature is optional, so there is no
-// packaging claim per thing.
+// Optional verification path: packaging claims, per feature or
+// neighboring domain. This checks the boundary classification:
+// optional features and neighboring domains are expected sold
+// apart or left out, the core feature is expected included.
+// Evidence notes contradictions; it never moves a classification
+// by itself. There is no packaging claim per thing.
 const optionalVerification: {
-  feature: string;
+  target: string;
+  targetKind: "feature" | "neighboring_domain";
   vendor: string;
   soldApart: boolean;
   url: string;
@@ -463,21 +538,41 @@ for (const [i, o] of arr("optional_verification").entries()) {
   const at = `optional_verification entry ${i + 1}`;
   if ("thing" in o)
     err(
-      `${at}: packaging is checked per feature, not per thing. ` +
-        `Name the feature in "feature".`,
+      `${at}: packaging is checked per feature or neighboring ` +
+        `domain, not per thing. Name it in "feature" or ` +
+        `"neighboring_domain".`,
     );
-  const featureRaw = str(o, "feature", at);
-  const feature = featureByKey.get(key(featureRaw));
-  if (featureRaw && !feature)
+  const hasFeature = "feature" in o;
+  const hasNeighbor = "neighboring_domain" in o;
+  if (hasFeature === hasNeighbor)
     err(
-      `${at}: "feature" names "${featureRaw}", which ` +
+      `${at}: name exactly one of "feature" or ` +
+        `"neighboring_domain".`,
+    );
+  const targetRaw = hasNeighbor
+    ? str(o, "neighboring_domain", at)
+    : str(o, "feature", at);
+  const feature = hasFeature ? featureByKey.get(key(targetRaw)) : undefined;
+  const neighbor = hasNeighbor
+    ? neighboringByKey.get(key(targetRaw))
+    : undefined;
+  if (hasFeature && targetRaw && !feature)
+    err(
+      `${at}: "feature" names "${targetRaw}", which ` +
         `"memory_features" does not list.`,
     );
+  if (hasNeighbor && targetRaw && !neighbor)
+    err(
+      `${at}: "neighboring_domain" names "${targetRaw}", which ` +
+        `"neighboring_domains" does not list.`,
+    );
+  const targetName = feature?.name ?? neighbor?.name;
+  const targetKind = hasNeighbor ? "neighboring_domain" : "feature";
   const rawVendor = str(o, "vendor", at);
   const soldApart = bool(o, "sold_apart_or_left_out", at);
   const url = str(o, "url", at);
   const vendor = resolveVendor(rawVendor);
-  const target = `feature "${feature?.name ?? featureRaw}"`;
+  const target = `${targetKind.replace("_", " ")} "${targetName ?? targetRaw}"`;
   if (!vendor) {
     if (isDroppedVendor(rawVendor)) {
       warnings.push(
@@ -489,15 +584,19 @@ for (const [i, o] of arr("optional_verification").entries()) {
     continue;
   }
   if (
-    feature &&
+    targetName &&
     optionalVerification.some(
-      (v) => v.vendor === vendor && key(v.feature) === key(feature.name),
+      (v) =>
+        v.vendor === vendor &&
+        v.targetKind === targetKind &&
+        key(v.target) === key(targetName),
     )
   )
     err(`${at}: two entries for ${target} by "${vendor}".`);
-  if (feature)
+  if (targetName)
     optionalVerification.push({
-      feature: feature.name,
+      target: targetName,
+      targetKind,
       vendor,
       soldApart,
       url,
@@ -622,23 +721,35 @@ const thingFor = (name: string, priority: number): Thing => {
   }
   return t;
 };
-// The request may name a feature, a thing, or a name both carry,
-// such as an Assessment feature holding an Assessment entity.
-// A feature-only name creates no thing; a shared name marks both.
+// The request may name a feature, a neighboring domain, a thing,
+// or a name more than one carries. A feature-only or
+// neighboring-domain-only name creates no thing; a shared name
+// marks each one it names. Naming a neighboring domain expands
+// scope to a separate domain model; it never turns that domain
+// into an optional feature here.
 const featureRequestOrder = new Map<string, number>();
+const neighboringRequestOrder = new Map<string, number>();
 named.forEach((name, i) => {
   // Exact name match here, not the plural-insensitive key: a
   // request naming the Quotes feature must not rename or mark
   // the Quote entity inside it, and the reverse. A name both
-  // carry exactly, such as Assessment, marks both.
+  // carry exactly marks both.
   const feature = memoryFeatures.find((f) => low(f.name) === low(name));
   if (feature)
     featureRequestOrder.set(
       key(feature.name),
       Math.min(featureRequestOrder.get(key(feature.name)) ?? i, i),
     );
+  const neighbor = neighboringDomains.find(
+    (d) => low(d.name) === low(name),
+  );
+  if (neighbor)
+    neighboringRequestOrder.set(
+      key(neighbor.name),
+      Math.min(neighboringRequestOrder.get(key(neighbor.name)) ?? i, i),
+    );
   const isThing =
-    !feature ||
+    (!feature && !neighbor) ||
     memoryEntities.some((e) => low(e.name) === low(name));
   if (!isThing) return;
   const t = thingFor(name, 0);
@@ -760,7 +871,7 @@ const featureInfos: FeatureInfo[] = memoryFeatures.map((f) => {
   );
   const requestNamed = requestOrder !== Number.MAX_SAFE_INTEGER;
   const checks = optionalVerification.filter(
-    (v) => key(v.feature) === key(f.name),
+    (v) => v.targetKind === "feature" && key(v.target) === key(f.name),
   );
   return {
     name: f.name,
@@ -972,16 +1083,17 @@ const questionOut = (q: Question) => ({
 });
 
 // Variance: disagreement per source, named, never blended away.
-// Feature check: packaging evidence against memory features.
-// An optional feature is expected sold apart or left out. The
+// Classification check: packaging evidence against memory
+// features and neighboring domains. An optional feature or
+// neighboring domain is expected sold apart or left out. The
 // core feature is expected included. Majority decides confirmed
 // or contradicted; an even split is mixed and no check is
-// unverified. The evidence never moves a feature or a thing:
-// feature membership decides, and a contradiction is
+// unverified. The evidence never moves a classification:
+// boundary classification decides, and a contradiction is
 // reported for the reader to judge. Note the evidence field
 // joins sold apart and left out, so it cannot tell an optional
-// capability left out of a simple setup from a neighboring job
-// sold apart.
+// capability left out of a simple setup from a neighboring
+// domain sold apart.
 const featureClaims = featureInfos.map((f) => {
   const included = f.packagingChecked - f.packagingSoldApart;
   const expectedSoldApart = f.optional;
@@ -1015,6 +1127,63 @@ const featureConfirmed = featureClaims.filter(
 const featureContradicted = featureClaims.filter(
   (c) => c.status === "contradicted",
 );
+const neighboringDomainClaims = neighboringDomains.map((d) => {
+  const checks = optionalVerification.filter(
+    (v) =>
+      v.targetKind === "neighboring_domain" &&
+      key(v.target) === key(d.name),
+  );
+  const soldApart = checks.filter((v) => v.soldApart).length;
+  const included = checks.length - soldApart;
+  const status =
+    checks.length === 0
+      ? "unverified"
+      : soldApart === included
+        ? "mixed"
+        : soldApart > included
+          ? "confirmed"
+          : "contradicted";
+  return {
+    neighboring_domain: d.name,
+    request_named: neighboringRequestOrder.has(key(d.name)),
+    decided_by: "boundary_classification",
+    status,
+    checked: checks.length,
+    sold_apart_or_left_out: soldApart,
+    included,
+  };
+});
+const neighboringClaimByKey = new Map(
+  neighboringDomainClaims.map((c) => [key(c.neighboring_domain), c]),
+);
+const neighboringConfirmed = neighboringDomainClaims.filter(
+  (c) => c.status === "confirmed",
+);
+const neighboringContradicted = neighboringDomainClaims.filter(
+  (c) => c.status === "contradicted",
+);
+const neighboringDomainsOut = neighboringDomains.map((d) => {
+  const claim = neighboringClaimByKey.get(key(d.name))!;
+  return {
+    name: d.name,
+    job: d.job,
+    boundary: d.boundary,
+    handoff: d.handoff,
+    ...(d.note ? { note: d.note } : {}),
+    request_named: neighboringRequestOrder.has(key(d.name)),
+    separate_domain_model_required: neighboringRequestOrder.has(
+      key(d.name),
+    ),
+    entities: [] as string[],
+    lists: [] as string[],
+    packaging: {
+      status: claim.status,
+      checked: claim.checked,
+      sold_apart_or_left_out: claim.sold_apart_or_left_out,
+      included: claim.included,
+    },
+  };
+});
 
 // Kind check: vendor kinds against the band rule, memory
 // things only. Detail objects are fields or settings, not a kind
@@ -1113,22 +1282,34 @@ const questionCount = optionalFeaturesDecision + asked.length;
 const questionCountWhenRecommended =
   optionalFeaturesDecision + modelingWhenRecommended;
 
-// Completeness, the headline. Every memory thing in exactly one
-// feature, and every feature holds at least one entity, which
-// validation already enforced. Vendor-only candidates memory
-// missed are named with coverage, never blended into the model.
-// Gaps in checking are named: memory things no vendor read
-// found, choices no vendor answered, packaging claims nobody
-// checked, per feature.
+// Completeness, the headline. Every candidate job is accounted
+// for as a core feature, an optional feature, or a neighboring
+// domain. Every memory thing is in exactly one feature, and
+// every feature holds at least one entity, which validation
+// already enforced. Neighboring domains hold no entities here.
+// Vendor-only candidates memory missed are named with coverage,
+// never blended into the model. Gaps in checking are named:
+// memory things no vendor read found, choices no vendor
+// answered, packaging claims nobody checked, per feature and
+// neighboring domain.
 const memoryClassified = classified.filter((t) => t.inMemory);
 const accounted = memoryClassified.filter((t) => t.feature !== null).length;
 const featuresWithoutEntities = featureInfos
   .filter((f) => f.entities.length === 0)
   .map((f) => f.name);
 const completeness = {
+  candidate_features: featureInfos.length + neighboringDomains.length,
   memory_features: featureInfos.length,
   core_feature: coreFeature.name,
   optional_features: optionalFeatureInfos.map((f) => f.name),
+  neighboring_domains: neighboringDomains.map((d) => d.name),
+  neighboring_domains_accounted: neighboringDomains.length,
+  request_named_neighboring_domains: neighboringDomains
+    .filter((d) => neighboringRequestOrder.has(key(d.name)))
+    .map((d) => d.name),
+  scope_expansion_required: neighboringDomains.some((d) =>
+    neighboringRequestOrder.has(key(d.name)),
+  ),
   memory_things: memoryClassified.length,
   accounted,
   features_without_entities: featuresWithoutEntities,
@@ -1166,6 +1347,9 @@ const completeness = {
   packaging_claims_unchecked: featureClaims
     .filter((c) => c.checked === 0)
     .map((c) => c.feature),
+  neighboring_domain_claims_unchecked: neighboringDomainClaims
+    .filter((c) => c.checked === 0)
+    .map((c) => c.neighboring_domain),
 };
 
 const featuresOut = [...featureInfos]
@@ -1188,10 +1372,12 @@ console.log(
       vendors,
       completeness,
       features: featuresOut,
+      neighboring_domains: neighboringDomainsOut,
       question_count: questionCount,
       question_count_when_recommended: questionCountWhenRecommended,
       question_breakdown: {
         optional_features: optionalFeaturesDecision,
+        neighboring_domains: 0,
         modeling: asked.length,
         modeling_when_recommended: modelingWhenRecommended,
       },
@@ -1244,9 +1430,10 @@ console.log(
       })),
       variance: {
         contradiction_rule:
-          "Feature membership and the band rule decide; " +
-          "vendor contradiction is noted only, unless the request " +
-          "names the thing, then the request wins over the band sort.",
+          "Boundary classification, feature membership and the " +
+          "band rule decide; vendor contradiction is noted only, " +
+          "unless the request names the thing, then the request " +
+          "wins over the band sort.",
         memory_only: classified
           .filter((t) => t.inMemory && t.present.size === 0)
           .sort(byName)
@@ -1262,6 +1449,9 @@ console.log(
         feature_claims: featureClaims,
         feature_confirmed: featureConfirmed,
         feature_contradicted: featureContradicted,
+        neighboring_domain_claims: neighboringDomainClaims,
+        neighboring_domain_confirmed: neighboringConfirmed,
+        neighboring_domain_contradicted: neighboringContradicted,
         vendors_dropped_by_verification: droppedVendors,
         kind_confirmed: kindConfirmed,
         kind_contradicted: kindContradicted,

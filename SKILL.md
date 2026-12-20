@@ -108,17 +108,25 @@ other question tool or picker your agent has is fine to use.
    model revisited. No hit: continue to research; the overlap
    check runs again in step 6 with the researched entities.
 4. **Research.** Read `references/research-process.md` in this
-   skill's directory and follow it in full: features from
-   domain knowledge first, each with its job and leave-out
-   test, then entities from domain knowledge inside each
-   feature. Exactly one core feature, always built. Optional
-   features are yes or no, each with its entities, lists and
-   platform labels inside. No optional mark per entity:
-   optional means the feature is optional. Fixed bands and the
-   fixed set of modeling choices. A feature without entities
-   does not exist. Then research checks it: vendor verification, entities per
-   vendor, packaging verification per feature,
-   vendor answers for the choices, and
+   skill's directory and follow it in full: candidate features
+   from domain knowledge first, each a job. Boundary step
+   before entities and questions: classify each candidate as
+   core feature, optional feature inside this domain, or
+   neighboring domain. Then entities from domain knowledge
+   inside each feature. Exactly one core feature, always
+   built. Optional features are yes or no, each with its
+   entities, lists and platform labels inside. Neighboring
+   domains are not optional features: name boundary and
+   handoff, model no entities inside them, and count no
+   question for them. Boundary entities belong to the feature
+   that uses them. If the request names a neighboring domain,
+   scope expands to a separate domain model for it. No
+   optional mark per entity: optional means the feature is
+   optional. Fixed bands and the fixed set of modeling
+   choices. A feature without entities does not exist. Then
+   research checks it: vendor verification, entities per
+   vendor, packaging verification per feature and neighboring
+   domain, vendor answers for the choices, and
    `scripts/aggregate.ts` combines them by fixed rules, with
    completeness first and no question cap. Draft and review
    rules live there, in one place. Intake specifics the
@@ -129,9 +137,14 @@ other question tool or picker your agent has is fine to use.
    message: each feature from the aggregate result's `features`,
    core feature first, with its entities, lists and platform
    labels, so every thing the model holds is accounted for
-   under the feature it belongs to. Name the completeness
-   result in one line: every thing in exactly one feature, or
-   what is missing. Then similar products, the decision count and their topics only, never the
+   under the feature it belongs to. Then neighboring domains
+   from `neighboring_domains`, one line each with boundary and
+   handoff, and no entities inside them. If the request named
+   a neighboring domain, say scope expands to a separate
+   domain model for it. Name the completeness result in one
+   line: every candidate job accounted for as a feature or
+   neighboring domain and every thing in exactly one feature,
+   or what is missing. Then similar products, the decision count and their topics only, never the
    questions or their facts: those come one at a time in step 7,
    each with its own context. Offer the full table with sources
    in one line for anyone who wants to check the research; do
@@ -142,7 +155,8 @@ other question tool or picker your agent has is fine to use.
    any: things only products have that memory never named,
    things only memory named and no product read found, choices
    no product page checked, packaging claims nobody checked
-   per feature, feature claims the check contradicted, and
+   per feature and neighboring domain, classification claims
+   the check contradicted, and
    things products keep differently from the bands, lists or
    labels where the band rule said entity, or the reverse, with
    the rule deciding unless the request named the thing.
@@ -165,9 +179,11 @@ other question tool or picker your agent has is fine to use.
    unchanged, all of them: there is no question cap and no
    choice is decided silently past a limit. Optional features
    are one yes or no decision, which features go into the
-   Semantius module. No optional entities questions: optional
-   means the feature is optional, and core feature entities
-   are always built. Then every open modeling choice. The
+   Semantius module. Neighboring domains count no question;
+   they were named in the overview with their handoffs. No
+   optional entities questions: optional means the feature is
+   optional, and core feature entities are always built. Then
+   every open modeling choice. The
    aggregate `question_count` is the count before any answer, with
    `question_breakdown` beside it; decisions inside a feature
    the user does not choose are skipped and the count drops.
@@ -245,11 +261,11 @@ other question tool or picker your agent has is fine to use.
 
    Which of these features do you need in the module?
 
-   - Sourcing campaign: outreach sequences before application.
-   Holds Sourcing Campaign, Sequence and Message.
+   - Talent pools (recommended): keep promising people grouped
+   for future roles. Holds Talent Pool and Pool Membership.
 
-   - Background check (recommended): external checks on the
-   application. Holds Background Check and Check Result.
+   - Agency management: work with external recruiting agencies.
+   Holds Agency and Agency Submission.
 
    Reply with the ones you want, "recommended" or "none".
    ```
@@ -263,8 +279,10 @@ other question tool or picker your agent has is fine to use.
    entity list adjusted by the decision answers, the model notes
    and the similar products line handed over as the decided
    scope. The build creates one Semantius module from the
-   chosen features. Hand over the chosen features with their
-   entities and lists, and each entity's bands: size band,
+   chosen features. Neighboring domains are not built in this
+   module; only boundary entities in chosen features are.
+   Hand over the chosen features with their entities and
+   lists, and each entity's bands: size band,
    name only or own fields with the common field names, and who
    adds values, from the aggregate result, plus the lists as
    lists and the platform labels as small entities with only a
