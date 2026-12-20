@@ -83,13 +83,16 @@ other question tool or picker your agent has is fine to use.
      end-to-end process, not a product category, and one domain
      can contain several lifecycles. When the request names work
      products often sell separately, such as support tickets
-     beside customer sign-up and usage, settle only the facts
-     that change the boundary: same team, same records that
-     must stay together, separate ownership, separate process,
-     separate system of record, or the user wants it split.
-     Ask in one short question when open. Same team around the
-     same records stays inside the domain even when SaaS sells
-     it separately.
+     beside customer sign-up and usage, settle team and
+     ownership for the named work together in one short
+     question, never one question per candidate: same team
+     around the same records, or a separate team owning part
+     of it in its own process or system of record, and if
+     separate, which part and should it stay in this module or
+     split out. Do not ask about work the request never named.
+     Same team around the same records stays inside the domain
+     even when SaaS sells it separately. Plain message only,
+     never `AskUserQuestion`.
    - **Products.** Ask whether to model it on a product the user
      knows, with two or three examples, unless the request names
      one. Named products join the research set in step 4. No
@@ -145,9 +148,15 @@ other question tool or picker your agent has is fine to use.
    question for them. Boundary entities belong to the feature
    that uses them. If the request names neighboring work with
    separate process evidence, scope expands to a separate
-   domain model for it. When the user's process crosses a
-   product boundary, aggregate creates a boundary decision,
-   not a silent neighboring-domain classification. No
+   domain model for it. Known user process evidence settles
+   a product-boundary crossing. Assumed evidence crossing a
+   product boundary, or conflicting process evidence, creates
+   a boundary decision, not a silent neighboring-domain
+   classification. Unknown
+   team and ownership for request-named work collapses into
+   one bundled intake question. Unknown work the request
+   never named creates no question pile and is named in
+   completeness as a limit. No
    optional mark per entity: optional means the feature is
    optional. Each feature names its defining entities, the
    entities without which it does not exist. Fixed bands,
@@ -204,10 +213,14 @@ other question tool or picker your agent has is fine to use.
    from `neighboring_domains`, one line each with boundary and
    handoff, and no entities inside them, added ones with their
    source and reason. If the request named neighboring work
-   with separate process evidence and no boundary decision,
-   say scope expands to a separate domain model for it. Name
+   with separate process evidence and no boundary decision
+   or bundled intake question, say scope expands to a separate domain model for it. Name
    boundary decisions as decisions, with process evidence and
-   product packaging kept apart. Name the completeness result in one line: process
+   product packaging kept apart. Name the one bundled
+   team-and-ownership intake question and the named work it
+   covers when aggregate creates it, and name unknown
+   boundary evidence that was not asked, with its reason, as
+   a limit. Name the completeness result in one line: process
    coverage, every
    candidate job accounted for as a feature or neighboring
    domain, every thing in exactly one feature, shared
@@ -251,10 +264,14 @@ other question tool or picker your agent has is fine to use.
    existing entities (users, departments, people) and reuse via
    use-semantius deduplication.
 7. **Decisions.** The decisions are the aggregate result's
+   `boundary_intake_question` when present, then
    `boundary_decisions`, then `optional_features`, then
    `questions`, in that order, unchanged, all of them: there is
    no question cap and no choice is decided silently past a
-   limit. Boundary decisions ask whether to keep the process
+   limit. The bundled intake question settles team and
+   ownership for all request-named work with unknown evidence
+   together. It counts once. Boundary decisions ask whether
+   to keep the process
    boundary, recommended, or move work across it. Optional features
    are one yes or no decision, which features go into the
    Semantius module. Added optional features and entities are
@@ -263,7 +280,8 @@ other question tool or picker your agent has is fine to use.
    question, added neighboring domains included; they were
    named in the overview with their handoffs. A request naming
    neighboring work with separate process evidence and no
-   boundary decision expands scope to a separate domain model. No
+   boundary decision or bundled intake question expands
+   scope to a separate domain model. No
    optional entities questions: optional means the feature is
    optional, and core feature entities are always built. No
    entity-versus-field question for a defining entity, a
