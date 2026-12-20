@@ -11,11 +11,23 @@ On this branch, `scripts/aggregate.ts` replaces
 `scripts/rank-decisions.ts`. The old script stays in the repo for
 comparison; do not run it.
 
-Candidate features come from domain knowledge and entities come
-from domain knowledge, both written from memory before search.
-Boundary step first: classify each candidate job as the core
-feature, an optional feature inside this domain, or a
-neighboring domain. Features hold entities and lists. Exactly
+A domain is the user's end-to-end process, not a product
+category. One domain can contain several lifecycles: sign-up,
+usage and support tickets can live in one customer domain when
+the same team works around the same customer records. People
+build internal systems because typical SaaS boundaries do not
+fit their process, so product packaging must not define the
+domain. Record the process first: actors, work steps, records
+that must stay together, and handoffs. Candidate features and
+entities then come from domain knowledge, written from memory
+before search. Boundary step before entities and questions:
+classify each candidate job by the process as the core feature,
+an optional feature inside this domain, or a neighboring
+domain. Work done by the same team around the same records
+stays a feature, even when SaaS products sell it separately and
+even when it has its own lifecycle. Neighboring domain means
+separate ownership, process, or system of record, or the user
+wants it split. Features hold entities and lists. Exactly
 one feature is the core feature, the main job, always built
 with its entities and lists. Optional features are yes or no,
 each with its entities and lists inside. Neighboring domains
@@ -58,7 +70,10 @@ reader can judge.
 
 The result is always the same shape:
 
-- **Completeness**: every candidate job accounted for as a
+- **Completeness**: process source and coverage first, with a
+  typical-process assumption labeled as an assumption when no
+  specific user process is known; boundary decisions named;
+  every candidate job accounted for as a
   core feature, optional feature, or neighboring domain; every
   final thing in exactly one feature; shared reference
   entities accounted for with owner and other domains; every
@@ -79,8 +94,10 @@ The result is always the same shape:
 - **Similar products**: the researched products the model follows,
   named as similar, never as endorsement.
 - **Model notes**: modeling facts only.
-- **Decisions**: the choices the user makes about what could be
-  built, each answer naming the entities it adds or removes,
+- **Decisions**: boundary decisions first when the user's
+  process crosses a product boundary or process evidence
+  conflicts, then optional features, then modeling choices.
+  Each answer names the entities it adds or removes,
   recommended answer first.
 - **Research notes**: the lists behind the entry, the other names
   each entity goes by, what was settled and why, and what
@@ -97,16 +114,23 @@ aggregation: deterministic code, no judgment.
 
 Path order:
 
-1. Inputs recorded, then domain model from memory, and vendors
-   from memory. Before search. Write `inputs`: every name that
-   entered the process, with its source, such as `request`,
-   `catalog_entity_hint`, `catalog_vendor_hint` or
+1. Inputs and process recorded, then domain model from memory,
+   and vendors from memory. Before search. Write `inputs`:
+   every name that entered the process, with its source, such
+   as `request`, `catalog_entity_hint`, `catalog_vendor_hint` or
    `user_named_product`. A catalog hint is an input even when
-   memory drops it. Feature-first discovery: candidate
+   memory drops it. Write `process` before candidate features
+   are classified: source, domain job, actors, work steps with
+   lifecycle and records, records that must stay together,
+   handoffs, and process evidence for every boundary candidate.
+   Live research uses the request or intake answers. Playbook
+   or manual research with no specific user uses source
+   `typical_assumption` and states the assumed typical process;
+   it is never a user fact. Feature-first discovery: candidate
    features from domain knowledge first, each a job. Boundary
    step before entities and questions: classify each candidate
-   as core feature, optional feature inside this domain, or
-   neighboring domain. Then the entities, lists and platform
+   by the process as core feature, optional feature inside
+   this domain, or neighboring domain. Then the entities, lists and platform
    labels inside each feature, fixed bands, shared-use and
    ownership check for every thing, and the fixed set of
    modeling choices. Neighboring domains get boundary and
@@ -126,8 +150,11 @@ Path order:
    and reason; memory sections are never rewritten.
 6. Verify the packaging claims with search, per feature and
    neighboring domain in the final model, added ones included.
-   Evidence checks the classification and notes contradictions;
-   it never moves a classification by itself.
+   Vendor research compares product boundaries and entities
+   with the process. Evidence never moves a classification by
+   itself. When the user's process crosses a product boundary,
+   aggregate creates an explicit boundary decision, not a
+   silent neighboring-domain classification.
 7. Vendor answers for the choices the final model already
    wrote, memory choices and choices on added entities alike.
 8. Aggregate with `bun scripts/aggregate.ts research.json`.
@@ -158,6 +185,55 @@ reconciliation, later. A catalog hint memory dropped is still
 an input: Job Requisition as a catalog entity hint cannot
 vanish because the memory model has no requisition entity.
 
+**`process`** next, before candidate features are classified.
+A domain is the user's end-to-end process, not a product
+category. One domain can contain several lifecycles. Record:
+
+- `source`: `user_request` when the request states the process,
+  `intake_answer` when intake settled boundary-changing facts,
+  or `typical_assumption` for playbook and manual research with
+  no specific user. A typical assumption needs `assumption`
+  stating the assumed process in plain words. It is labeled an
+  assumption in completeness, boundary decisions and variance,
+  never presented as a user fact. User process facts carry no
+  `assumption` field.
+- `domain`: `name` and `job`, the end-to-end job in the user's
+  words where known.
+- `actors`: each `name`, with optional `team` and `role`.
+- `steps`: the work from first step to last. Each step has
+  `name`, `job`, `actor` from `actors`, `lifecycle`, and
+  `records` it uses or creates. Several lifecycles may appear.
+  A ticket lifecycle inside a customer domain is normal when
+  the same team works around the same customer records.
+- `records_together`: groups of at least two `records` that
+  must stay together, with `reason`. Customer, sign-up, usage,
+  interaction, ticket and email can be one group when the
+  customer process needs them together.
+- `handoffs`: each `name`, `from_step`, `to_step`, `record`,
+  and `boundary` as `inside_domain`, `crosses_domain` or
+  `unknown`.
+- `boundary_facts`: one entry for every final core feature,
+  optional feature and neighboring domain, added ones
+  included. Each names `candidate`, `classification` as
+  `core_feature`, `optional_feature` or `neighboring_domain`,
+  `process_steps`, and process evidence: `same_team`,
+  `same_records`, `separate_ownership`, `separate_process`,
+  `separate_system_of_record`, `user_wants_split`,
+  `evidence_status` as `known`, `assumed` or `unknown`, and
+  `evidence` in plain words. A typical assumption cannot claim
+  known evidence.
+
+Every request-named job or thing must be accounted for in the
+process by step, record, records-together group, handoff, or
+boundary candidate. Same team and same records cannot be a
+neighboring domain only because products sell the work
+separately or because it has its own lifecycle. Neighboring
+needs separate ownership, process, or system of record, or the
+user wants it split. If the user wants it split, it is not a
+feature in this domain. Unknown boundary evidence becomes a
+boundary decision; live intake should settle it first when one
+short question can.
+
 **`flows`** and **`boundary_checks`** come from the boundary
 and handoff walk, after vendor reading and before closure.
 Each flow: `name`, `phase` as `before`, `during` or `after`,
@@ -174,17 +250,22 @@ reason and no flow of that kind. Every flow needs exactly one
 explicit classification in reconciliation.
 
 **Candidate features and boundary step**: write candidate
-features first, from domain knowledge, before any entity. Ask
-what jobs this domain touches. Then classify each candidate
-before writing entities or questions:
+features from domain knowledge, before any entity, after the
+process record. Ask what jobs this user's process touches.
+Then classify each candidate by process evidence before
+writing entities or questions:
 
-- **Core feature**: the one job the request asks for, always
+- **Core feature**: the main job in the user's process, always
   built.
-- **Optional feature**: a job inside this domain that can be
-  left out whole, yes or no.
-- **Neighboring domain**: its own job, users, lifecycle,
-  vendors or market, and entities, with a clear handoff from
-  this domain. Sold separately is evidence, not the verdict.
+- **Optional feature**: a job inside this process that can be
+  left out whole, yes or no. Same team around the same records
+  stays a feature, even when SaaS products sell it separately
+  and even when it has its own lifecycle.
+- **Neighboring domain**: separate ownership, process, or
+  system of record, or the user wants it split, with a clear
+  handoff from this domain. Its own lifecycle, users, vendors
+  or market are evidence to check, not the verdict. Sold
+  separately alone never makes work neighboring.
 
 **`memory_features`** holds the core and optional features.
 Each entry: `name`, `optional`, `job` saying in plain words
@@ -225,15 +306,19 @@ domain of their own, requisition or headcount management,
 when ownership, users, lifecycle and a separate system of
 record sit outside the ATS and only an approved opening
 crosses in. They may be a boundary Opening only in the ATS.
-Classify by ownership, users, lifecycle, separate vendors or
-system of record, and handoff. Do not file requisitions as
+Classify by the recorded process: same team and records, or
+separate ownership, process, or system of record, or the user
+wants it split, plus the handoff. Do not file requisitions as
 workforce planning internal to make a leftover go away.
 Assessment invitation and result and background check result
 can sit in core as boundary entities. Onboarding plan and
-step do not. If the request names a neighboring domain, scope
-expands to a separate domain model for it. Do not silently
-absorb it as an optional feature, and count no question for it
-in this domain.
+step do not. If the request names work classified neighboring
+with separate process evidence, scope expands to a separate
+domain model for it. If the user's process keeps that work
+with the same team around the same records, vendor packaging
+cannot silently make it neighboring: aggregate creates a
+boundary decision. Neighboring domains themselves count no
+question; a boundary decision about one does.
 
 **`memory_entities`**: then, inside each feature, list the
 entities and lists that feature needs, from domain knowledge.
@@ -271,20 +356,20 @@ feature holding agency and submission entities. A feature and
 an entity may carry the same name; the fields keep them apart.
 There is no `scope` field either; feature membership replaces
 it, and the aggregate names the old field as an error.
-Packaging evidence in path 4 checks classification claims:
-an optional feature or neighboring domain is expected sold
-apart or left out, the core feature is expected included.
-When vendors contradict the sort or a classification claim,
-boundary classification, feature membership, the shared
-reference rule and the band rule decide and the contradiction
-is only noted, unless the request names the thing: then the
-request wins over the band sort, and a list or platform label
-is built as an entity in its feature. Otherwise the vendors bring the flipping back
-in. A request that names an optional feature answers the
-optional features decision for it; it does not turn the
-feature into the core feature. A request that names a
-neighboring domain expands scope to a separate domain model
-for that domain.
+Packaging evidence compares product boundaries with the
+process. Sold apart, left out, included and integration are
+different facts. When the user's process crosses a product
+boundary, aggregate creates a boundary decision. It never
+silently moves work across the boundary. When vendors
+contradict the sort, feature membership, the shared reference
+rule and the band rule decide and the contradiction is noted,
+unless the request names the thing: then the request wins
+over the band sort, and a list or platform label is built as
+an entity in its feature. A request that names an optional
+feature answers the optional features decision for it; it does
+not turn the feature into the core feature. A request that
+names neighboring work with separate process evidence expands
+scope to a separate domain model for that domain.
 
 Fixed bands say what kind of thing it is, judged for a
 mid-sized organization, before any search. Bands, not free
@@ -572,15 +657,17 @@ Neighboring internal also needs `neighboring_domain`,
 domain. Boundary record also needs `boundary_record` equal
 to its target and `handoff`.
 
-Judge the feature-versus-neighboring-domain test honestly:
-ownership, users, lifecycle, separate vendors or system of
-record, and handoff. If a subject has its own job, users and
-lifecycle inside this domain, an approval, money or
-compliance record of its own, can be left out whole, and has
-a defining entity candidate, classify it as a candidate
-optional feature first. If its own job, users, lifecycle and
-system of record are outside this domain, with a clear
-handoff in, classify it as an added neighboring domain.
+Judge the feature-versus-neighboring-domain test by the
+recorded process: same team and same records, or separate
+ownership, process, or system of record, or the user wants it
+split, plus the handoff. Its own lifecycle does not split a
+domain. If a subject is worked by the same team around the
+same records, can be left out whole, and has a defining entity
+candidate, classify it as a candidate optional feature first,
+even when products sell it separately. If ownership, process,
+or system of record is separate, or the user wants it split,
+with a clear handoff in, classify it as an added neighboring
+domain.
 Neighboring internal fits only when the work, users,
 lifecycle and ownership are inside another named neighboring
 domain and this domain keeps only a boundary or handoff
@@ -628,17 +715,18 @@ vendors sell it apart,
 leave it out, reach it by integration, or include it. Write
 `optional_verification` entries naming exactly one of
 `feature` or `neighboring_domain`, plus `vendor`,
-`sold_apart_or_left_out`, and `url` of the official page that
-shows it, pricing and packaging pages first. An optional
-feature or neighboring domain is expected sold apart or left
-out; the core feature is expected included. Check as many
-vendors as the pages allow; an unchecked claim stays
-unverified and the aggregate says so, per feature and
-neighboring domain. This path verifies packaging facts and
-checks the boundary classification. Evidence notes
-contradictions; it never moves a classification by itself.
-Whether this user needs the optional feature is still the
-user's decision.
+`packaging` as `included`, `sold_apart`, `left_out` or
+`integration`, `sold_apart_or_left_out` matching that fact, and
+`url` of the official page that shows it, pricing and
+packaging pages first. Sold apart and left out are different
+product-boundary facts. Check as many vendors as the pages
+allow; an unchecked claim stays unverified and the aggregate
+says so, per feature and neighboring domain. Vendor research
+compares product boundaries and entities with the user's
+process. Evidence never moves a classification by itself.
+When the process crosses a product boundary, aggregate creates
+a boundary decision. Whether this user needs the optional
+feature is still the user's decision.
 
 ## 6. Vendor answers for the choices
 
@@ -675,7 +763,10 @@ and refuses a broken file. Then it aggregates by fixed rules:
   list or a boundary record counts its vendors as present for
   the target thing.
 - `completeness`, first in the result and the headline, with
-  `closure` beside it: inputs total, classified and
+  `closure` beside it: process source, assumption when typical,
+  actors, steps, lifecycles, records together, handoffs,
+  boundary facts accounted, unknown boundary evidence, and
+  boundary decisions; inputs total, classified and
   unclassified; vendor objects total, classified and
   unclassified; vendor-only leftovers and vendor-only things
   classified with outcome, target and reason; flows total,
@@ -689,9 +780,10 @@ and refuses a broken file. Then it aggregates by fixed rules:
   total, memory accounted beside it; shared reference entities
   named and counted; and every feature holding at least one
   entity. Neighboring domains hold no entities here. If the
-  request named a neighboring domain, completeness names it
-  and says scope expansion to a separate domain model is
-  required. Plus things with zero vendor coverage, choices
+  request named neighboring work with separate process
+  evidence and no boundary decision, completeness names it and
+  says scope expansion to a separate domain model is required.
+  Plus things with zero vendor coverage, choices
   with zero vendor answers, choices not asked because they
   sit on a list or platform label, choices not asked because
   the thing is a shared reference entity, choices not asked
@@ -728,17 +820,19 @@ and refuses a broken file. Then it aggregates by fixed rules:
   `leave_out`, `defining_entities`, `origin` and, for added
   features, `source` and `reason`, `recommended`, coverage,
   its entities, its shared reference entities, its lists, its
-  platform labels, counts, and its packaging status. Feature
+  platform labels, counts, process boundary evidence, whether
+  a boundary decision is open, and packaging detail. Feature
   coverage is the highest coverage among its entities. An
   optional feature is recommended when the request names it
   or a thing in it, or when its coverage is at least 40%.
 - `neighboring_domains`: each with `job`, `boundary`,
   `handoff`, `origin` and, for added neighboring domains,
   `source` and `reason`, whether the request named it,
-  whether a separate domain model is required, empty entity
-  and list lists, and packaging status. Overview names
-  neighboring domains and handoffs. No question is counted
-  for them.
+  whether a separate domain model is required, process
+  boundary evidence, whether a boundary decision is open,
+  empty entity and list lists, and packaging detail. Overview
+  names neighboring domains and handoffs. Neighboring domains
+  count no question; boundary decisions about them do.
 - `inputs`, `flows`, `boundary_checks` and `reconciliation`:
   every input and flow with its classification, the boundary
   checks with their flows, and additions and classifications
@@ -767,6 +861,13 @@ and refuses a broken file. Then it aggregates by fixed rules:
   `platform_labels_when_recommended` are built beside this
   list, platform labels as small name-only entities, never
   asked about.
+- `process` and `boundary_decisions`: the recorded process,
+  labeled as an assumption when typical, and every explicit
+  boundary decision where the process crosses a product
+  boundary or process evidence conflicts. Keeping the process
+  boundary is recommended. Moving across it names entities
+  removed from this module, or says entities must be modeled
+  when neighboring work is brought inside.
 - `optional_features`: the optional features for the yes or no
   decision, each with the entities and lists it holds.
 - `questions`: every genuine shape choice from the fixed set
@@ -781,9 +882,10 @@ and refuses a broken file. Then it aggregates by fixed rules:
   Even split: the most flexible choice for the main
   thing, the fewest entities for the rest. A choice with zero
   vendor answers is still asked, usual choice recommended, and
-- Decisions and counts: one optional features yes or no
-  decision when optional features exist, then every open
-  modeling choice. Neighboring domains count no question. No
+- Decisions and counts: boundary decisions first, then one
+  optional features yes or no decision when optional features
+  exist, then every open modeling choice. Neighboring domains
+  count no question. No
   optional entities questions. No entity-versus-field question
   for a defining entity, a shared reference entity, or any
   entity the bands, feature or request already decided; such
@@ -800,10 +902,13 @@ and refuses a broken file. Then it aggregates by fixed rules:
   and every checked vendor agrees. Vendors without the entity
   do not settle shape. Not asked, shown in the overview as settled.
 - `variance`: where the sources disagree, with the contradiction
-  rule stated: boundary classification, feature membership,
-  defining entities, the shared reference rule and the band rule decide, vendor
-  contradiction is noted only, unless the request names the
-  thing. Memory-only things, vendor-only leftovers beside
+  rule stated: the user's process decides domain boundaries;
+  feature membership, defining entities, the shared reference
+  rule and the band rule decide the rest; vendor packaging
+  contradiction becomes a boundary decision when the process
+  crosses a product boundary and is otherwise noted, unless
+  the request names the thing. Process source, assumption when
+  typical, and boundary decisions are named. Memory-only things, vendor-only leftovers beside
   vendor-only things classified, neighboring internal and
   rejected classifications, closure contradictions,
   `feature_claims` with `feature_confirmed` and
@@ -858,13 +963,15 @@ failure, however logical it reads.
   never leaves a choice open, never states what a decision answer
   switches on or off, and holds under every answer. Background is
   not a note.
-- Decisions: optional features first as one yes or no
-  decision, which features go into the Semantius module, added
-  optional features the same as memory ones, then all
-  `questions` in the script's order, uncapped. Neighboring
-  domains are named in the overview with their handoffs and
-  count no question. If the request named one,
-  scope expands to a separate domain model for it. No optional
+- Decisions: boundary decisions first, then optional features
+  as one yes or no decision, which features go into the
+  Semantius module, added optional features the same as memory
+  ones, then all `questions` in the script's order, uncapped.
+  Neighboring domains are named in the overview with their
+  handoffs and count no question. If the request named
+  neighboring work with separate process evidence and no
+  boundary decision, scope expands to a separate domain model
+  for it. No optional
   entities decisions. Completeness gaps are named in the
   draft limits, not hidden by a cap. Numbered questions, lettered answers a, b, c,
   recommended answer first and marked in line. This is the draft's
@@ -889,13 +996,16 @@ failure, however logical it reads.
 ## 9. Review before approval or asking
 
 - Closure is zero unclassified, or the draft is not ready.
-  Read every neighboring internal and rejected classification
-  against its feature-versus-neighboring-domain test:
-  ownership, users, lifecycle, separate vendors or system of
-  record, and handoff. Own job, users and lifecycle inside
-  this domain, able to be left out whole, with a defining
-  entity candidate, is a candidate optional feature. Own job,
-  users, lifecycle and system of record outside is a
+  Read the process record first. A typical process is labeled
+  an assumption, never a user fact. Read every neighboring
+  internal and rejected classification against its process
+  test: same team and same records, or separate ownership,
+  process, or system of record, or the user wants it split,
+  plus handoff. Same team around the same records, able to be
+  left out whole, with a defining entity candidate, is a
+  candidate optional feature even when products sell it
+  separately and it has its own lifecycle. Separate ownership,
+  process, or system of record, or a user split request, is a
   neighboring domain of its own. Neither is a dumping ground
   outcome. Read every closure contradiction, explained ones
   included, and judge whether the named boundary record and

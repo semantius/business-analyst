@@ -2,12 +2,16 @@
 // report, features with their entities, questions and a variance
 // report.
 //
-// The domain model is two levels, written from memory before
-// search: features hold entities and lists. Exactly one feature
-// is the core feature, the main job. Optional features are
-// optional capabilities inside this domain. Neighboring domains
-// are separate domains with a boundary and handoff, not
-// optional features. The build creates
+// A domain is the user's end-to-end process, not a product
+// category. One domain can contain several lifecycles. The
+// process record comes first: actors, work steps, records that
+// must stay together, and handoffs. Candidate features are then
+// classified by that process. The domain model is two levels,
+// written from memory before search: features hold entities and
+// lists. Exactly one feature is the core feature, the main job.
+// Optional features are optional capabilities inside this
+// domain. Neighboring domains are separate domains with a
+// boundary and handoff, not optional features. The build creates
 // one Semantius module from the chosen features; the word for
 // that build target is the only place the domain model uses it.
 // A feature without entities does not exist. Each feature
@@ -22,6 +26,11 @@
 //   inputs                every name that entered the process,
 //                         with its source: request, catalog hints,
 //                         user named products, and the like
+//   process               the user's end-to-end process, or a
+//                         labeled typical-process assumption for
+//                         playbook research: actors, steps,
+//                         records together, handoffs, and process
+//                         evidence for every boundary candidate
 //   flows                 handoffs and boundary crossings before,
 //                         during and after the main work
 //   boundary_checks       one check each for external actors,
@@ -57,19 +66,23 @@
 //
 // Boundary step before entities and questions: every candidate
 // job from domain knowledge is a core feature, an optional
-// feature inside this domain, or a neighboring domain. A
-// neighboring domain has its own job, users, lifecycle,
-// vendors or market, and entities, with a clear handoff from
-// this domain. Sold separately is evidence, not the verdict.
-// Neighboring domains are not optional features and carry no
-// entities here. Boundary entities and results this domain
-// stores belong to the core or optional feature that uses them.
-// Packaging evidence checks the classification and notes
-// contradictions; it never moves a feature or neighboring
-// domain by itself. If the request names a neighboring domain,
-// scope expands to a separate domain model for it; it is never
-// silently absorbed as an optional feature, and no question is
-// counted for it in this domain.
+// feature inside this domain, or a neighboring domain. The
+// user's process decides. Work done by the same team around the
+// same records stays a feature, even when SaaS products sell it
+// separately and even when it has its own lifecycle. A
+// neighboring domain means separate ownership, process, or
+// system of record, or the user wants it split, with a clear
+// handoff from this domain. Sold separately is product
+// evidence, never the verdict. Neighboring domains are not
+// optional features and carry no entities here. Boundary
+// entities and results this domain stores belong to the core or
+// optional feature that uses them. Vendor research compares
+// product boundaries and entities with the process. When the
+// user's process crosses a product boundary, aggregate creates
+// an explicit boundary decision; it never silently classifies
+// the work as neighboring. If the request names a neighboring
+// domain with separate process evidence, scope expands to a
+// separate domain model for it.
 //
 // No boxes and no optional mark per entity. Optional means the
 // feature is optional. The core feature is always built with its
@@ -207,6 +220,28 @@ const OWNERSHIP = [
   "outside_this_domain",
   "shared",
 ];
+const PROCESS_SOURCES = [
+  "user_request",
+  "intake_answer",
+  "typical_assumption",
+];
+const BOUNDARY_CLASSIFICATIONS = [
+  "core_feature",
+  "optional_feature",
+  "neighboring_domain",
+];
+const EVIDENCE_STATUSES = ["known", "assumed", "unknown"];
+const HANDOFF_BOUNDARIES = [
+  "inside_domain",
+  "crosses_domain",
+  "unknown",
+];
+const PACKAGING_KINDS = [
+  "included",
+  "sold_apart",
+  "left_out",
+  "integration",
+];
 
 type Obj = Record<string, unknown>;
 
@@ -241,6 +276,7 @@ const err = (m: string) => errors.push(m);
 for (const section of [
   "request",
   "inputs",
+  "process",
   "flows",
   "boundary_checks",
   "memory_features",
@@ -337,6 +373,227 @@ const inputs = arr("inputs").map((o, i) => {
     seen.add(id);
   }
 }
+
+// Process first. A domain is the user's end-to-end process,
+// not a product category, and one domain can contain several
+// lifecycles. Live research records process facts from the
+// request or intake. Playbook and manual research with no
+// specific user records a typical process as an assumption,
+// labeled as an assumption and never as a user fact. Boundary
+// candidates carry process evidence, so a SaaS packaging
+// boundary cannot silently become this domain's boundary.
+const strArray = (value: unknown, at: string, min = 0): string[] => {
+  if (!Array.isArray(value)) {
+    err(`${at} must be an array of non-empty strings.`);
+    return [];
+  }
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item === "string" && item.trim()) {
+      if (out.some((x) => key(x) === key(item)))
+        err(`${at} lists "${item.trim()}" twice.`);
+      else out.push(item.trim());
+    } else err(`${at} must hold non-empty strings only.`);
+  }
+  if (out.length < min)
+    err(`${at} must name at least ${min} ${min === 1 ? "entry" : "entries"}.`);
+  return out;
+};
+const processRaw = isObj(data.process) ? data.process : {};
+if ("process" in data && !isObj(data.process))
+  err(`"process" must be an object.`);
+const processSource = low(processRaw.source);
+if (!PROCESS_SOURCES.includes(processSource))
+  err(
+    `process: "source" must be one of ${PROCESS_SOURCES.join(", ")}. ` +
+      `Use "typical_assumption" only when no specific user process is known.`,
+  );
+const processAssumption =
+  str(processRaw, "assumption", "process", false) || undefined;
+if (processSource === "typical_assumption" && !processAssumption)
+  err(
+    `process: "assumption" must state the typical process being assumed. ` +
+      `An assumption is never presented as a user fact.`,
+  );
+if (processSource !== "typical_assumption" && processAssumption)
+  err(
+    `process: "assumption" belongs only to source "typical_assumption". ` +
+      `User process facts are not assumptions.`,
+  );
+const processDomainRaw = isObj(processRaw.domain) ? processRaw.domain : {};
+if (!isObj(processRaw.domain)) err(`process: "domain" must be an object.`);
+const processDomain = {
+  name: str(processDomainRaw, "name", "process domain"),
+  job: str(processDomainRaw, "job", "process domain"),
+};
+const processActors = arrFrom(processRaw.actors, "process actors").map(
+  (o, i) => {
+    const at = `process actors entry ${i + 1}`;
+    const name = str(o, "name", at);
+    return {
+      name,
+      team: str(o, "team", name ? `${at} ("${name}")` : at, false) || undefined,
+      role: str(o, "role", name ? `${at} ("${name}")` : at, false) || undefined,
+    };
+  },
+);
+if (processActors.length === 0)
+  err(`process: "actors" must name at least one actor or team.`);
+dupCheckProcess(processActors.map((a) => a.name), "process actors");
+function dupCheckProcess(names: string[], section: string) {
+  const seen = new Set<string>();
+  for (const n of names) {
+    if (seen.has(key(n))) err(`"${section}" lists "${n}" twice.`);
+    seen.add(key(n));
+  }
+}
+const processSteps = arrFrom(processRaw.steps, "process steps").map((o, i) => {
+  const at = `process steps entry ${i + 1}`;
+  const name = str(o, "name", at);
+  const namedAt = name ? `${at} ("${name}")` : at;
+  const actor = str(o, "actor", namedAt);
+  if (
+    actor &&
+    !processActors.some((a) => key(a.name) === key(actor))
+  )
+    err(`${namedAt}: "actor" names "${actor}", which process actors do not list.`);
+  return {
+    name,
+    job: str(o, "job", namedAt),
+    actor,
+    lifecycle: str(o, "lifecycle", namedAt),
+    records: strArray(o.records, `${namedAt} "records"`, 1),
+  };
+});
+if (processSteps.length === 0)
+  err(`process: "steps" must record the work from first step to last.`);
+dupCheckProcess(processSteps.map((s) => s.name), "process steps");
+const processRecordsTogether = arrFrom(
+  processRaw.records_together,
+  "process records_together",
+).map((o, i) => {
+  const at = `process records_together entry ${i + 1}`;
+  return {
+    records: strArray(o.records, `${at} "records"`, 2),
+    reason: str(o, "reason", at),
+  };
+});
+const processHandoffs = arrFrom(processRaw.handoffs, "process handoffs").map(
+  (o, i) => {
+    const at = `process handoffs entry ${i + 1}`;
+    const name = str(o, "name", at);
+    const namedAt = name ? `${at} ("${name}")` : at;
+    const fromStep = str(o, "from_step", namedAt);
+    const toStep = str(o, "to_step", namedAt);
+    for (const [field, value] of [
+      ["from_step", fromStep],
+      ["to_step", toStep],
+    ] as const) {
+      if (
+        value &&
+        !processSteps.some((s) => key(s.name) === key(value))
+      )
+        err(
+          `${namedAt}: "${field}" names "${value}", which process steps do not list.`,
+        );
+    }
+    const boundary = low(o.boundary);
+    if (!HANDOFF_BOUNDARIES.includes(boundary))
+      err(
+        `${namedAt}: "boundary" must be one of ${HANDOFF_BOUNDARIES.join(", ")}.`,
+      );
+    return {
+      name,
+      fromStep,
+      toStep,
+      record: str(o, "record", namedAt),
+      boundary,
+    };
+  },
+);
+dupCheckProcess(processHandoffs.map((h) => h.name), "process handoffs");
+type BoundaryFact = {
+  candidate: string;
+  classification: string;
+  processSteps: string[];
+  sameTeam: boolean;
+  sameRecords: boolean;
+  separateOwnership: boolean;
+  separateProcess: boolean;
+  separateSystemOfRecord: boolean;
+  userWantsSplit: boolean;
+  evidenceStatus: string;
+  evidence: string;
+};
+const boundaryFacts: BoundaryFact[] = arrFrom(
+  processRaw.boundary_facts,
+  "process boundary_facts",
+).map((o, i) => {
+  const at = `process boundary_facts entry ${i + 1}`;
+  const candidate = str(o, "candidate", at);
+  const namedAt = candidate ? `${at} ("${candidate}")` : at;
+  const classification = low(o.classification);
+  if (!BOUNDARY_CLASSIFICATIONS.includes(classification))
+    err(
+      `${namedAt}: "classification" must be one of ${BOUNDARY_CLASSIFICATIONS.join(", ")}.`,
+    );
+  const evidenceStatus = low(o.evidence_status);
+  if (!EVIDENCE_STATUSES.includes(evidenceStatus))
+    err(
+      `${namedAt}: "evidence_status" must be one of ${EVIDENCE_STATUSES.join(", ")}.`,
+    );
+  if (processSource === "typical_assumption" && evidenceStatus === "known")
+    err(
+      `${namedAt}: a typical-process assumption cannot claim evidence_status "known". ` +
+        `Use "assumed" or "unknown".`,
+    );
+  const steps = strArray(o.process_steps, `${namedAt} "process_steps"`, 1);
+  for (const step of steps) {
+    if (!processSteps.some((s) => key(s.name) === key(step)))
+      err(
+        `${namedAt}: "process_steps" names "${step}", which process steps do not list.`,
+      );
+  }
+  return {
+    candidate,
+    classification,
+    processSteps: steps,
+    sameTeam: bool(o, "same_team", namedAt),
+    sameRecords: bool(o, "same_records", namedAt),
+    separateOwnership: bool(o, "separate_ownership", namedAt),
+    separateProcess: bool(o, "separate_process", namedAt),
+    separateSystemOfRecord: bool(
+      o,
+      "separate_system_of_record",
+      namedAt,
+    ),
+    userWantsSplit: bool(o, "user_wants_split", namedAt),
+    evidenceStatus,
+    evidence: str(o, "evidence", namedAt),
+  };
+});
+if (boundaryFacts.length === 0)
+  err(
+    `process: "boundary_facts" must carry process evidence for every ` +
+      `core feature, optional feature and neighboring domain.`,
+  );
+dupCheckProcess(
+  boundaryFacts.map((f) => f.candidate),
+  "process boundary_facts",
+);
+const boundaryFactByKey = new Map(
+  boundaryFacts.map((f) => [key(f.candidate), f]),
+);
+const processRecord = {
+  source: processSource,
+  ...(processAssumption ? { assumption: processAssumption } : {}),
+  domain: processDomain,
+  actors: processActors,
+  steps: processSteps,
+  recordsTogether: processRecordsTogether,
+  handoffs: processHandoffs,
+  boundaryFacts,
+};
 
 // Flows: handoffs and boundary crossings before, during and
 // after the main work. At least one flow in each phase, so the
@@ -865,6 +1122,108 @@ const addedEntityByKey = new Map(
 const addedNeighborByKey = new Map(
   addedNeighbors.map((d) => [key(d.name), d]),
 );
+// Process boundary cross-check. Every final candidate carries
+// process evidence matching its classification. Same team and
+// same records cannot be filed as neighboring only because a
+// product sells the work separately or because it has its own
+// lifecycle. Neighboring needs separate ownership, process, or
+// system of record, or the user wants it split.
+{
+  const candidates = [
+    ...allFeatures.map((f) => ({
+      name: f.name,
+      classification: f.optional ? "optional_feature" : "core_feature",
+    })),
+    ...neighboringDomains.map((d) => ({
+      name: d.name,
+      classification: "neighboring_domain",
+    })),
+  ];
+  for (const candidate of candidates) {
+    const fact = boundaryFactByKey.get(key(candidate.name));
+    if (!fact) {
+      err(
+        `process boundary_facts has no process evidence for "${candidate.name}". ` +
+          `Record the process before classifying candidate features.`,
+      );
+      continue;
+    }
+    if (fact.classification !== candidate.classification)
+      err(
+        `process boundary_facts ("${candidate.name}"): classification is ` +
+          `"${fact.classification}" but the model classifies it as ` +
+          `"${candidate.classification}".`,
+      );
+    const separate =
+      fact.separateOwnership ||
+      fact.separateProcess ||
+      fact.separateSystemOfRecord ||
+      fact.userWantsSplit;
+    if (
+      candidate.classification === "neighboring_domain" &&
+      fact.sameTeam &&
+      fact.sameRecords &&
+      !fact.separateOwnership &&
+      !fact.separateSystemOfRecord &&
+      !fact.userWantsSplit
+    )
+      err(
+        `process boundary_facts ("${candidate.name}"): same team and same records ` +
+          `cannot be a neighboring domain only because products sell it separately ` +
+          `or because it has its own lifecycle. Classify it as a feature, or record ` +
+          `separate ownership, separate system of record, or that the user wants it split.`,
+      );
+    if (candidate.classification === "neighboring_domain" && !separate)
+      err(
+        `process boundary_facts ("${candidate.name}"): a neighboring domain needs ` +
+          `separate ownership, separate process, separate system of record, or the ` +
+          `user wants it split. Sold separately alone is not a process boundary.`,
+      );
+    if (
+      candidate.classification !== "neighboring_domain" &&
+      fact.userWantsSplit
+    )
+      err(
+        `process boundary_facts ("${candidate.name}"): the user wants it split, so ` +
+          `classify it as a neighboring domain, not as a feature in this domain.`,
+      );
+  }
+  for (const fact of boundaryFacts) {
+    if (!candidates.some((c) => key(c.name) === key(fact.candidate)))
+      err(
+        `process boundary_facts ("${fact.candidate}") names no final feature or ` +
+          `neighboring domain. Every boundary candidate must be accounted for.`,
+      );
+  }
+  // Every request-named job or thing is accounted for in the
+  // process record, by step, record, records-together group, or
+  // boundary candidate. A request name cannot enter only as a
+  // product-category label.
+  const processNames = new Set<string>();
+  const addProcessName = (name: string) => processNames.add(key(name));
+  addProcessName(processDomain.name);
+  for (const actor of processActors) addProcessName(actor.name);
+  for (const step of processSteps) {
+    addProcessName(step.name);
+    addProcessName(step.lifecycle);
+    for (const record of step.records) addProcessName(record);
+  }
+  for (const group of processRecordsTogether)
+    for (const record of group.records) addProcessName(record);
+  for (const handoff of processHandoffs) {
+    addProcessName(handoff.name);
+    addProcessName(handoff.record);
+  }
+  for (const fact of boundaryFacts) addProcessName(fact.candidate);
+  for (const name of named) {
+    if (!processNames.has(key(name)))
+      err(
+        `process does not account for request-named "${name}". Record it in a ` +
+          `process step, its records, a records_together group, a handoff, or ` +
+          `boundary_facts before classifying features.`,
+      );
+  }
+}
 const additionsBySource: Record<
   string,
   { features: number; entities: number; neighboring_domains: number; total: number }
@@ -2251,6 +2610,7 @@ const optionalVerification: {
   targetKind: "feature" | "neighboring_domain";
   vendor: string;
   soldApart: boolean;
+  packaging: string;
   url: string;
 }[] = [];
 for (const [i, o] of arr("optional_verification").entries()) {
@@ -2291,6 +2651,19 @@ for (const [i, o] of arr("optional_verification").entries()) {
   const targetKind = hasNeighbor ? "neighboring_domain" : "feature";
   const rawVendor = str(o, "vendor", at);
   const soldApart = bool(o, "sold_apart_or_left_out", at);
+  const packaging = low(o.packaging);
+  if (!PACKAGING_KINDS.includes(packaging))
+    err(
+      `${at}: "packaging" must be one of ${PACKAGING_KINDS.join(", ")}. ` +
+        `Sold apart and left out are different product-boundary facts.`,
+    );
+  if (
+    PACKAGING_KINDS.includes(packaging) &&
+    soldApart !== (packaging === "sold_apart" || packaging === "left_out")
+  )
+    err(
+      `${at}: "sold_apart_or_left_out" must match "packaging" "${packaging}".`,
+    );
   const url = str(o, "url", at);
   const vendor = resolveVendor(rawVendor);
   const target = `${targetKind.replace("_", " ")} "${targetName ?? targetRaw}"`;
@@ -2320,6 +2693,7 @@ for (const [i, o] of arr("optional_verification").entries()) {
       targetKind,
       vendor,
       soldApart,
+      packaging,
       url,
     });
 }
@@ -2951,7 +3325,7 @@ const featureClaims = featureInfos.map((f) => {
     core_feature: !f.optional,
     request_named: f.namedDirectly,
     contains_request_named_thing: f.inside.some((t) => t.requestNamed),
-    decided_by: "band_and_feature_rule",
+    decided_by: "process_boundary",
     status,
     checked: f.packagingChecked,
     sold_apart_or_left_out: f.packagingSoldApart,
@@ -2986,7 +3360,7 @@ const neighboringDomainClaims = neighboringDomains.map((d) => {
   return {
     neighboring_domain: d.name,
     request_named: neighboringRequestOrder.has(key(d.name)),
-    decided_by: "boundary_classification",
+    decided_by: "process_boundary",
     status,
     checked: checks.length,
     sold_apart_or_left_out: soldApart,
@@ -3002,6 +3376,197 @@ const neighboringConfirmed = neighboringDomainClaims.filter(
 const neighboringContradicted = neighboringDomainClaims.filter(
   (c) => c.status === "contradicted",
 );
+// Boundary decisions. Vendor research compares product
+// boundaries with the user's process. When the process crosses
+// a product boundary, or process evidence itself conflicts,
+// the user decides. Aggregate never silently moves work across
+// the boundary, and never lets sold separately alone make work
+// neighboring when the same team works around the same records.
+const packagingDetail = (
+  target: string,
+  targetKind: "feature" | "neighboring_domain",
+) => {
+  const checks = optionalVerification.filter(
+    (v) => v.targetKind === targetKind && key(v.target) === key(target),
+  );
+  const count = (packaging: string) =>
+    checks.filter((v) => v.packaging === packaging).length;
+  return {
+    checked: checks.length,
+    included: count("included"),
+    sold_apart: count("sold_apart"),
+    left_out: count("left_out"),
+    integration: count("integration"),
+    sold_apart_or_left_out: checks.filter((v) => v.soldApart).length,
+    vendors_sold_apart: checks
+      .filter((v) => v.packaging === "sold_apart")
+      .map((v) => v.vendor),
+    vendors_integration: checks
+      .filter((v) => v.packaging === "integration")
+      .map((v) => v.vendor),
+    vendors_included: checks
+      .filter((v) => v.packaging === "included")
+      .map((v) => v.vendor),
+  };
+};
+const boundaryFactOut = (fact: BoundaryFact) => ({
+  candidate: fact.candidate,
+  classification: fact.classification,
+  process_steps: fact.processSteps,
+  same_team: fact.sameTeam,
+  same_records: fact.sameRecords,
+  separate_ownership: fact.separateOwnership,
+  separate_process: fact.separateProcess,
+  separate_system_of_record: fact.separateSystemOfRecord,
+  user_wants_split: fact.userWantsSplit,
+  evidence_status: fact.evidenceStatus,
+  evidence: fact.evidence,
+});
+type BoundaryDecision = {
+  candidate: string;
+  classification: string;
+  topic: string;
+  reasons: string[];
+  process_source: string;
+  process_assumption?: string;
+  process_evidence: ReturnType<typeof boundaryFactOut>;
+  packaging: ReturnType<typeof packagingDetail>;
+  answers: {
+    is: string;
+    label: string;
+    recommended: boolean;
+    entities_added: string[];
+    entities_removed: string[];
+    facts: string;
+  }[];
+  recommended: string;
+};
+const boundaryDecisions: BoundaryDecision[] = [];
+{
+  const candidates = [
+    ...featureInfos.map((f) => ({
+      name: f.name,
+      classification: f.optional ? "optional_feature" : "core_feature",
+      targetKind: "feature" as const,
+      entities: f.entities.map((t) => t.name),
+      requestNamed: f.requestNamed,
+    })),
+    ...neighboringDomains.map((d) => ({
+      name: d.name,
+      classification: "neighboring_domain",
+      targetKind: "neighboring_domain" as const,
+      entities: [] as string[],
+      requestNamed: neighboringRequestOrder.has(key(d.name)),
+    })),
+  ];
+  for (const candidate of candidates) {
+    const fact = boundaryFactByKey.get(key(candidate.name))!;
+    const packaging = packagingDetail(candidate.name, candidate.targetKind);
+    const reasons: string[] = [];
+    const productBoundary =
+      packaging.sold_apart + packaging.integration;
+    if (
+      candidate.classification !== "neighboring_domain" &&
+      (fact.sameTeam || fact.sameRecords) &&
+      productBoundary > 0 &&
+      productBoundary >= packaging.included
+    )
+      reasons.push(
+        "The user process keeps this work with the same team or records, " +
+          "but checked products sell it apart or reach it by integration.",
+      );
+    if (
+      candidate.classification === "neighboring_domain" &&
+      (fact.sameTeam || fact.sameRecords || candidate.requestNamed) &&
+      packaging.included > productBoundary + packaging.left_out
+    )
+      reasons.push(
+        "The process classification is neighboring, but checked products " +
+          "mostly include this work inside the product boundary.",
+      );
+    if (
+      candidate.classification !== "neighboring_domain" &&
+      (fact.separateOwnership || fact.separateSystemOfRecord)
+    )
+      reasons.push(
+        "Process evidence says ownership or system of record is separate, " +
+          "but the model keeps this work as a feature in this domain.",
+      );
+    if (
+      candidate.classification === "neighboring_domain" &&
+      fact.sameTeam &&
+      fact.sameRecords &&
+      (fact.separateOwnership ||
+        fact.separateSystemOfRecord ||
+        fact.userWantsSplit)
+    )
+      reasons.push(
+        "The same team works around the same records, but ownership, system " +
+          "of record, or the user's split request points across the boundary.",
+      );
+    if (fact.evidenceStatus === "unknown")
+      reasons.push(
+        "Boundary-changing process evidence is unknown. Intake did not settle " +
+          "same team, same records, separate ownership, separate process, " +
+          "separate system of record, or whether the user wants a split.",
+      );
+    if (reasons.length === 0) continue;
+    const keepLabel =
+      candidate.classification === "neighboring_domain"
+        ? `Keep ${candidate.name} as a neighboring domain with a handoff`
+        : `Keep ${candidate.name} inside this domain as a feature`;
+    const moveLabel =
+      candidate.classification === "neighboring_domain"
+        ? `Bring ${candidate.name} inside this domain as a feature`
+        : `Split ${candidate.name} out as a neighboring domain`;
+    boundaryDecisions.push({
+      candidate: candidate.name,
+      classification: candidate.classification,
+      topic: `${candidate.name} boundary`,
+      reasons,
+      process_source: processSource,
+      ...(processAssumption
+        ? { process_assumption: processAssumption }
+        : {}),
+      process_evidence: boundaryFactOut(fact),
+      packaging,
+      answers: [
+        {
+          is: "keep_process_boundary",
+          label: keepLabel,
+          recommended: true,
+          entities_added: [],
+          entities_removed: [],
+          facts:
+            processSource === "typical_assumption"
+              ? "Recommended from the labeled typical-process assumption, not from a user fact."
+              : "Recommended because the user's process decides the boundary.",
+        },
+        {
+          is: "move_across_boundary",
+          label: moveLabel,
+          recommended: false,
+          entities_added:
+            candidate.classification === "neighboring_domain"
+              ? []
+              : [],
+          entities_removed:
+            candidate.classification === "neighboring_domain"
+              ? []
+              : candidate.entities,
+          facts:
+            candidate.classification === "neighboring_domain"
+              ? "Bringing it inside requires modeling its entities as a feature in this domain."
+              : "Splitting it out removes its entities from this module and requires a separate domain model and handoff.",
+        },
+      ],
+      recommended: "keep_process_boundary",
+    });
+  }
+}
+const boundaryDecisionKeys = new Set(
+  boundaryDecisions.map((d) => key(d.candidate)),
+);
 const neighboringDomainsOut = neighboringDomains.map((d) => {
   const claim = neighboringClaimByKey.get(key(d.name))!;
   return {
@@ -3014,16 +3579,16 @@ const neighboringDomainsOut = neighboringDomains.map((d) => {
     ...(d.source ? { source: d.source } : {}),
     ...(d.reason ? { reason: d.reason } : {}),
     request_named: neighboringRequestOrder.has(key(d.name)),
-    separate_domain_model_required: neighboringRequestOrder.has(
-      key(d.name),
-    ),
+    separate_domain_model_required:
+      neighboringRequestOrder.has(key(d.name)) &&
+      !boundaryDecisionKeys.has(key(d.name)),
+    boundary_decision: boundaryDecisionKeys.has(key(d.name)),
+    process_boundary: boundaryFactOut(boundaryFactByKey.get(key(d.name))!),
     entities: [] as string[],
     lists: [] as string[],
     packaging: {
       status: claim.status,
-      checked: claim.checked,
-      sold_apart_or_left_out: claim.sold_apart_or_left_out,
-      included: claim.included,
+      ...packagingDetail(d.name, "neighboring_domain"),
     },
   };
 });
@@ -3115,11 +3680,11 @@ const featureOut = (f: FeatureInfo) => ({
     lists: f.lists.length,
     platform_labels: f.platform.length,
   },
+  boundary_decision: boundaryDecisionKeys.has(key(f.name)),
+  process_boundary: boundaryFactOut(boundaryFactByKey.get(key(f.name))!),
   packaging: {
     status: featureClaimByKey.get(key(f.name))!.status,
-    checked: f.packagingChecked,
-    sold_apart_or_left_out: f.packagingSoldApart,
-    included: f.packagingChecked - f.packagingSoldApart,
+    ...packagingDetail(f.name, "feature"),
   },
 });
 const bandOut = (t: Classified) => ({
@@ -3138,12 +3703,16 @@ const bandOut = (t: Classified) => ({
 // arithmetic on the recommended path, core plus recommended
 // optional features.
 const optionalFeaturesDecision = optionalFeatureInfos.length > 0 ? 1 : 0;
+const boundaryDecisionCount = boundaryDecisions.length;
 const modelingWhenRecommended = asked.filter((q) =>
   inRecommendedFeature(q.thing),
 ).length;
-const questionCount = optionalFeaturesDecision + asked.length;
+const questionCount =
+  boundaryDecisionCount + optionalFeaturesDecision + asked.length;
 const questionCountWhenRecommended =
-  optionalFeaturesDecision + modelingWhenRecommended;
+  boundaryDecisionCount +
+  optionalFeaturesDecision +
+  modelingWhenRecommended;
 
 // Completeness, the headline. Every candidate job is accounted
 // for as a core feature, an optional feature, or a neighboring
@@ -3235,6 +3804,29 @@ const completeness = {
   neighboring_internal: neighboringInternalClassifications,
   closure_contradictions: closureContradictions,
   closure_contradictions_unexplained: unexplainedContradictions.length,
+  process_source: processSource,
+  process_is_assumption: processSource === "typical_assumption",
+  ...(processAssumption ? { process_assumption: processAssumption } : {}),
+  process_domain: processDomain,
+  process_actors: processActors.map((a) => a.name),
+  process_steps: processSteps.map((s) => s.name),
+  process_lifecycles: [...new Set(processSteps.map((s) => s.lifecycle))],
+  process_records_together: processRecordsTogether,
+  process_handoffs: processHandoffs.map((h) => ({
+    name: h.name,
+    from_step: h.fromStep,
+    to_step: h.toStep,
+    record: h.record,
+    boundary: h.boundary,
+  })),
+  process_boundary_facts_accounted: boundaryFacts.length,
+  process_boundary_candidates:
+    featureInfos.length + neighboringDomains.length,
+  process_unknown_boundary_evidence: boundaryFacts
+    .filter((f) => f.evidenceStatus === "unknown")
+    .map((f) => f.candidate),
+  boundary_decisions: boundaryDecisions.map((d) => d.candidate),
+  boundary_decision_count: boundaryDecisions.length,
   candidate_features: featureInfos.length + neighboringDomains.length,
   memory_features: memoryFeatures.length,
   final_features: featureInfos.length,
@@ -3247,8 +3839,10 @@ const completeness = {
   request_named_neighboring_domains: neighboringDomains
     .filter((d) => neighboringRequestOrder.has(key(d.name)))
     .map((d) => d.name),
-  scope_expansion_required: neighboringDomains.some((d) =>
-    neighboringRequestOrder.has(key(d.name)),
+  scope_expansion_required: neighboringDomains.some(
+    (d) =>
+      neighboringRequestOrder.has(key(d.name)) &&
+      !boundaryDecisionKeys.has(key(d.name)),
   ),
   memory_things: memoryClassified.length,
   memory_accounted: memoryAccounted,
@@ -3412,17 +4006,38 @@ console.log(
         additions_by_source: additionsBySource,
         classifications: classifications.map(classificationOut),
       },
+      process: {
+        source: processRecord.source,
+        ...(processRecord.assumption
+          ? { assumption: processRecord.assumption }
+          : {}),
+        domain: processRecord.domain,
+        actors: processRecord.actors,
+        steps: processRecord.steps,
+        records_together: processRecord.recordsTogether,
+        handoffs: processRecord.handoffs.map((h) => ({
+          name: h.name,
+          from_step: h.fromStep,
+          to_step: h.toStep,
+          record: h.record,
+          boundary: h.boundary,
+        })),
+        boundary_facts: boundaryFacts.map(boundaryFactOut),
+      },
+      boundary_decisions: boundaryDecisions,
       features: featuresOut,
       neighboring_domains: neighboringDomainsOut,
       shared_reference_entities: sharedReferenceEntities,
       question_count: questionCount,
       question_count_when_recommended: questionCountWhenRecommended,
       question_breakdown: {
+        boundary_decisions: boundaryDecisionCount,
         optional_features: optionalFeaturesDecision,
         neighboring_domains: 0,
         modeling: asked.length,
         modeling_when_recommended: modelingWhenRecommended,
       },
+      boundary_decision_count: boundaryDecisionCount,
       modeling_question_count: asked.length,
       entities_when_recommended: entitiesWhenRecommended,
       lists_when_recommended: listsWhenRecommended,
@@ -3480,10 +4095,16 @@ console.log(
       })),
       variance: {
         contradiction_rule:
-          "Boundary classification, feature membership, defining " +
-          "entities, the shared reference rule and the band rule decide; vendor " +
-          "contradiction is noted only, unless the request names " +
-          "the thing, then the request wins over the band sort.",
+          "The user's process decides domain boundaries. Feature membership, " +
+          "defining entities, the shared reference rule and the band rule decide " +
+          "the rest; vendor packaging contradiction becomes a boundary decision " +
+          "when the process crosses a product boundary, and is otherwise noted. " +
+          "When the request names the thing, the request wins over the band sort.",
+        process_source: processSource,
+        ...(processAssumption
+          ? { process_assumption: processAssumption }
+          : {}),
+        boundary_decisions: boundaryDecisions,
         memory_only: classified
           .filter((t) => t.inMemory && t.present.size === 0)
           .sort(byName)

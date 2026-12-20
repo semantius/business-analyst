@@ -63,9 +63,12 @@ other question tool or picker your agent has is fine to use.
    Re-read both skills after running it, since the update may have
    changed either. CLI currency per use-semantius docs; outdated
    means warn, never stop; no network, skip silently.
-2. **Intake.** One message that settles three things: what the
-   module must do, its name and slug, and which products to model
-   it on. Ask only what the request leaves open:
+2. **Intake.** One message that settles what the module must
+   do, the process facts that change boundaries, its name and
+   slug, and which products to model it on. Ask only what the
+   request leaves open. Do not turn intake into a long
+   interview, and do not re-ask process facts the request
+   already states:
    - **What it must do.** A request that says what to track or
      manage has answered this ("track job postings and applicants"):
      restate it in one line and do not ask for it again. Ask "What
@@ -76,6 +79,17 @@ other question tool or picker your agent has is fine to use.
      gives. No catalog fixes them, and step 3 needs them to check
      before research starts. A reply that does not change them
      confirms them.
+   - **Process boundary facts.** A domain is the user's
+     end-to-end process, not a product category, and one domain
+     can contain several lifecycles. When the request names work
+     products often sell separately, such as support tickets
+     beside customer sign-up and usage, settle only the facts
+     that change the boundary: same team, same records that
+     must stay together, separate ownership, separate process,
+     separate system of record, or the user wants it split.
+     Ask in one short question when open. Same team around the
+     same records stays inside the domain even when SaaS sells
+     it separately.
    - **Products.** Ask whether to model it on a product the user
      knows, with two or three examples, unless the request names
      one. Named products join the research set in step 4. No
@@ -109,19 +123,31 @@ other question tool or picker your agent has is fine to use.
    check runs again in step 6 with the researched entities.
 4. **Research.** Read `references/research-process.md` in this
    skill's directory and follow it in full: record every input
-   that entered the process with its source, then candidate
-   features from domain knowledge first, each a job. Boundary step
-   before entities and questions: classify each candidate as
-   core feature, optional feature inside this domain, or
-   neighboring domain. Then entities from domain knowledge
+   that entered the process with its source, then record the
+   user's end-to-end process before candidate features are
+   classified: actors, work steps, records that must stay
+   together, handoffs, and process evidence for every boundary
+   candidate. A domain is that process, not a product category,
+   and one domain can contain several lifecycles. Candidate
+   features come from domain knowledge, each a job. Boundary
+   step before entities and questions: classify each candidate
+   by the process as core feature, optional feature inside
+   this domain, or neighboring domain. Same team around the
+   same records stays a feature, even when SaaS products sell
+   it separately and it has its own lifecycle. Neighboring
+   domain means separate ownership, process, or system of
+   record, or the user wants it split. Then entities from domain knowledge
    inside each feature. Exactly one core feature, always
    built. Optional features are yes or no, each with its
    entities, lists and platform labels inside. Neighboring
    domains are not optional features: name boundary and
    handoff, model no entities inside them, and count no
    question for them. Boundary entities belong to the feature
-   that uses them. If the request names a neighboring domain,
-   scope expands to a separate domain model for it. No
+   that uses them. If the request names neighboring work with
+   separate process evidence, scope expands to a separate
+   domain model for it. When the user's process crosses a
+   product boundary, aggregate creates a boundary decision,
+   not a silent neighboring-domain classification. No
    optional mark per entity: optional means the feature is
    optional. Each feature names its defining entities, the
    entities without which it does not exist. Fixed bands,
@@ -143,15 +169,17 @@ other question tool or picker your agent has is fine to use.
    and vendor object that needs it, and add what was found
    from inputs, vendor pages or flows with its source and
    reason showing, never by rewriting the memory model.
-   Neighboring internal is not a dumping ground: work with its
-   own job, users and lifecycle inside this domain that can be
-   left out whole is a candidate optional feature first; work
-   with its own job, users, lifecycle and system of record
-   outside this domain may be an added neighboring domain;
+   Neighboring internal is not a dumping ground: work done by
+   the same team around the same records that can be left out
+   whole is a candidate optional feature first, even when
+   products sell it separately; work with separate ownership,
+   process, or system of record, or that the user wants split,
+   may be an added neighboring domain;
    neighboring internal needs the boundary record, the
    handoff, and why it is neither a feature nor a neighboring
    domain of its own. Then packaging verification per feature and
-   neighboring domain, vendor answers for the choices, and
+   neighboring domain, comparing product boundaries and
+   entities with the process, vendor answers for the choices, and
    `scripts/aggregate.ts` combines them by fixed rules, with
    completeness first and no question cap. Run it again until
    zero unclassified remain. Its consistency
@@ -163,7 +191,8 @@ other question tool or picker your agent has is fine to use.
    in the research set, and the outcome the user named is the goal
    the model must serve.
 5. **Show the short result.** The complete model first, in one
-   message: each feature from the aggregate result's `features`,
+   message: the process domain and lifecycles in one line, then
+   each feature from the aggregate result's `features`,
    core feature first, with its entities, shared reference
    entities, lists and platform labels, so every thing the
    model holds is accounted for under the feature it belongs
@@ -174,9 +203,12 @@ other question tool or picker your agent has is fine to use.
    visible in the overview. Then neighboring domains
    from `neighboring_domains`, one line each with boundary and
    handoff, and no entities inside them, added ones with their
-   source and reason. If the request named a neighboring
-   domain, say scope expands to a separate domain model for
-   it. Name the completeness result in one line: every
+   source and reason. If the request named neighboring work
+   with separate process evidence and no boundary decision,
+   say scope expands to a separate domain model for it. Name
+   boundary decisions as decisions, with process evidence and
+   product packaging kept apart. Name the completeness result in one line: process
+   coverage, every
    candidate job accounted for as a feature or neighboring
    domain, every thing in exactly one feature, shared
    reference entities accounted for, and closure with zero
@@ -219,16 +251,19 @@ other question tool or picker your agent has is fine to use.
    existing entities (users, departments, people) and reuse via
    use-semantius deduplication.
 7. **Decisions.** The decisions are the aggregate result's
-   `optional_features`, then `questions`, in that order,
-   unchanged, all of them: there is no question cap and no
-   choice is decided silently past a limit. Optional features
+   `boundary_decisions`, then `optional_features`, then
+   `questions`, in that order, unchanged, all of them: there is
+   no question cap and no choice is decided silently past a
+   limit. Boundary decisions ask whether to keep the process
+   boundary, recommended, or move work across it. Optional features
    are one yes or no decision, which features go into the
    Semantius module. Added optional features and entities are
    decided the same as memory ones; their provenance was named
    in the overview, not hidden. Neighboring domains count no
    question, added neighboring domains included; they were
-   named in the overview with their handoffs, and a request
-   naming one expands scope to a separate domain model. No
+   named in the overview with their handoffs. A request naming
+   neighboring work with separate process evidence and no
+   boundary decision expands scope to a separate domain model. No
    optional entities questions: optional means the feature is
    optional, and core feature entities are always built. No
    entity-versus-field question for a defining entity, a
