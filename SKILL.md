@@ -108,8 +108,9 @@ other question tool or picker your agent has is fine to use.
    model revisited. No hit: continue to research; the overlap
    check runs again in step 6 with the researched entities.
 4. **Research.** Read `references/research-process.md` in this
-   skill's directory and follow it in full: candidate features
-   from domain knowledge first, each a job. Boundary step
+   skill's directory and follow it in full: record every input
+   that entered the process with its source, then candidate
+   features from domain knowledge first, each a job. Boundary step
    before entities and questions: classify each candidate as
    core feature, optional feature inside this domain, or
    neighboring domain. Then entities from domain knowledge
@@ -134,10 +135,26 @@ other question tool or picker your agent has is fine to use.
    at handoff. Department and Location are shared reference
    entities. A feature without entities does not exist. Then
    research checks it: vendor verification, entities per
-   vendor, packaging verification per feature and neighboring
-   domain, vendor answers for the choices, and
+   vendor, a boundary and handoff walk before, during and
+   after the main work checking external actors, approvals,
+   money and compliance, then closure reconciliation before
+   questions. Nothing that entered the process may disappear
+   unclassified: classify every input, flow, vendor-only thing
+   and vendor object that needs it, and add what was found
+   from inputs, vendor pages or flows with its source and
+   reason showing, never by rewriting the memory model.
+   Neighboring internal is not a dumping ground: work with its
+   own job, users and lifecycle inside this domain that can be
+   left out whole is a candidate optional feature first; work
+   with its own job, users, lifecycle and system of record
+   outside this domain may be an added neighboring domain;
+   neighboring internal needs the boundary record, the
+   handoff, and why it is neither a feature nor a neighboring
+   domain of its own. Then packaging verification per feature and
+   neighboring domain, vendor answers for the choices, and
    `scripts/aggregate.ts` combines them by fixed rules, with
-   completeness first and no question cap. Its consistency
+   completeness first and no question cap. Run it again until
+   zero unclassified remain. Its consistency
    step removes modeling answers that reopen feature or entity
    existence: Talent pool or a mark and Agency or a source
    value duplicate the feature yes or no question. Draft and review
@@ -151,23 +168,34 @@ other question tool or picker your agent has is fine to use.
    entities, lists and platform labels, so every thing the
    model holds is accounted for under the feature it belongs
    to. Name shared reference entities with owner domain and
-   other domains that use them. Then neighboring domains
+   other domains that use them. Name additions found from
+   inputs, vendor pages or flows in the same lists, with where
+   each came from and why it was added, so provenance is
+   visible in the overview. Then neighboring domains
    from `neighboring_domains`, one line each with boundary and
-   handoff, and no entities inside them. If the request named
-   a neighboring domain, say scope expands to a separate
-   domain model for it. Name the completeness result in one
-   line: every candidate job accounted for as a feature or
-   neighboring domain, every thing in exactly one feature, and
-   shared reference entities accounted for, or what is missing. Then similar products, the decision count and their topics only, never the
-   questions or their facts: those come one at a time in step 7,
+   handoff, and no entities inside them, added ones with their
+   source and reason. If the request named a neighboring
+   domain, say scope expands to a separate domain model for
+   it. Name the completeness result in one line: every
+   candidate job accounted for as a feature or neighboring
+   domain, every thing in exactly one feature, shared
+   reference entities accounted for, and closure with zero
+   unclassified inputs, flows, vendor objects and vendor-only
+   things, or what is missing and not clean. Then similar
+   products, the decision count and their topics only, never
+   the questions or their facts: those come one at a time in step 7,
    each with its own context. Offer the full table with sources
    in one line for anyone who wants to check the research; do
    not force it on users who only want the decisions. List the
    settled facts under "Settled, because all products checked do
    the same", one short line each. Then the completeness and
    variance lines, in plain words, one line each when there are
-   any: things only products have that memory never named,
-   things only memory named and no product read found, choices
+   any: rejected leftovers with count and reasons in summary,
+   neighboring internal and rejected classifications that need
+   judgment, closure contradictions explained or not, things
+   only products have that memory never named and where each
+   was classified, things only memory named and no product read
+   found, choices
    no product page checked, choices not asked because they
    reopen feature or entity existence, choices not asked because shared,
    packaging claims nobody checked per feature and neighboring
@@ -195,8 +223,12 @@ other question tool or picker your agent has is fine to use.
    unchanged, all of them: there is no question cap and no
    choice is decided silently past a limit. Optional features
    are one yes or no decision, which features go into the
-   Semantius module. Neighboring domains count no question;
-   they were named in the overview with their handoffs. No
+   Semantius module. Added optional features and entities are
+   decided the same as memory ones; their provenance was named
+   in the overview, not hidden. Neighboring domains count no
+   question, added neighboring domains included; they were
+   named in the overview with their handoffs, and a request
+   naming one expands scope to a separate domain model. No
    optional entities questions: optional means the feature is
    optional, and core feature entities are always built. No
    entity-versus-field question for a defining entity, a
@@ -297,8 +329,10 @@ other question tool or picker your agent has is fine to use.
    entity list adjusted by the decision answers, the model notes
    and the similar products line handed over as the decided
    scope. The build creates one Semantius module from the
-   chosen features. Neighboring domains are not built in this
-   module; only boundary entities in chosen features are.
+   chosen features, added features and entities included the
+   same as memory ones when chosen. Neighboring domains are
+   not built in this module, added neighboring domains
+   included; only boundary entities in chosen features are.
    Hand over the chosen features with their entities and
    lists, shared reference entities with owner domain and
    other domains, and each entity's bands: size band,
