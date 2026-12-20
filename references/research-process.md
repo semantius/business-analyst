@@ -94,9 +94,11 @@ The result is always the same shape:
 - **Similar products**: the researched products the model follows,
   named as similar, never as endorsement.
 - **Model notes**: modeling facts only.
-- **Decisions**: boundary decisions first when the user's
-  process crosses a product boundary or process evidence
-  conflicts, then optional features, then modeling choices.
+- **Decisions**: one bundled team-and-ownership intake
+  question first when evidence for request-named work is
+  unknown, then boundary decisions when the user's process
+  crosses a product boundary or process evidence conflicts,
+  then optional features, then modeling choices.
   Each answer names the entities it adds or removes,
   recommended answer first.
 - **Research notes**: the lists behind the entry, the other names
@@ -152,9 +154,10 @@ Path order:
    neighboring domain in the final model, added ones included.
    Vendor research compares product boundaries and entities
    with the process. Evidence never moves a classification by
-   itself. When the user's process crosses a product boundary,
-   aggregate creates an explicit boundary decision, not a
-   silent neighboring-domain classification.
+   itself. Known user process evidence settles a crossing.
+   Assumed evidence crossing a product boundary, or
+   conflicting process evidence, creates an explicit boundary
+   decision, not a silent neighboring-domain classification.
 7. Vendor answers for the choices the final model already
    wrote, memory choices and choices on added entities alike.
 8. Aggregate with `bun scripts/aggregate.ts research.json`.
@@ -230,9 +233,17 @@ neighboring domain only because products sell the work
 separately or because it has its own lifecycle. Neighboring
 needs separate ownership, process, or system of record, or the
 user wants it split. If the user wants it split, it is not a
-feature in this domain. Unknown boundary evidence becomes a
-boundary decision; live intake should settle it first when one
-short question can.
+feature in this domain. Unknown boundary evidence never
+becomes one decision per candidate. Live intake settles team
+and ownership for the request-named work together in one
+short question. If intake did not settle it, aggregate
+creates that one bundled intake question and counts it once.
+Unknown evidence for work the request never named creates no
+question; completeness names it as a provisional
+classification and a limit, with the reason it was not asked.
+Under `typical_assumption`, unknown evidence asks no
+fictional user. It stays a labeled assumption to review.
+Ownership is never invented to fill the gap.
 
 **`flows`** and **`boundary_checks`** come from the boundary
 and handoff walk, after vendor reading and before closure.
@@ -724,8 +735,10 @@ allow; an unchecked claim stays unverified and the aggregate
 says so, per feature and neighboring domain. Vendor research
 compares product boundaries and entities with the user's
 process. Evidence never moves a classification by itself.
-When the process crosses a product boundary, aggregate creates
-a boundary decision. Whether this user needs the optional
+Known user process evidence settles a crossing and packaging
+is noted. Assumed evidence crossing a product boundary, or
+conflicting process evidence, creates a boundary decision.
+Whether this user needs the optional
 feature is still the user's decision.
 
 ## 6. Vendor answers for the choices
@@ -765,8 +778,10 @@ and refuses a broken file. Then it aggregates by fixed rules:
 - `completeness`, first in the result and the headline, with
   `closure` beside it: process source, assumption when typical,
   actors, steps, lifecycles, records together, handoffs,
-  boundary facts accounted, unknown boundary evidence, and
-  boundary decisions; inputs total, classified and
+  boundary facts accounted, unknown boundary evidence, the
+  candidates the one bundled intake question covers, unknown
+  candidates not asked with reasons, and boundary decisions;
+  inputs total, classified and
   unclassified; vendor objects total, classified and
   unclassified; vendor-only leftovers and vendor-only things
   classified with outcome, target and reason; flows total,
@@ -781,7 +796,8 @@ and refuses a broken file. Then it aggregates by fixed rules:
   named and counted; and every feature holding at least one
   entity. Neighboring domains hold no entities here. If the
   request named neighboring work with separate process
-  evidence and no boundary decision, completeness names it and
+  evidence and no boundary decision or bundled intake
+  question, completeness names it and
   says scope expansion to a separate domain model is required.
   Plus things with zero vendor coverage, choices
   with zero vendor answers, choices not asked because they
@@ -861,8 +877,11 @@ and refuses a broken file. Then it aggregates by fixed rules:
   `platform_labels_when_recommended` are built beside this
   list, platform labels as small name-only entities, never
   asked about.
-- `process` and `boundary_decisions`: the recorded process,
-  labeled as an assumption when typical, and every explicit
+- `process`, `boundary_intake_question` and
+  `boundary_decisions`: the recorded process, labeled as an
+  assumption when typical, at most one bundled intake
+  question covering every request-named candidate with
+  unknown team-and-ownership evidence, and every explicit
   boundary decision where the process crosses a product
   boundary or process evidence conflicts. Keeping the process
   boundary is recommended. Moving across it names entities
@@ -882,8 +901,9 @@ and refuses a broken file. Then it aggregates by fixed rules:
   Even split: the most flexible choice for the main
   thing, the fewest entities for the rest. A choice with zero
   vendor answers is still asked, usual choice recommended, and
-- Decisions and counts: boundary decisions first, then one
-  optional features yes or no decision when optional features
+- Decisions and counts: the bundled intake question first
+  when present, counted once, then boundary decisions, then
+  one optional features yes or no decision when optional features
   exist, then every open modeling choice. Neighboring domains
   count no question. No
   optional entities questions. No entity-versus-field question
@@ -905,8 +925,9 @@ and refuses a broken file. Then it aggregates by fixed rules:
   rule stated: the user's process decides domain boundaries;
   feature membership, defining entities, the shared reference
   rule and the band rule decide the rest; vendor packaging
-  contradiction becomes a boundary decision when the process
-  crosses a product boundary and is otherwise noted, unless
+  contradiction becomes a boundary decision when assumed
+  process evidence crosses a product boundary or process
+  evidence conflicts, and is otherwise noted, unless
   the request names the thing. Process source, assumption when
   typical, and boundary decisions are named. Memory-only things, vendor-only leftovers beside
   vendor-only things classified, neighboring internal and
@@ -963,14 +984,16 @@ failure, however logical it reads.
   never leaves a choice open, never states what a decision answer
   switches on or off, and holds under every answer. Background is
   not a note.
-- Decisions: boundary decisions first, then optional features
-  as one yes or no decision, which features go into the
+- Decisions: the bundled intake question first when present,
+  then boundary decisions, then optional features as one yes
+  or no decision, which features go into the
   Semantius module, added optional features the same as memory
   ones, then all `questions` in the script's order, uncapped.
   Neighboring domains are named in the overview with their
   handoffs and count no question. If the request named
   neighboring work with separate process evidence and no
-  boundary decision, scope expands to a separate domain model
+  boundary decision or bundled intake question, scope
+  expands to a separate domain model
   for it. No optional
   entities decisions. Completeness gaps are named in the
   draft limits, not hidden by a cap. Numbered questions, lettered answers a, b, c,

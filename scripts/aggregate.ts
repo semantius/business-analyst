@@ -77,10 +77,11 @@
 // optional features and carry no entities here. Boundary
 // entities and results this domain stores belong to the core or
 // optional feature that uses them. Vendor research compares
-// product boundaries and entities with the process. When the
-// user's process crosses a product boundary, aggregate creates
-// an explicit boundary decision; it never silently classifies
-// the work as neighboring. If the request names a neighboring
+// product boundaries and entities with the process. Known
+// user process evidence settles a crossing and packaging is
+// noted. Assumed evidence crossing a product boundary, or
+// conflicting process evidence, creates an explicit boundary
+// decision. It never silently classifies work as neighboring. If the request names a neighboring
 // domain with separate process evidence, scope expands to a
 // separate domain model for it.
 //
@@ -3382,6 +3383,11 @@ const neighboringContradicted = neighboringDomainClaims.filter(
 // the user decides. Aggregate never silently moves work across
 // the boundary, and never lets sold separately alone make work
 // neighboring when the same team works around the same records.
+// Unknown evidence is different: request-named work collapses
+// into one bundled intake question about team and ownership.
+// Unknown work the request never named creates no question
+// pile. It is named in completeness as an assumption or limit.
+// A typical-process assumption asks no fictional user.
 const packagingDetail = (
   target: string,
   targetKind: "feature" | "neighboring_domain",
@@ -3441,7 +3447,24 @@ type BoundaryDecision = {
   }[];
   recommended: string;
 };
+type BoundaryIntakeQuestion = {
+  topic: string;
+  question: string;
+  candidates: string[];
+  candidate_details: {
+    candidate: string;
+    classification: string;
+    process_evidence: ReturnType<typeof boundaryFactOut>;
+    packaging: ReturnType<typeof packagingDetail>;
+  }[];
+  process_source: string;
+  answers: BoundaryDecision["answers"];
+  recommended: string;
+};
 const boundaryDecisions: BoundaryDecision[] = [];
+let boundaryIntakeQuestion: BoundaryIntakeQuestion | null = null;
+const boundaryIntakeCandidateKeys = new Set<string>();
+const unknownBoundaryNotAsked: { candidate: string; reason: string }[] = [];
 {
   const candidates = [
     ...featureInfos.map((f) => ({
@@ -3459,24 +3482,111 @@ const boundaryDecisions: BoundaryDecision[] = [];
       requestNamed: neighboringRequestOrder.has(key(d.name)),
     })),
   ];
+  const unknownNamed = candidates.filter((candidate) => {
+    const fact = boundaryFactByKey.get(key(candidate.name))!;
+    return (
+      fact.evidenceStatus === "unknown" &&
+      candidate.requestNamed &&
+      processSource !== "typical_assumption"
+    );
+  });
+  for (const candidate of unknownNamed)
+    boundaryIntakeCandidateKeys.add(key(candidate.name));
   for (const candidate of candidates) {
     const fact = boundaryFactByKey.get(key(candidate.name))!;
+    if (fact.evidenceStatus !== "unknown") continue;
+    if (boundaryIntakeCandidateKeys.has(key(candidate.name))) continue;
+    unknownBoundaryNotAsked.push({
+      candidate: candidate.name,
+      reason:
+        processSource === "typical_assumption"
+          ? "Unknown under the labeled typical-process assumption. No fictional user is asked; the classification is an assumption to review, not a user fact."
+          : "Unknown boundary evidence for work the request never named. No boundary question is created; the classification stays provisional and is named as a limit.",
+    });
+  }
+  if (unknownNamed.length > 0) {
+    const names = unknownNamed.map((c) => c.name);
+    const splitEntitiesRemoved = unknownNamed
+      .filter((c) => c.classification === "optional_feature")
+      .flatMap((c) => c.entities);
+    boundaryIntakeQuestion = {
+      topic: "Team and ownership for the named work",
+      question:
+        `For ${names.join(", ")}: does the same team own this work ` +
+        "around the same records, or does a separate team own part of it " +
+        "in its own process or system of record? If separate, which part, " +
+        "and should it stay in this module or split out?",
+      candidates: names,
+      candidate_details: unknownNamed.map((candidate) => ({
+        candidate: candidate.name,
+        classification: candidate.classification,
+        process_evidence: boundaryFactOut(
+          boundaryFactByKey.get(key(candidate.name))!,
+        ),
+        packaging: packagingDetail(candidate.name, candidate.targetKind),
+      })),
+      process_source: processSource,
+      answers: [
+        {
+          is: "same_team_same_records",
+          label:
+            "Same team, same records: keep the named work together in this domain",
+          recommended: true,
+          entities_added: [],
+          entities_removed: [],
+          facts:
+            "The request named this work together. Same team around the same records stays inside the domain even when products sell parts separately.",
+        },
+        {
+          is: "separate_ownership_keep_inside",
+          label:
+            "Separate team, process or system for part of it, but keep that part in this module",
+          recommended: false,
+          entities_added: [],
+          entities_removed: [],
+          facts:
+            "Separate ownership is recorded, and the separate part stays a feature with its boundary records and handoff named.",
+        },
+        {
+          is: "separate_ownership_split",
+          label:
+            "Separate team, process or system for part of it, and split that part out",
+          recommended: false,
+          entities_added: [],
+          entities_removed: splitEntitiesRemoved,
+          facts:
+            "The separate part becomes a neighboring domain with a separate domain model and handoff. Its optional-feature entities leave this module.",
+        },
+      ],
+      recommended: "same_team_same_records",
+    };
+  }
+  for (const candidate of candidates) {
+    const fact = boundaryFactByKey.get(key(candidate.name))!;
+    // Unknown evidence never creates one decision per candidate.
+    // Named work is covered by the bundled intake question.
+    // Unnamed and typical-assumption unknowns are completeness
+    // limits above.
+    if (fact.evidenceStatus === "unknown") continue;
     const packaging = packagingDetail(candidate.name, candidate.targetKind);
     const reasons: string[] = [];
     const productBoundary =
       packaging.sold_apart + packaging.integration;
     if (
       candidate.classification !== "neighboring_domain" &&
+      fact.evidenceStatus === "assumed" &&
       (fact.sameTeam || fact.sameRecords) &&
       productBoundary > 0 &&
       productBoundary >= packaging.included
     )
       reasons.push(
-        "The user process keeps this work with the same team or records, " +
-          "but checked products sell it apart or reach it by integration.",
+        "The assumed typical process keeps this work with the same team or records, " +
+          "but checked products sell it apart or reach it by integration. " +
+          "This decision reviews the assumption, not a user fact.",
       );
     if (
       candidate.classification === "neighboring_domain" &&
+      !fact.userWantsSplit &&
       (fact.sameTeam || fact.sameRecords || candidate.requestNamed) &&
       packaging.included > productBoundary + packaging.left_out
     )
@@ -3494,21 +3604,14 @@ const boundaryDecisions: BoundaryDecision[] = [];
       );
     if (
       candidate.classification === "neighboring_domain" &&
+      !fact.userWantsSplit &&
       fact.sameTeam &&
       fact.sameRecords &&
-      (fact.separateOwnership ||
-        fact.separateSystemOfRecord ||
-        fact.userWantsSplit)
+      (fact.separateOwnership || fact.separateSystemOfRecord)
     )
       reasons.push(
         "The same team works around the same records, but ownership, system " +
           "of record, or the user's split request points across the boundary.",
-      );
-    if (fact.evidenceStatus === "unknown")
-      reasons.push(
-        "Boundary-changing process evidence is unknown. Intake did not settle " +
-          "same team, same records, separate ownership, separate process, " +
-          "separate system of record, or whether the user wants a split.",
       );
     if (reasons.length === 0) continue;
     const keepLabel =
@@ -3581,8 +3684,10 @@ const neighboringDomainsOut = neighboringDomains.map((d) => {
     request_named: neighboringRequestOrder.has(key(d.name)),
     separate_domain_model_required:
       neighboringRequestOrder.has(key(d.name)) &&
-      !boundaryDecisionKeys.has(key(d.name)),
+      !boundaryDecisionKeys.has(key(d.name)) &&
+      !boundaryIntakeCandidateKeys.has(key(d.name)),
     boundary_decision: boundaryDecisionKeys.has(key(d.name)),
+    boundary_intake_question: boundaryIntakeCandidateKeys.has(key(d.name)),
     process_boundary: boundaryFactOut(boundaryFactByKey.get(key(d.name))!),
     entities: [] as string[],
     lists: [] as string[],
@@ -3681,6 +3786,7 @@ const featureOut = (f: FeatureInfo) => ({
     platform_labels: f.platform.length,
   },
   boundary_decision: boundaryDecisionKeys.has(key(f.name)),
+  boundary_intake_question: boundaryIntakeCandidateKeys.has(key(f.name)),
   process_boundary: boundaryFactOut(boundaryFactByKey.get(key(f.name))!),
   packaging: {
     status: featureClaimByKey.get(key(f.name))!.status,
@@ -3704,12 +3810,17 @@ const bandOut = (t: Classified) => ({
 // optional features.
 const optionalFeaturesDecision = optionalFeatureInfos.length > 0 ? 1 : 0;
 const boundaryDecisionCount = boundaryDecisions.length;
+const boundaryIntakeQuestionCount = boundaryIntakeQuestion ? 1 : 0;
 const modelingWhenRecommended = asked.filter((q) =>
   inRecommendedFeature(q.thing),
 ).length;
 const questionCount =
-  boundaryDecisionCount + optionalFeaturesDecision + asked.length;
+  boundaryIntakeQuestionCount +
+  boundaryDecisionCount +
+  optionalFeaturesDecision +
+  asked.length;
 const questionCountWhenRecommended =
+  boundaryIntakeQuestionCount +
   boundaryDecisionCount +
   optionalFeaturesDecision +
   modelingWhenRecommended;
@@ -3827,6 +3938,11 @@ const completeness = {
     .map((f) => f.candidate),
   boundary_decisions: boundaryDecisions.map((d) => d.candidate),
   boundary_decision_count: boundaryDecisions.length,
+  boundary_intake_question: boundaryIntakeQuestion
+    ? boundaryIntakeQuestion.candidates
+    : [],
+  boundary_intake_question_count: boundaryIntakeQuestionCount,
+  unknown_boundary_not_asked: unknownBoundaryNotAsked,
   candidate_features: featureInfos.length + neighboringDomains.length,
   memory_features: memoryFeatures.length,
   final_features: featureInfos.length,
@@ -3842,7 +3958,8 @@ const completeness = {
   scope_expansion_required: neighboringDomains.some(
     (d) =>
       neighboringRequestOrder.has(key(d.name)) &&
-      !boundaryDecisionKeys.has(key(d.name)),
+      !boundaryDecisionKeys.has(key(d.name)) &&
+      !boundaryIntakeCandidateKeys.has(key(d.name)),
   ),
   memory_things: memoryClassified.length,
   memory_accounted: memoryAccounted,
@@ -4024,6 +4141,7 @@ console.log(
         })),
         boundary_facts: boundaryFacts.map(boundaryFactOut),
       },
+      boundary_intake_question: boundaryIntakeQuestion,
       boundary_decisions: boundaryDecisions,
       features: featuresOut,
       neighboring_domains: neighboringDomainsOut,
@@ -4031,6 +4149,7 @@ console.log(
       question_count: questionCount,
       question_count_when_recommended: questionCountWhenRecommended,
       question_breakdown: {
+        boundary_intake_question: boundaryIntakeQuestionCount,
         boundary_decisions: boundaryDecisionCount,
         optional_features: optionalFeaturesDecision,
         neighboring_domains: 0,
@@ -4098,13 +4217,18 @@ console.log(
           "The user's process decides domain boundaries. Feature membership, " +
           "defining entities, the shared reference rule and the band rule decide " +
           "the rest; vendor packaging contradiction becomes a boundary decision " +
-          "when the process crosses a product boundary, and is otherwise noted. " +
+          "when assumed process evidence crosses a product boundary or process " +
+          "evidence conflicts, and is otherwise noted. Known user process " +
+          "evidence settles a crossing. Unknown named work gets one bundled " +
+          "intake question; unknown unnamed work is a named limit. " +
           "When the request names the thing, the request wins over the band sort.",
         process_source: processSource,
         ...(processAssumption
           ? { process_assumption: processAssumption }
           : {}),
+        boundary_intake_question: boundaryIntakeQuestion,
         boundary_decisions: boundaryDecisions,
+        unknown_boundary_not_asked: unknownBoundaryNotAsked,
         memory_only: classified
           .filter((t) => t.inMemory && t.present.size === 0)
           .sort(byName)
