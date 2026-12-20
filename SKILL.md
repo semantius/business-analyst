@@ -122,8 +122,15 @@ other question tool or picker your agent has is fine to use.
    that uses them. If the request names a neighboring domain,
    scope expands to a separate domain model for it. No
    optional mark per entity: optional means the feature is
-   optional. Fixed bands and the fixed set of modeling
-   choices. A feature without entities does not exist. Then
+   optional. Fixed bands, shared-use and ownership check for
+   every thing, and the fixed set of modeling choices. Shared
+   means same entity identity and same kind reused across
+   domains, owner maintains it, changes propagate. Not shared
+   merely because another domain reads it, receives a handoff,
+   or the same person changes role: Candidate is
+   recruiting-owned, Employee is an HR-owned successor linked
+   at handoff. Department and Location are shared reference
+   entities. A feature without entities does not exist. Then
    research checks it: vendor verification, entities per
    vendor, packaging verification per feature and neighboring
    domain, vendor answers for the choices, and
@@ -135,16 +142,18 @@ other question tool or picker your agent has is fine to use.
    the model must serve.
 5. **Show the short result.** The complete model first, in one
    message: each feature from the aggregate result's `features`,
-   core feature first, with its entities, lists and platform
-   labels, so every thing the model holds is accounted for
-   under the feature it belongs to. Then neighboring domains
+   core feature first, with its entities, shared reference
+   entities, lists and platform labels, so every thing the
+   model holds is accounted for under the feature it belongs
+   to. Name shared reference entities with owner domain and
+   other domains that use them. Then neighboring domains
    from `neighboring_domains`, one line each with boundary and
    handoff, and no entities inside them. If the request named
    a neighboring domain, say scope expands to a separate
    domain model for it. Name the completeness result in one
    line: every candidate job accounted for as a feature or
-   neighboring domain and every thing in exactly one feature,
-   or what is missing. Then similar products, the decision count and their topics only, never the
+   neighboring domain, every thing in exactly one feature, and
+   shared reference entities accounted for, or what is missing. Then similar products, the decision count and their topics only, never the
    questions or their facts: those come one at a time in step 7,
    each with its own context. Offer the full table with sources
    in one line for anyone who wants to check the research; do
@@ -154,12 +163,13 @@ other question tool or picker your agent has is fine to use.
    variance lines, in plain words, one line each when there are
    any: things only products have that memory never named,
    things only memory named and no product read found, choices
-   no product page checked, packaging claims nobody checked
-   per feature and neighboring domain, classification claims
-   the check contradicted, and
+   no product page checked, choices not asked because shared,
+   packaging claims nobody checked per feature and neighboring
+   domain, classification claims the check contradicted, and
    things products keep differently from the bands, lists or
-   labels where the band rule said entity, or the reverse, with
-   the rule deciding unless the request named the thing.
+   labels where the band rule or shared rule said entity, or
+   the reverse, with the rule deciding unless the request named
+   the thing.
    Then name in one line each, when there are any: what else was
    settled without asking, and what the research could not
    verify, plainly, as limits, not as flaws. A user who wants to
@@ -182,8 +192,9 @@ other question tool or picker your agent has is fine to use.
    Semantius module. Neighboring domains count no question;
    they were named in the overview with their handoffs. No
    optional entities questions: optional means the feature is
-   optional, and core feature entities are always built. Then
-   every open modeling choice. The
+   optional, and core feature entities are always built. No
+   entity-versus-field question for a shared reference entity.
+   Then every open modeling choice. The
    aggregate `question_count` is the count before any answer, with
    `question_breakdown` beside it; decisions inside a feature
    the user does not choose are skipped and the count drops.
@@ -282,11 +293,16 @@ other question tool or picker your agent has is fine to use.
    chosen features. Neighboring domains are not built in this
    module; only boundary entities in chosen features are.
    Hand over the chosen features with their entities and
-   lists, and each entity's bands: size band,
+   lists, shared reference entities with owner domain and
+   other domains, and each entity's bands: size band,
    name only or own fields with the common field names, and who
    adds values, from the aggregate result, plus the lists as
    lists and the platform labels as small entities with only a
-   name, never asked about. Entities of a feature the user did
+   name, never asked about. For each shared reference entity,
+   reuse the existing entity in the instance when present,
+   create the shared entity when absent, link to it, and never
+   copy list values into this module. Feature placement is
+   scope; ownership stays with the owner domain. Entities of a feature the user did
    not choose are not built. Bands are defaults, not facts: they
    set sample volume, first fields and who may add values, and
    the user's answers override them. Anything users add during
