@@ -23,7 +23,8 @@
 //                         domain, with boundary and handoff; no
 //                         entities are modeled inside them
 //   memory_entities       entities and lists inside those features,
-//                         with fixed bands and modeling choices
+//                         with fixed bands, shared-use and
+//                         ownership check, and modeling choices
 //   memory_vendors        vendors from model memory, before search
 //   vendor_verification   search check: each vendor still exists?
 //   vendor_entities       one entry per vendor, from that vendor's
@@ -76,7 +77,27 @@
 // decide, and a vendor contradiction is only noted, unless the
 // request names the thing: then the request wins over the band
 // sort and a list or label is built as an entity in its
-// feature. Packaging evidence checks classification claims: an
+// feature.
+//
+// Shared-use and ownership check, before search, for every
+// memory thing: is it used by other domains, which domain owns
+// it, and is it the same identity across domains? A shared
+// reference entity keeps one identity across domains, such as
+// Department or Location. Shared means same entity identity
+// and same kind reused across domains, owner maintains it, and
+// changes propagate to every domain that links to it. Not
+// shared merely because another domain reads it, receives a
+// handoff, or the same person or thing changes role or
+// lifecycle. Candidate is recruiting-owned; Employee is an
+// HR-owned successor linked at handoff. A shared Person would
+// be a separate identity if modeled. Shared identity forces
+// entity even when bands sort list or platform. Feature placement stays
+// exactly one feature for scope; ownership is separate. The
+// build reuses the existing entity in the instance when present,
+// creates the shared entity when absent, links to it, and never
+// copies list values into this module. No entity-versus-field
+// question is asked for a shared reference entity. Vendor kind
+// contradiction is noted; the shared rule decides. Packaging evidence checks classification claims: an
 // optional feature or neighboring domain is expected sold apart
 // or left out, the core feature is expected included. It never
 // moves a thing, a feature, or a neighboring domain.
@@ -342,6 +363,66 @@ const memoryEntities = arr("memory_entities").map((o, i) => {
     err(
       `${namedAt}: "fields" is "name_only" but "common_fields" is not empty.`,
     );
+  // Shared-use and ownership check. Every memory thing answers
+  // it before search: used by other domains, owned by which
+  // domain, same identity across domains. Missing fields are
+  // errors, so the check cannot be skipped silently.
+  for (const field of ["shared_reference", "owner_domain", "also_used_by"]) {
+    if (!(field in o))
+      err(`${namedAt}: missing shared check field "${field}".`);
+  }
+  const sharedReference =
+    "shared_reference" in o ? bool(o, "shared_reference", namedAt) : false;
+  let ownerDomain: string | null = null;
+  if ("owner_domain" in o) {
+    if (o.owner_domain === null) ownerDomain = null;
+    else if (typeof o.owner_domain === "string" && o.owner_domain.trim())
+      ownerDomain = o.owner_domain.trim();
+    else
+      err(
+        `${namedAt}: "owner_domain" must be a non-empty string or null.`,
+      );
+  }
+  const alsoUsedBy: string[] = [];
+  if ("also_used_by" in o) {
+    if (!Array.isArray(o.also_used_by))
+      err(`${namedAt}: "also_used_by" must be an array of domain names.`);
+    else {
+      for (const domain of o.also_used_by) {
+        if (typeof domain === "string" && domain.trim()) {
+          if (alsoUsedBy.some((x) => key(x) === key(domain)))
+            err(`${namedAt}: "also_used_by" lists "${domain.trim()}" twice.`);
+          else alsoUsedBy.push(domain.trim());
+        } else
+          err(
+            `${namedAt}: every "also_used_by" entry must be a non-empty string.`,
+          );
+      }
+    }
+  }
+  if (sharedReference) {
+    if (!ownerDomain)
+      err(
+        `${namedAt}: "shared_reference" is true, so "owner_domain" ` +
+          `must name the domain that owns it.`,
+      );
+    if (alsoUsedBy.length === 0)
+      err(
+        `${namedAt}: "shared_reference" is true, so "also_used_by" ` +
+          `must name at least one other domain that uses it.`,
+      );
+  } else {
+    if (ownerDomain !== null)
+      err(
+        `${namedAt}: "shared_reference" is false, so "owner_domain" ` +
+          `must be null.`,
+      );
+    if (alsoUsedBy.length > 0)
+      err(
+        `${namedAt}: "shared_reference" is false, so "also_used_by" ` +
+          `must be empty.`,
+      );
+  }
   // Modeling choices, fixed set from domain knowledge, usual way
   // first. Optional per thing: a thing with no genuine choice
   // carries none. Vendor answers later reference these choices;
@@ -378,6 +459,9 @@ const memoryEntities = arr("memory_entities").map((o, i) => {
     name,
     feature: feature?.name ?? featureRaw,
     bands: { size, fields: fieldsKind, commonFields, addedBy } as Bands,
+    sharedReference,
+    ownerDomain,
+    alsoUsedBy,
     choices,
   };
 });
@@ -396,9 +480,10 @@ dupCheck(neighboringDomains.map((d) => d.name), "neighboring_domains");
 dupCheck(memoryEntities.map((e) => e.name), "memory_entities");
 // A feature without entities does not exist. Lists and platform
 // labels inside it do not save it: at least one thing must sort
-// as an entity by the band rule, or be named by the request,
-// which wins over the band sort.
+// as an entity by the band rule, be a shared reference entity,
+// or be named by the request, which wins over the band sort.
 const memoryBandSortedAs = (e: (typeof memoryEntities)[number]) => {
+  if (e.sharedReference) return "entity";
   if (named.some((n) => key(n) === key(e.name))) return "entity";
   if (e.bands.fields === "own_fields") return "entity";
   if (e.bands.size === "more_than_20") return "platform";
@@ -691,6 +776,9 @@ type Thing = {
   kinds: Set<string>;
   vendorKinds: Map<string, Set<string>>;
   bands: Bands | null;
+  sharedReference: boolean;
+  ownerDomain: string | null;
+  alsoUsedBy: string[];
   choices: Choice[];
   objectNames: Map<string, string[]>;
 };
@@ -711,6 +799,9 @@ const thingFor = (name: string, priority: number): Thing => {
       kinds: new Set(),
       vendorKinds: new Map(),
       bands: null,
+      sharedReference: false,
+      ownerDomain: null,
+      alsoUsedBy: [],
       choices: [],
       objectNames: new Map(),
     };
@@ -763,6 +854,9 @@ for (const e of memoryEntities) {
   t.feature = feature.name;
   t.featureOptional = feature.optional;
   t.bands = e.bands;
+  t.sharedReference = e.sharedReference;
+  t.ownerDomain = e.ownerDomain;
+  t.alsoUsedBy = e.alsoUsedBy;
   t.choices = e.choices;
 }
 for (const entry of vendorEntities) {
@@ -811,11 +905,13 @@ const bandSortedAsOf = (t: Thing): "entity" | "list" | "platform" => {
   if (b.addedBy === "users") return "entity";
   return "list";
 };
-// Request wins over the sort: a thing the request names is built
-// as an entity in its feature, even when bands sort it as a list
-// or a platform label. The band sort is still reported.
+// Shared identity and request both win over the sort. A shared
+// reference thing is an entity even when bands sort it as a
+// list or platform label, because other domains link to the
+// same identity. A thing the request names is built as an
+// entity in its feature. The band sort is still reported.
 const sortedAsOf = (t: Thing): "entity" | "list" | "platform" =>
-  t.requestNamed ? "entity" : bandSortedAsOf(t);
+  t.sharedReference || t.requestNamed ? "entity" : bandSortedAsOf(t);
 type Classified = Thing & {
   kind: string;
   sortedAs: "entity" | "list" | "platform";
@@ -974,8 +1070,12 @@ const answersByThing = new Map(
 // settled what they are, and a platform label is built as a
 // small name-only entity without a decision. They are named, not
 // silently dropped. A request-named thing sorts as entity, so
-// its choices are asked.
+// its choices are asked. A shared reference entity gets no
+// entity-versus-field question: shared identity already settled
+// that it is an entity other domains link to. Defined-where
+// choices on a shared entity can still be asked.
 const choicesNotAsked: string[] = [];
+const choicesNotAskedSharedReference: string[] = [];
 type Question = {
   thing: Classified;
   choices: Choice[];
@@ -990,6 +1090,13 @@ type Question = {
 };
 const questionsAll: Question[] = [];
 for (const thing of classified.filter((t) => t.choices.length > 0)) {
+  if (
+    thing.sharedReference &&
+    thing.choices.some((c) => c.is === "field" || c.is === "with")
+  ) {
+    choicesNotAskedSharedReference.push(thing.name);
+    continue;
+  }
   if (thing.sortedAs === "list" || thing.sortedAs === "platform") {
     choicesNotAsked.push(thing.name);
     continue;
@@ -1186,9 +1293,12 @@ const neighboringDomainsOut = neighboringDomains.map((d) => {
 });
 
 // Kind check: vendor kinds against the band rule, memory
-// things only. Detail objects are fields or settings, not a kind
-// claim, so they neither confirm nor contradict. A thing can be
-// in both lists when vendors split.
+// things only. Shared reference things are checked against the
+// shared rule instead: vendor entity confirms, vendor list or
+// platform contradicts and is noted, shared identity decides.
+// Detail objects are fields or settings, not a kind claim, so
+// they neither confirm nor contradict. A thing can be in both
+// lists when vendors split.
 const kindConfirmed: {
   thing: string;
   sorted_as: string;
@@ -1199,6 +1309,7 @@ const kindContradicted: {
   sorted_as: string;
   band_sorted_as: string;
   request_named: boolean;
+  shared_reference: boolean;
   decided_by: string;
   vendor_kinds: Record<string, string[]>;
 }[] = [];
@@ -1210,13 +1321,14 @@ for (const t of [...classified].filter((x) => x.inMemory).sort(byName)) {
       (k) => k !== "detail",
     );
     if (kinds.length === 0) continue;
-    if (kinds.every((k) => k === t.bandSortedAs)) agreeing.push(v);
+    const expectedKind = t.sharedReference ? "entity" : t.bandSortedAs;
+    if (kinds.every((k) => k === expectedKind)) agreeing.push(v);
     else disagreeing[v] = kinds.sort();
   }
   if (agreeing.length > 0)
     kindConfirmed.push({
       thing: t.name,
-      sorted_as: t.bandSortedAs,
+      sorted_as: t.sharedReference ? "entity" : t.bandSortedAs,
       vendors: agreeing,
     });
   if (Object.keys(disagreeing).length > 0)
@@ -1225,9 +1337,15 @@ for (const t of [...classified].filter((x) => x.inMemory).sort(byName)) {
       sorted_as: t.sortedAs,
       band_sorted_as: t.bandSortedAs,
       request_named: t.requestNamed,
-      // Contradiction is noted only; the rule decides,
-      // unless the request names the thing.
-      decided_by: t.requestNamed ? "request" : "band_and_feature_rule",
+      shared_reference: t.sharedReference,
+      // Contradiction is noted only; the rule decides. Shared
+      // identity decides shared things, the request decides
+      // request-named things, bands and feature decide the rest.
+      decided_by: t.sharedReference
+        ? "shared_reference_rule"
+        : t.requestNamed
+          ? "request"
+          : "band_and_feature_rule",
       vendor_kinds: disagreeing,
     });
 }
@@ -1244,11 +1362,16 @@ const featureOut = (f: FeatureInfo) => ({
   contains_request_named_thing: f.inside.some((t) => t.requestNamed),
   coverage: round(f.coverage),
   entities: f.entities.map((t) => t.name),
+  shared_reference_entities: f.entities
+    .filter((t) => t.sharedReference)
+    .map((t) => t.name),
   lists: f.lists.map((t) => t.name),
   platform_labels: f.platform.map((t) => t.name),
   counts: {
     things: f.inside.length,
     entities: f.entities.length,
+    shared_reference_entities: f.entities.filter((t) => t.sharedReference)
+      .length,
     lists: f.lists.length,
     platform_labels: f.platform.length,
   },
@@ -1293,6 +1416,17 @@ const questionCountWhenRecommended =
 // answered, packaging claims nobody checked, per feature and
 // neighboring domain.
 const memoryClassified = classified.filter((t) => t.inMemory);
+const sharedReferenceEntities = memoryClassified
+  .filter((t) => t.sharedReference)
+  .sort(byName)
+  .map((t) => ({
+    name: t.name,
+    feature: t.feature,
+    owner_domain: t.ownerDomain,
+    also_used_by: t.alsoUsedBy,
+    sorted_as: t.sortedAs,
+    band_sorted_as: t.bandSortedAs,
+  }));
 const accounted = memoryClassified.filter((t) => t.feature !== null).length;
 const featuresWithoutEntities = featureInfos
   .filter((f) => f.entities.length === 0)
@@ -1312,6 +1446,8 @@ const completeness = {
   ),
   memory_things: memoryClassified.length,
   accounted,
+  shared_reference_entities: sharedReferenceEntities.map((t) => t.name),
+  shared_reference_count: sharedReferenceEntities.length,
   features_without_entities: featuresWithoutEntities,
   complete:
     accounted === memoryClassified.length &&
@@ -1336,7 +1472,10 @@ const completeness = {
     .filter((t) => t.present.size === 0)
     .sort(byName)
     .map((t) => t.name),
-  choices_total: questionsAll.length + choicesNotAsked.length,
+  choices_total:
+    questionsAll.length +
+    choicesNotAsked.length +
+    choicesNotAskedSharedReference.length,
   choices_settled: questionsAll.filter((q) => q.settled).length,
   choices_open: asked.length,
   choices_zero_vendor_answers: questionsAll
@@ -1344,6 +1483,9 @@ const completeness = {
     .map((q) => q.thing.name)
     .sort(),
   choices_not_asked_list_or_platform: [...choicesNotAsked].sort(),
+  choices_not_asked_shared_reference: [
+    ...choicesNotAskedSharedReference,
+  ].sort(),
   packaging_claims_unchecked: featureClaims
     .filter((c) => c.checked === 0)
     .map((c) => c.feature),
@@ -1373,6 +1515,7 @@ console.log(
       completeness,
       features: featuresOut,
       neighboring_domains: neighboringDomainsOut,
+      shared_reference_entities: sharedReferenceEntities,
       question_count: questionCount,
       question_count_when_recommended: questionCountWhenRecommended,
       question_breakdown: {
@@ -1414,6 +1557,9 @@ console.log(
         sorted_as: t.sortedAs,
         band_sorted_as: t.bandSortedAs,
         ...bandOut(t),
+        shared_reference: t.sharedReference,
+        owner_domain: t.ownerDomain,
+        also_used_by: t.alsoUsedBy,
         choices: t.choices,
         in_memory: t.inMemory,
         feature: t.feature,
@@ -1430,10 +1576,10 @@ console.log(
       })),
       variance: {
         contradiction_rule:
-          "Boundary classification, feature membership and the " +
-          "band rule decide; vendor contradiction is noted only, " +
-          "unless the request names the thing, then the request " +
-          "wins over the band sort.",
+          "Boundary classification, feature membership, the " +
+          "shared reference rule and the band rule decide; vendor " +
+          "contradiction is noted only, unless the request names " +
+          "the thing, then the request wins over the band sort.",
         memory_only: classified
           .filter((t) => t.inMemory && t.present.size === 0)
           .sort(byName)
@@ -1460,6 +1606,9 @@ console.log(
           .sort(byName)
           .map((t) => t.name),
         choices_not_asked_list_or_platform: [...choicesNotAsked].sort(),
+        choices_not_asked_shared_reference: [
+          ...choicesNotAskedSharedReference,
+        ].sort(),
       },
       warnings,
     },

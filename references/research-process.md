@@ -23,9 +23,13 @@ are not optional features: name the boundary and handoff, and
 model no entities inside them. Boundary entities and results
 this domain stores belong to the core or optional feature that
 uses them. Every entity and list belongs to exactly one
-feature. There is no optional mark per entity: optional means
-the feature is optional. A feature without entities does not
-exist.
+feature. Feature placement is scope. Ownership is separate:
+every memory thing gets a shared-use and ownership check
+before search. A shared reference entity keeps the same
+identity across domains, such as Department or Location, and
+is always an entity. There is no optional mark per entity:
+optional means the feature is optional. A feature without
+entities does not exist.
 The build creates one Semantius module from the chosen
 features; inside the domain model, feature is the word, never
 the build target's name. Research checks the model against
@@ -37,11 +41,12 @@ The result is always the same shape:
 
 - **Completeness**: every candidate job accounted for as a
   core feature, optional feature, or neighboring domain; every
-  memory thing in exactly one feature; every feature holding
-  at least one entity; vendor-only candidates and unchecked
-  claims named. The headline, before questions.
-- **Features**: each feature with its entities, lists and
-  platform labels.
+  memory thing in exactly one feature; shared reference
+  entities accounted for with owner and other domains; every
+  feature holding at least one entity; vendor-only candidates
+  and unchecked claims named. The headline, before questions.
+- **Features**: each feature with its entities, shared
+  reference entities, lists and platform labels.
 - **Neighboring domains**: each with its job, boundary and
   handoff, and no entities modeled inside it.
 - **Entities**: the entity list of the chosen features, the
@@ -73,9 +78,9 @@ Path order:
    entities and questions: classify each candidate as core
    feature, optional feature inside this domain, or neighboring
    domain. Then the entities, lists and platform labels inside
-   each feature, fixed bands, and the fixed set of modeling
-   choices. Neighboring domains get boundary and handoff, no
-   entities.
+   each feature, fixed bands, shared-use and ownership check
+   for every thing, and the fixed set of modeling choices.
+   Neighboring domains get boundary and handoff, no entities.
 2. Verify the vendors with search.
 3. For each vendor, build its entities. One vendor at a time,
    isolated: that vendor's pages only.
@@ -160,9 +165,10 @@ accounts, reports and custom fields, the platform has them;
 fields, names of states, and whether old values are kept,
 `use-semantius` decides those.
 
-Each entry: `name`, `feature`, fixed bands, and any
-`choices`. `feature` names the one feature the thing belongs
-to, and the feature must be listed in `memory_features`.
+Each entry: `name`, `feature`, fixed bands, shared-use and
+ownership check, and any `choices`. `feature` names the one
+feature the thing belongs to for scope, and the feature must
+be listed in `memory_features`.
 Naming a neighboring domain there is an error: entities are
 not modeled inside neighboring domains.
 Every entity and list belongs to exactly one feature,
@@ -182,11 +188,11 @@ Packaging evidence in path 4 checks classification claims:
 an optional feature or neighboring domain is expected sold
 apart or left out, the core feature is expected included.
 When vendors contradict the sort or a classification claim,
-boundary classification, feature membership and the band rule
-decide and the contradiction is only noted, unless the
-request names the thing: then the request wins over the band
-sort, and a list or platform label is built as an entity in
-its feature. Otherwise the vendors bring the flipping back
+boundary classification, feature membership, the shared
+reference rule and the band rule decide and the contradiction
+is only noted, unless the request names the thing: then the
+request wins over the band sort, and a list or platform label
+is built as an entity in its feature. Otherwise the vendors bring the flipping back
 in. A request that names an optional feature answers the
 optional features decision for it; it does not turn the
 feature into the core feature. A request that names a
@@ -217,6 +223,56 @@ Bands are defaults the user sees, not silent facts: a specific
 company can differ, and the build hands them over as size,
 common fields and who adds values, which tell use-semantius
 sample volume, first fields, and who may add values.
+
+Shared-use and ownership check, for every memory thing, before
+search. Ask three questions: is it used by other domains,
+which domain owns it, and is it the same identity across
+domains? Shared means same entity identity and same kind
+reused across domains. The owner maintains it, and changes
+propagate to every domain that links to it.
+
+Guard against claiming too much is shared. Not shared merely
+because another domain reads it, receives a handoff, reports
+on it, or the same person or thing changes role or lifecycle.
+Candidate is recruiting-owned. Employee is an HR-owned
+successor linked at handoff, not the same Candidate entity
+reused by HR. A shared Person would be a separate identity if
+modeled, with Candidate and Employee linked to it. Application,
+Job, Offer, Talent pool and Agency are not shared only
+because HR or onboarding uses their data. Department and
+Location remain shared because every domain links to the same
+Department or Location identity and owner changes propagate.
+
+Fields named for the reader:
+
+- `shared_reference`: true when other domains use the same
+  identity, false when this domain owns the thing alone.
+- `owner_domain`: the domain that owns it when shared, null
+  when not shared.
+- `also_used_by`: other domain names that use it when shared,
+  empty when not shared.
+
+Missing fields are errors. Shared true requires an owner and
+at least one other domain. Shared false requires owner null
+and an empty list. Department and Location are shared
+reference entities: organization or HR data owns Department,
+organization or facilities data owns Location, and ATS,
+onboarding, workforce planning and other domains link to the
+same Department and Location. Employee, Customer, Vendor,
+Product and Company get the same check. Source and Rejection
+reason stay lists when not shared. Tag stays a platform label
+when not shared.
+
+Shared identity forces entity, even when bands sort list or
+platform. Feature placement stays exactly one feature for
+scope; ownership is separate and does not move the thing into
+the owner domain. The build reuses the existing entity in the
+instance when present, creates the shared entity when absent,
+links to it, and never copies list values into this module.
+Do not write an entity-versus-field choice for a shared
+reference entity. Shared identity already settled that it is
+an entity. The aggregate names any such choice as not asked
+because shared and does not count it.
 
 Each entry may also carry `choices`: the fixed set of modeling
 choices for that thing, from domain knowledge, usual way
@@ -298,8 +354,11 @@ rewriting them hides the disagreement. A candidate reaches the
 build only after a later memory path assigns it a feature.
 
 For memory things, `kind` is a check, not the sorter. The
-band rule sorts them; vendor kinds confirm or contradict that
-sorting, and the aggregate reports both, with who decided.
+band rule sorts them, and shared identity forces entity.
+Vendor kinds confirm or contradict that sorting, and the
+aggregate reports both, with who decided. A vendor list or
+platform kind for a shared reference entity is a noted
+contradiction; the shared rule decides.
 Record the kind the vendor page shows, even when it
 disagrees with the bands. Vendor-only things have no
 feature and no bands, so their kind still sorts them for the
@@ -359,22 +418,26 @@ and refuses a broken file. Then it aggregates by fixed rules:
   candidate job accounted for as a core feature, optional
   feature, or neighboring domain; every memory thing in
   exactly one feature, accounted count equal to the memory
-  total; and every feature holding at least one entity.
+  total; shared reference entities named and counted; and
+  every feature holding at least one entity.
   Neighboring domains hold no entities here. If the request
   named a neighboring domain, completeness names it and says
   scope expansion to a separate domain model is required.
   Plus vendor-only candidates memory missed with coverage,
   memory things with zero vendor coverage, choices with zero
   vendor answers, choices not asked because they sit on a list
-  or platform label, and packaging claims nobody checked, per
-  feature and neighboring domain. Read this before questions.
+  or platform label, choices not asked because the thing is a
+  shared reference entity, and packaging claims nobody checked,
+  per feature and neighboring domain. Read this before questions.
   A model that is not complete is not ready to ask about.
 - Sorting, memory things, by the band rule: list when size is
   up to 20, fields name only, added by never or admin; platform
   label when more than 20 and name only, the tag case, built as
   a small entity with only a name and never asked about; entity
   otherwise, and anything users add during work is an entity
-  even when small. Vendor-only things keep kind sorting. Lists
+  even when small. Shared identity forces entity even when
+  bands sort list or platform; the band sort is still reported.
+  Vendor-only things keep kind sorting. Lists
   and platform labels are separate sections. A thing the
   request names wins over the band sort and is built as an
   entity in its feature; the band sort is still reported.
@@ -387,8 +450,8 @@ and refuses a broken file. Then it aggregates by fixed rules:
   20% coverage, named either way.
 - `features`: each feature with `optional`, `job`,
   `leave_out`, `recommended`, coverage, its entities, its
-  lists, its platform labels, counts, and its packaging
-  status. Feature coverage is the highest coverage among its
+  shared reference entities, its lists, its platform labels,
+  counts, and its packaging status. Feature coverage is the highest coverage among its
   entities. An optional feature is recommended when the
   request names it or a thing in it, or when its coverage is
   at least 40%.
@@ -397,12 +460,20 @@ and refuses a broken file. Then it aggregates by fixed rules:
   domain model is required, empty entity and list lists, and
   packaging status. Overview names neighboring domains and
   handoffs. No question is counted for them.
+- `shared_reference_entities`: each shared entity with its
+  feature for scope, `owner_domain`, `also_used_by`,
+  `sorted_as` and `band_sorted_as`. Build instruction: reuse
+  the existing entity in the instance when present, create the
+  shared entity when absent, link to it, and never copy list
+  values into this module.
 - Every thing in the result carries `feature`,
   `feature_optional`, `size`, `fields`, `common_fields`,
-  `added_by`, `choices`, `sorted_as` and `band_sorted_as`,
-  null feature and bands for vendor-only things. This
-  is the handoff to the build: which feature it belongs to,
-  sample volume, first fields, who may add values.
+  `added_by`, `shared_reference`, `owner_domain`,
+  `also_used_by`, `choices`, `sorted_as` and
+  `band_sorted_as`, null feature and bands for vendor-only
+  things. This is the handoff to the build: which feature it
+  belongs to, who owns it, sample volume, first fields, who
+  may add values.
 - `entities_when_recommended`: every entity in the core
   feature and in recommended optional features, request order
   first, then coverage, then name.
@@ -423,7 +494,9 @@ and refuses a broken file. Then it aggregates by fixed rules:
 - Decisions and counts: one optional features yes or no
   decision when optional features exist, then every open
   modeling choice. Neighboring domains count no question. No
-  optional entities questions.
+  optional entities questions. No entity-versus-field question
+  for a shared reference entity; any such choice is named in
+  `choices_not_asked_shared_reference` and not counted.
   `question_count` is that count before any answer; modeling
   choices inside a feature the user does not choose are
   skipped and the count drops.
@@ -434,9 +507,10 @@ and refuses a broken file. Then it aggregates by fixed rules:
   checked vendor agrees, including agreeing the thing does not
   exist. Not asked, shown in the overview as settled.
 - `variance`: where the sources disagree, with the contradiction
-  rule stated: boundary classification, feature membership and
-  the band rule decide, vendor contradiction is noted only,
-  unless the request names the thing. Memory-only things,
+  rule stated: boundary classification, feature membership,
+  the shared reference rule and the band rule decide, vendor
+  contradiction is noted only, unless the request names the
+  thing. Memory-only things,
   vendor-only things, `feature_claims` with `feature_confirmed`
   and `feature_contradicted`, and `neighboring_domain_claims`
   with confirmed and contradicted lists, from packaging
@@ -461,9 +535,12 @@ failure, however logical it reads.
 
 - Features, neighboring domains and entities:
   `features_when_recommended`, `neighboring_domains` with
-  boundary and handoff, and `entities_when_recommended`, the
-  scope under recommended
-  answers, with each entity under its feature. The recommended answer of each decision
+  boundary and handoff, `shared_reference_entities` with owner
+  and other domains, and `entities_when_recommended`, the scope
+  under recommended answers, with each entity under its feature.
+  Shared reference entities are reused when present in the
+  instance, created when absent, and linked, never copied as
+  list values. The recommended answer of each decision
   defines this list; an entity a recommended answer removes is not
   in it, an entity it adds is. Lists are named as lists with
   their bands. Platform labels are built as small entities with
