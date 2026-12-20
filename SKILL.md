@@ -414,25 +414,26 @@ other question tool or picker your agent has is fine to use.
    Optional features are one yes or no decision, asked first,
    all in one message. Each feature names its job and the
    entities it holds, so the user chooses a capability with
-   its entities, never a label. Mark only the ones the
-   research recommends, none when it recommends none:
+   its entities, never a label. No feature is marked
+   recommended in this question, and there is no recommended
+   shortcut in the reply line: the user picks the work they
+   need.
 
    ```
    **Decision 1 of 6: Optional features**
 
    Which of these features do you need in the module?
 
-   - Talent pools (recommended): keep promising people grouped
+   - Talent pools: keep promising people grouped
    for future roles. Holds Talent Pool and Pool Membership.
 
    - Agency management: work with external recruiting agencies.
    Holds Agency and Agency Submission.
 
-   Reply with the ones you want, "recommended" or "none".
+   Reply with the ones you want, or "none".
    ```
 
-   Without a recommended one, leave that word out of the reply
-   line. A later modeling decision that belongs to a feature
+   A later modeling decision that belongs to a feature
    the user did not choose is skipped, and the count in the
    next message drops with it.
 8. **Build** per use-semantius, as the module name and slug
