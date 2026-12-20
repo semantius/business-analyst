@@ -47,6 +47,12 @@ wait for the reply. This overrides the use-semantius question
 format, which prefers `AskUserQuestion` when it is available. Any
 other question tool or picker your agent has is fine to use.
 
+Write to the user in plain work words. Internal process terms
+never appear in a message to the user: no settled, no scope
+answer, no unmodeled expansion scope, no scenario names, no
+decision scope. Say what is built and what is not built, in the
+user's words for the work.
+
 1. **Install check.** Tell the user only "Checking environment and
    updating skills...". This can take ten seconds or so. Bun runs
    the check script, so if Bun itself is missing, offer to install
@@ -454,7 +460,10 @@ other question tool or picker your agent has is fine to use.
    its entities, never a label. No feature is marked
    recommended in this question, and there is no recommended
    shortcut in the reply line: the user picks the work they
-   need.
+   need. Work the request names is never an optional feature:
+   named work is inside the module. The reply options are
+   always all, none, or a selection. Match the grammar to the
+   count: with one feature, ask in the singular.
 
    ```
    **Optional features**
@@ -467,7 +476,21 @@ other question tool or picker your agent has is fine to use.
    - Agency management: work with external recruiting agencies.
    Holds Agency and Agency Submission.
 
-   Reply with the ones you want, or "none".
+   Reply "all", "none", or the ones you want.
+   ```
+
+   With one feature only:
+
+   ```
+   **Optional features**
+
+   Do you need this feature in the module?
+
+   - Interview planning: plan interview times, interviewers and
+   format for an application. Holds Interview.
+
+   Reply "all" for this feature, "none", or name what you want
+   changed.
    ```
 
    A later modeling decision that belongs to a feature

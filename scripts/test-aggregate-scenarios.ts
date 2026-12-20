@@ -477,6 +477,18 @@ expect(
   "a genuine narrow optional feature may be asked separately and stays unrecommended when unnamed.",
 );
 
+const namedOptionalData = subsetBase("unresolved", "not_started", {
+  narrowOptional: true,
+});
+(namedOptionalData.request as Obj).text =
+  "Build the core job, and add the wider feature too";
+const namedOptional = run("subset-narrow-named-optional", namedOptionalData);
+expect(namedOptional.status !== 0, "request-named narrow work as an optional feature must fail.");
+expect(
+  namedOptional.stderr.includes("matches work the request names"),
+  "named optional error must name the rule.",
+);
+
 const modeledTooEarly = run(
   "subset-modeled-too-early",
   subsetBase("unresolved", "not_started", { modeledExpansion: true }),

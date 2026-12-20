@@ -1256,6 +1256,32 @@ const parseFeature = (
           `Wider work belongs in scenario subset expansion_groups ` +
           `until the expansion pass models it.`,
       );
+    if (featureSubsetScope === "narrow" && optional) {
+      const namedTokens = new Set<string>();
+      const addTokens = (text: string) => {
+        for (const token of text.toLowerCase().split(/[^a-z]+/))
+          if (token.length >= 4) namedTokens.add(token);
+      };
+      for (const entry of named) addTokens(entry);
+      addTokens(requestText);
+      const featureTokens = name
+        .toLowerCase()
+        .split(/[^a-z]+/)
+        .filter((token) => token.length >= 4);
+      const matchesNamed = featureTokens.some((token) =>
+        [...namedTokens].some(
+          (namedToken) =>
+            namedToken.startsWith(token) || token.startsWith(namedToken),
+        ),
+      );
+      if (matchesNamed)
+        err(
+          `${namedAt}: optional feature "${name}" matches work the ` +
+            `request names. Request-named work inside the narrow job ` +
+            `is inside the module, not an optional feature. Make it ` +
+            `a non-optional narrow feature.`,
+        );
+    }
     if (featureSubsetScope === "expansion") {
       if (!optional)
         err(
