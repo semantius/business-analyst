@@ -7,29 +7,71 @@ frozen into playbooks.json. Improvements land here once and
 benefit both. Do not keep a second copy of this process elsewhere;
 link to this file.
 
-Classify the request first, before process, features or product
-research. One primary scenario controls what product evidence may
-prove and what may be recommended. Secondary flags record overlap.
+Classify the request first, before process, features or
+product research. Classification is a step with a record, not
+a label the agent picks while reading. Do it in this order:
 
-- `cross_domain`: the user's end-to-end process crosses known
-  SaaS categories. The process defines the domain. Products are
-  comparison evidence and their coverage does not recommend
-  unnamed work.
-- `saas_domain`: the request asks for a known SaaS domain, such
-  as an ATS or APM. Leading products are strong evidence for the
-  core and optional features.
+1. Read the request text only, verbatim. Write down what it
+   names: a system, a job, a process with a start and an end,
+   or an outcome. Do not restate the request in wider words;
+   the classification uses the user's words, not the agent's.
+2. Name the domain or domains the named work belongs to, from
+   domain knowledge. If no known domain covers the work, say
+   so; do not force the nearest category.
+3. Apply the coverage test. How much of the named domain does
+   the request cover: a part of one domain, the whole domain
+   or its main process from start to end, substantial parts
+   of two or more domains, or no domain at all. Touching
+   another category at one end point is a boundary check, not
+   coverage of that category.
+4. Write the classification record: the primary scenario, the
+   domain names, and the quoted words from the request that
+   prove the coverage. The aggregate script checks this
+   record, and a domain classification with no proof in the
+   record fails the run.
+
+One primary scenario controls what product evidence may prove
+and what may be recommended. Secondary flags record overlap.
+
+- `subset_of_saas_domain`: the request covers part of one
+  known domain, such as track applicants inside an ATS. Model
+  only the named part. Name wider work as unmodeled expansion
+  groups for the guided scope question. Do not model the
+  wider domain as optional features to explain the question:
+  narrow core plus a full wider decomposition is a superset,
+  so the narrow request would find more features than the
+  full domain request.
+- `saas_domain`: the request covers a known SaaS domain: it
+  names the system itself, or it names the domain's main
+  process from its start to its end, such as the hiring
+  process from requisition to contract inside an ATS. Leading
+  products are strong evidence for the core and optional
+  features.
+- `cross_domain`: the request covers substantial parts of
+  two or more known domains, and no one domain covers the
+  whole request. Name every covered domain in the record.
+  The process defines the domain. Products are comparison
+  evidence and their coverage does not recommend unnamed
+  work.
 - `jtbd`: a job to be done with no known domain. Adjacent
-  products, adjacent categories and process guides supply pieces
-  only. Do not invent five leading products or force the job into
-  the nearest category.
-- `subset_of_saas_domain`: the request names a narrow job inside
-  a wider known domain, such as track applicants inside an ATS.
-  Model only the narrow job. Name wider work as unmodeled
-  expansion groups for the guided scope question. Do not model
-  the wider domain as optional features to explain the question:
-  narrow core plus a full wider decomposition is a superset, so
-  the narrow request would find more features than the full
-  domain request.
+  products, adjacent categories and process guides supply
+  pieces only. Do not invent five leading products or force
+  the job into the nearest category.
+
+Default: a request that does not name the full system starts
+narrow. Record `scenario.request_names_system` as true only
+when the request text itself names the system or the whole
+domain: its name, its abbreviation, or words for the whole
+system. Record `scenario.request_covers_main_process` as
+true only when the request names the domain's main process
+from its start to its end. A job or a task inside the domain
+is neither, and the agent's restatement of the request is
+not evidence. `saas_domain` is accepted only with one of the
+two fields true, or with `widened_by_scope_answer` true,
+recorded after the subset scope question was answered with
+the full domain. The aggregate script fails a `saas_domain`
+file with none of the three, so a job-only request cannot be
+widened silently.
 
 A domain is the user's end-to-end process, not a product
 category. One domain can contain several lifecycles: sign-up,

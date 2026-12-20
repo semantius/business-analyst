@@ -537,11 +537,38 @@ if (scenarioPrimary === "cross_domain") {
       `scenario: "cross_domain" requires known_category.match "multiple".`,
     );
 }
+const scenarioRequestNamesSystem =
+  scenarioRaw.request_names_system === undefined
+    ? null
+    : bool(scenarioRaw, "request_names_system", "scenario");
+const scenarioWidenedByScopeAnswer =
+  scenarioRaw.widened_by_scope_answer === undefined
+    ? null
+    : bool(scenarioRaw, "widened_by_scope_answer", "scenario");
+const scenarioCoversMainProcess =
+  scenarioRaw.request_covers_main_process === undefined
+    ? null
+    : bool(scenarioRaw, "request_covers_main_process", "scenario");
 if (scenarioPrimary === "saas_domain") {
   if (knownCategoryMatch !== "exact" || !knownCategoryName)
     err(
       `scenario: "saas_domain" requires known_category.match "exact" ` +
         `and the known category name.`,
+    );
+  if (
+    scenarioRequestNamesSystem !== true &&
+    scenarioCoversMainProcess !== true &&
+    scenarioWidenedByScopeAnswer !== true
+  )
+    err(
+      `scenario: "saas_domain" requires one of "request_names_system" ` +
+        `true (the request text names the full system), ` +
+        `"request_covers_main_process" true (the request names the ` +
+        `domain's main process from its start to its end), or ` +
+        `"widened_by_scope_answer" true (the user answered the subset ` +
+        `scope question with the full domain). A request that only ` +
+        `names a job inside the category starts as ` +
+        `"subset_of_saas_domain" with the scope question unresolved.`,
     );
   if (scenarioRequestScope !== "full_domain")
     err(
@@ -792,6 +819,9 @@ const scenarioRecord = {
     categories: knownCategories,
   },
   crosses_categories: scenarioCrossesCategories,
+  request_names_system: scenarioRequestNamesSystem,
+  request_covers_main_process: scenarioCoversMainProcess,
+  widened_by_scope_answer: scenarioWidenedByScopeAnswer,
   evidence: scenarioEvidence,
   vendor_role: vendorRole,
   ...(subsetScope

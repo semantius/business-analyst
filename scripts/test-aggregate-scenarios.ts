@@ -214,6 +214,7 @@ const scenarios: Record<string, Obj> = {
     primary: "saas_domain",
     secondary_flags: [],
     request_scope: "full_domain",
+    request_names_system: true,
     known_category: {
       name: "Known Domain",
       match: "exact",
@@ -523,6 +524,21 @@ expect(
   oldSubsetResult.stderr.includes("selected_expansion_groups"),
   "old selected_features error must name the new schema.",
 );
+
+const jobOnlyDomain = base(scenarios.saas_domain);
+(jobOnlyDomain.scenario as Obj).request_names_system = false;
+const jobOnlyResult = run("saas-domain-job-only-request", jobOnlyDomain);
+expect(jobOnlyResult.status !== 0, "saas_domain from a job-only request must fail.");
+expect(
+  jobOnlyResult.stderr.includes("request_names_system"),
+  "job-only saas_domain error must name the missing evidence.",
+);
+
+const widenedDomain = base(scenarios.saas_domain);
+(widenedDomain.scenario as Obj).request_names_system = false;
+(widenedDomain.scenario as Obj).widened_by_scope_answer = true;
+const widenedResult = run("saas-domain-widened-by-scope-answer", widenedDomain);
+expect(widenedResult.status === 0, "saas_domain widened by a full-domain scope answer must pass.");
 
 const oldFile = base(scenarios.saas_domain);
 delete oldFile.scenario;

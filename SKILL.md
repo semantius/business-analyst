@@ -88,7 +88,12 @@ other question tool or picker your agent has is fine to use.
      unmodeled expansion groups and ask the aggregate scope
      question first. Model only the narrow job until answered.
      Never model the wider domain as optional features to explain
-     the question.
+     the question. Default: a request that does not name the
+     full system starts narrow, as a subset, until the scope
+     question widens it. Only the request text naming the
+     system itself, or a full-domain scope answer, makes it a
+     domain build; the aggregate script fails a domain
+     classification with neither.
    - **What it must do.** A request that says what to track or
      manage has answered this ("track job postings and applicants"):
      restate it in one line and do not ask for it again. Ask "What
