@@ -3,8 +3,9 @@ name: business-analyst
 description: >-
   Build a free line-of-business (LOB) system module on Semantius for any
   domain. Use for requests to build a business application, internal
-  tool or department system, in any wording. Researches five to six
-  leading products, asks the decisions where they diverge, then builds
+  tool or department system, in any wording. Classifies cross-domain,
+  SaaS-domain, job-to-be-done and subset requests, researches the
+  right product evidence, asks the decisions where they diverge, then builds
   the agent-first system of record: entities, relationships, roles,
   permissions, rules and business logic, from a data model driven by
   metadata.
@@ -17,9 +18,12 @@ dependencies:
 Build my line-of-business system as a module on the
 [Semantius](https://www.semantius.com) operational data platform.
 This skill does the work a business analyst does before a system is
-bought: find out what the leading products do, separate what they
-agree on from where they diverge, ask the user only the diverging
-decisions, then build. Whether the module already exists on your
+bought: classify whether the request crosses SaaS domains, mirrors
+a known SaaS domain, names a job with no known domain, or names a
+narrow subset of a wider domain. Then find out what the right
+products or adjacent evidence show, separate agreement from
+divergence, ask the user only the diverging decisions, then build.
+Whether the module already exists on your
 instance is unknown until the module-exists check below. If it
 exists, extend it; if not, build it new.
 
@@ -30,7 +34,7 @@ surprise at a time: a Semantius instance, the use-semantius skill,
 the Semantius CLI, and Bun. npx skills is optional: it keeps both
 skills updated and counted. This list is for you, not the user: do
 not recite it.
-Research takes time: five to six products checked from their
+Research takes time: products or adjacent evidence checked from
 official pages takes minutes, not seconds. Say so once, right
 before research starts.
 
@@ -69,6 +73,20 @@ other question tool or picker your agent has is fine to use.
    request leaves open. Do not turn intake into a long
    interview, and do not re-ask process facts the request
    already states:
+   - **Scenario first.** Classify one primary scenario before
+     products: `cross_domain` when the user's process crosses
+     known SaaS categories, `saas_domain` when the request asks
+     for a known domain, `jtbd` when the outcome has no known
+     domain, or `subset_of_saas_domain` when a narrow job sits
+     inside a wider known domain. Record secondary flags and
+     evidence in research. For a subset, do not assume the
+     requester knows the category. Explain the narrow job and
+     full domain in plain work terms, then ask narrow only, full
+     domain, or selected parts. Track applicants can mean a
+     spreadsheet or Airtable replacement, or a full ATS. If the
+     answer is not settled in intake, research the wider domain
+     and ask the aggregate scope question first. Until answered,
+     wider features are offered but not recommended.
    - **What it must do.** A request that says what to track or
      manage has answered this ("track job postings and applicants"):
      restate it in one line and do not ask for it again. Ask "What
@@ -95,8 +113,12 @@ other question tool or picker your agent has is fine to use.
      never `AskUserQuestion`.
    - **Products.** Ask whether to model it on a product the user
      knows, with two or three examples, unless the request names
-     one. Named products join the research set in step 4. No
-     product named means this skill picks the leading ones itself.
+     one or the scenario is a job to be done with no known domain.
+     Named products join the research set in step 4 with their
+     scenario role. No product named means this skill picks leading
+     products for a SaaS domain, comparison products for a
+     cross-domain process, wider-domain products for a subset, or
+     adjacent evidence for a job to be done.
 
    Shape, with the blank lines, when only the products are open:
 
@@ -125,7 +147,8 @@ other question tool or picker your agent has is fine to use.
    model revisited. No hit: continue to research; the overlap
    check runs again in step 6 with the researched entities.
 4. **Research.** Read `references/research-process.md` in this
-   skill's directory and follow it in full: record every input
+   skill's directory and follow it in full: classify the scenario
+   first with evidence and secondary flags, record every input
    that entered the process with its source, then record the
    user's end-to-end process before candidate features are
    classified: actors, work steps, records that must stay
@@ -200,7 +223,8 @@ other question tool or picker your agent has is fine to use.
    in the research set, and the outcome the user named is the goal
    the model must serve.
 5. **Show the short result.** The complete model first, in one
-   message: the process domain and lifecycles in one line, then
+   message: scenario and vendor role in one line, the process
+   domain and lifecycles in one line, then
    each feature from the aggregate result's `features`,
    core feature first, with its entities, shared reference
    entities, lists and platform labels, so every thing the
@@ -220,14 +244,16 @@ other question tool or picker your agent has is fine to use.
    team-and-ownership intake question and the named work it
    covers when aggregate creates it, and name unknown
    boundary evidence that was not asked, with its reason, as
-   a limit. Name the completeness result in one line: process
-   coverage, every
+   a limit. Name the guided subset scope question when present,
+   or the job-to-be-done outcome, obligations, closure condition
+   and adjacent evidence. Name the completeness result in one
+   line: scenario evidence, process coverage, every
    candidate job accounted for as a feature or neighboring
    domain, every thing in exactly one feature, shared
    reference entities accounted for, and closure with zero
    unclassified inputs, flows, vendor objects and vendor-only
-   things, or what is missing and not clean. Then similar
-   products, the decision count and their topics only, never
+   things, or what is missing and not clean. Then products with
+   their scenario role, the decision count and their topics only, never
    the questions or their facts: those come one at a time in step 7,
    each with its own context. Offer the full table with sources
    in one line for anyone who wants to check the research; do
@@ -264,11 +290,16 @@ other question tool or picker your agent has is fine to use.
    existing entities (users, departments, people) and reuse via
    use-semantius deduplication.
 7. **Decisions.** The decisions are the aggregate result's
+   `scope_question` when present, then
    `boundary_intake_question` when present, then
    `boundary_decisions`, then `optional_features`, then
    `questions`, in that order, unchanged, all of them: there is
    no question cap and no choice is decided silently past a
-   limit. The bundled intake question settles team and
+   limit. The subset scope question explains the narrow job and
+   full domain in plain work terms and counts once. Its answer
+   switches recommendation behavior before optional features are
+   decided: narrow only, full domain, or selected parts. The
+   bundled intake question settles team and
    ownership for all request-named work with unknown evidence
    together. It counts once. Boundary decisions ask whether
    to keep the process
@@ -380,7 +411,7 @@ other question tool or picker your agent has is fine to use.
 8. **Build** per use-semantius, as the module name and slug
    confirmed in step 2, exactly that name and slug, with the
    entity list adjusted by the decision answers, the model notes
-   and the similar products line handed over as the decided
+   and the products-by-scenario-role line handed over as the decided
    scope. The build creates one Semantius module from the
    chosen features, added features and entities included the
    same as memory ones when chosen. Neighboring domains are

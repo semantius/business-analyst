@@ -2,6 +2,15 @@
 // report, features with their entities, questions and a variance
 // report.
 //
+// Scenario classification comes first. A cross-domain request is
+// defined by the user's process and products are comparison
+// evidence. A SaaS-domain request mirrors a known category, so
+// leading products are strong evidence. A job to be done with no
+// known domain uses adjacent products, categories and process
+// guides for pieces only. A subset of a known SaaS domain shows
+// the wider domain without letting it set the recommended scope
+// until the requester answers the guided scope question.
+//
 // A domain is the user's end-to-end process, not a product
 // category. One domain can contain several lifecycles. The
 // process record comes first: actors, work steps, records that
@@ -21,6 +30,8 @@
 //
 // The research paths each write one section of research.json and
 // never edit another path's section:
+//   scenario              primary request scenario and evidence,
+//                         classified before process or products
 //   request               what the user asked, and the things and
 //                         features it names
 //   inputs                every name that entered the process,
@@ -168,10 +179,15 @@
 // optional feature or neighboring domain is expected sold apart
 // or left out, the core feature is expected included. It never
 // moves a thing, a feature, or a neighboring domain.
-// An optional feature is recommended when the request names it
-// or a thing in it, or when its coverage, the highest coverage
-// among its entities, is at least 40%. Coverage counts verified
-// vendors only.
+// Recommendation follows the scenario. In a SaaS domain, and in
+// a subset after the requester chooses the full domain, an
+// optional feature is recommended when the request names it or a
+// thing in it, or when coverage is at least 40%. In cross-domain
+// and job-to-be-done research, product coverage is comparison or
+// adjacent evidence and does not recommend unnamed work. In an
+// unresolved or narrow subset, wider unnamed features are offered
+// but not recommended. Selected parts recommend only selected or
+// request-named features. Coverage counts verified vendors only.
 //
 // There is no question cap. Completeness comes first, then the
 // optional features yes or no decision, and every open shape
@@ -243,6 +259,30 @@ const PACKAGING_KINDS = [
   "left_out",
   "integration",
 ];
+const SCENARIOS = [
+  "cross_domain",
+  "saas_domain",
+  "jtbd",
+  "subset_of_saas_domain",
+];
+const REQUEST_SCOPES = [
+  "end_to_end_process",
+  "full_domain",
+  "outcome",
+  "narrow_job",
+];
+const CATEGORY_MATCHES = ["multiple", "exact", "none", "subset"];
+const SUBSET_SCOPE_ANSWERS = [
+  "unresolved",
+  "narrow_only",
+  "full_domain",
+  "selected_parts",
+];
+const ADJACENT_EVIDENCE_KINDS = [
+  "adjacent_product",
+  "adjacent_category",
+  "process_guide",
+];
 
 type Obj = Record<string, unknown>;
 
@@ -274,6 +314,12 @@ const err = (m: string) => errors.push(m);
 // Sections. ways and optional_verification may be empty or absent;
 // every other section must be present, so a path that never ran is
 // an error, not a silent gap.
+if (!("scenario" in data))
+  err(
+    `Missing section "scenario". Muse-6 research files are not ` +
+      `silently compatible: classify the request first as ` +
+      `${SCENARIOS.join(", ")} and add the scenario evidence.`,
+  );
 for (const section of [
   "request",
   "inputs",
@@ -349,6 +395,292 @@ const mainName =
   typeof data.main === "string" && data.main.trim()
     ? (data.main as string).trim()
     : undefined;
+
+// Scenario first. The primary scenario controls what product
+// evidence may prove and what may be recommended. Secondary flags
+// record overlap without creating a second primary behavior.
+const stringList = (value: unknown, at: string, min = 0): string[] => {
+  if (!Array.isArray(value)) {
+    err(`${at} must be an array of non-empty strings.`);
+    return [];
+  }
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item === "string" && item.trim()) {
+      if (out.some((x) => key(x) === key(item)))
+        err(`${at} lists "${item.trim()}" twice.`);
+      else out.push(item.trim());
+    } else err(`${at} must hold non-empty strings only.`);
+  }
+  if (out.length < min)
+    err(`${at} must name at least ${min} ${min === 1 ? "entry" : "entries"}.`);
+  return out;
+};
+const scenarioRaw = isObj(data.scenario) ? data.scenario : {};
+if ("scenario" in data && !isObj(data.scenario))
+  err(`"scenario" must be an object.`);
+const scenarioPrimary = low(scenarioRaw.primary);
+if (!SCENARIOS.includes(scenarioPrimary))
+  err(`scenario: "primary" must be one of ${SCENARIOS.join(", ")}.`);
+const scenarioSecondaryFlags = stringList(
+  scenarioRaw.secondary_flags,
+  `scenario "secondary_flags"`,
+).map((flag) => low(flag));
+for (const flag of scenarioSecondaryFlags) {
+  if (!SCENARIOS.includes(flag))
+    err(
+      `scenario: secondary flag "${flag}" must be one of ${SCENARIOS.join(", ")}.`,
+    );
+  if (flag === scenarioPrimary)
+    err(`scenario: secondary flags cannot repeat the primary scenario.`);
+}
+const scenarioRequestScope = low(scenarioRaw.request_scope);
+if (!REQUEST_SCOPES.includes(scenarioRequestScope))
+  err(
+    `scenario: "request_scope" must be one of ${REQUEST_SCOPES.join(", ")}.`,
+  );
+const knownCategoryRaw = isObj(scenarioRaw.known_category)
+  ? scenarioRaw.known_category
+  : {};
+if (!isObj(scenarioRaw.known_category))
+  err(`scenario: "known_category" must be an object.`);
+const knownCategoryMatch = low(knownCategoryRaw.match);
+if (!CATEGORY_MATCHES.includes(knownCategoryMatch))
+  err(
+    `scenario known_category: "match" must be one of ${CATEGORY_MATCHES.join(", ")}.`,
+  );
+const knownCategoryName =
+  knownCategoryRaw.name === null
+    ? null
+    : str(knownCategoryRaw, "name", "scenario known_category", false) || null;
+const knownCategories = stringList(
+  knownCategoryRaw.categories,
+  `scenario known_category "categories"`,
+);
+const scenarioCrossesCategories = bool(
+  scenarioRaw,
+  "crosses_categories",
+  "scenario",
+);
+const scenarioEvidence = stringList(
+  scenarioRaw.evidence,
+  `scenario "evidence"`,
+  1,
+);
+if (scenarioPrimary === "cross_domain") {
+  if (!scenarioCrossesCategories)
+    err(
+      `scenario: "cross_domain" requires "crosses_categories" true. ` +
+        `The user process crosses known product categories.`,
+    );
+  if (knownCategories.length < 2)
+    err(
+      `scenario: "cross_domain" must name at least two crossed ` +
+        `categories in known_category.categories.`,
+    );
+  if (knownCategoryMatch !== "multiple")
+    err(
+      `scenario: "cross_domain" requires known_category.match "multiple".`,
+    );
+}
+if (scenarioPrimary === "saas_domain") {
+  if (knownCategoryMatch !== "exact" || !knownCategoryName)
+    err(
+      `scenario: "saas_domain" requires known_category.match "exact" ` +
+        `and the known category name.`,
+    );
+  if (scenarioRequestScope !== "full_domain")
+    err(
+      `scenario: "saas_domain" requires request_scope "full_domain". ` +
+        `A narrow job inside the category is "subset_of_saas_domain".`,
+    );
+  if (scenarioCrossesCategories)
+    err(
+      `scenario: "saas_domain" cannot also cross categories as its ` +
+        `primary behavior. Use "cross_domain" primary and record ` +
+        `"saas_domain" as a secondary flag when needed.`,
+    );
+}
+if (scenarioPrimary === "jtbd") {
+  if (knownCategoryMatch !== "none" || knownCategoryName !== null)
+    err(
+      `scenario: "jtbd" requires known_category.match "none" and ` +
+        `known_category.name null. Adjacent categories are evidence, ` +
+        `not a known domain to mirror.`,
+    );
+  if (scenarioRequestScope !== "outcome")
+    err(`scenario: "jtbd" requires request_scope "outcome".`);
+}
+if (scenarioPrimary === "subset_of_saas_domain") {
+  if (knownCategoryMatch !== "subset" || !knownCategoryName)
+    err(
+      `scenario: "subset_of_saas_domain" requires ` +
+        `known_category.match "subset" and the wider category name.`,
+    );
+  if (scenarioRequestScope !== "narrow_job")
+    err(
+      `scenario: "subset_of_saas_domain" requires request_scope ` +
+        `"narrow_job".`,
+    );
+}
+type SubsetScope = {
+  narrowJob: string;
+  narrowScope: string[];
+  fullDomainName: string;
+  fullScope: string[];
+  scopeAnswer: string;
+  selectedFeatures: string[];
+};
+let subsetScope: SubsetScope | null = null;
+if (scenarioPrimary === "subset_of_saas_domain") {
+  const subsetRaw = isObj(scenarioRaw.subset) ? scenarioRaw.subset : {};
+  if (!isObj(scenarioRaw.subset))
+    err(`scenario: "subset" must be an object for a subset request.`);
+  const scopeAnswer = low(subsetRaw.scope_answer);
+  if (!SUBSET_SCOPE_ANSWERS.includes(scopeAnswer))
+    err(
+      `scenario subset: "scope_answer" must be one of ` +
+        `${SUBSET_SCOPE_ANSWERS.join(", ")}.`,
+    );
+  subsetScope = {
+    narrowJob: str(subsetRaw, "narrow_job", "scenario subset"),
+    narrowScope: stringList(
+      subsetRaw.narrow_scope,
+      `scenario subset "narrow_scope"`,
+      1,
+    ),
+    fullDomainName: str(subsetRaw, "full_domain_name", "scenario subset"),
+    fullScope: stringList(
+      subsetRaw.full_scope,
+      `scenario subset "full_scope"`,
+      1,
+    ),
+    scopeAnswer,
+    selectedFeatures: stringList(
+      subsetRaw.selected_features,
+      `scenario subset "selected_features"`,
+    ),
+  };
+  if (
+    knownCategoryName &&
+    key(subsetScope.fullDomainName) !== key(knownCategoryName)
+  )
+    err(
+      `scenario subset: "full_domain_name" must match ` +
+        `known_category.name "${knownCategoryName}".`,
+    );
+  if (scopeAnswer === "selected_parts" && subsetScope.selectedFeatures.length === 0)
+    err(
+      `scenario subset: scope_answer "selected_parts" must name ` +
+        `selected_features.`,
+    );
+  if (scopeAnswer !== "selected_parts" && subsetScope.selectedFeatures.length > 0)
+    err(
+      `scenario subset: "selected_features" belongs only to ` +
+        `scope_answer "selected_parts".`,
+    );
+} else if ("subset" in scenarioRaw) {
+  err(`scenario: "subset" belongs only to "subset_of_saas_domain".`);
+}
+type AdjacentEvidence = {
+  name: string;
+  kind: string;
+  covers: string;
+  url?: string;
+};
+type JtbdScope = {
+  outcome: string;
+  obligations: string[];
+  closureCondition: string;
+  adjacentEvidence: AdjacentEvidence[];
+};
+let jtbdScope: JtbdScope | null = null;
+if (scenarioPrimary === "jtbd") {
+  const jtbdRaw = isObj(scenarioRaw.jtbd) ? scenarioRaw.jtbd : {};
+  if (!isObj(scenarioRaw.jtbd))
+    err(`scenario: "jtbd" must be an object for a job-to-be-done request.`);
+  const adjacentEvidence = arrFrom(
+    jtbdRaw.adjacent_evidence,
+    "scenario jtbd adjacent_evidence",
+  ).map((o, i) => {
+    const at = `scenario jtbd adjacent_evidence entry ${i + 1}`;
+    const name = str(o, "name", at);
+    const namedAt = name ? `${at} ("${name}")` : at;
+    const kind = low(o.kind);
+    if (!ADJACENT_EVIDENCE_KINDS.includes(kind))
+      err(
+        `${namedAt}: "kind" must be one of ` +
+          `${ADJACENT_EVIDENCE_KINDS.join(", ")}. Adjacent evidence ` +
+          `is labeled as pieces, never as a leading-product category.`,
+      );
+    return {
+      name,
+      kind,
+      covers: str(o, "covers", namedAt),
+      url: str(o, "url", namedAt, false) || undefined,
+    };
+  });
+  if (adjacentEvidence.length === 0)
+    err(
+      `scenario jtbd: "adjacent_evidence" must name at least one ` +
+        `adjacent product, adjacent category or process guide.`,
+    );
+  jtbdScope = {
+    outcome: str(jtbdRaw, "outcome", "scenario jtbd"),
+    obligations: stringList(
+      jtbdRaw.obligations,
+      `scenario jtbd "obligations"`,
+      1,
+    ),
+    closureCondition: str(jtbdRaw, "closure_condition", "scenario jtbd"),
+    adjacentEvidence,
+  };
+} else if ("jtbd" in scenarioRaw) {
+  err(`scenario: "jtbd" belongs only to primary scenario "jtbd".`);
+}
+const vendorRole =
+  scenarioPrimary === "saas_domain"
+    ? "leading_products"
+    : scenarioPrimary === "cross_domain"
+      ? "comparison_products"
+      : scenarioPrimary === "jtbd"
+        ? "adjacent_products"
+        : "wider_domain_products";
+const scenarioRecord = {
+  primary: scenarioPrimary,
+  secondary_flags: scenarioSecondaryFlags,
+  request_scope: scenarioRequestScope,
+  known_category: {
+    name: knownCategoryName,
+    match: knownCategoryMatch,
+    categories: knownCategories,
+  },
+  crosses_categories: scenarioCrossesCategories,
+  evidence: scenarioEvidence,
+  vendor_role: vendorRole,
+  ...(subsetScope
+    ? {
+        subset: {
+          narrow_job: subsetScope.narrowJob,
+          narrow_scope: subsetScope.narrowScope,
+          full_domain_name: subsetScope.fullDomainName,
+          full_scope: subsetScope.fullScope,
+          scope_answer: subsetScope.scopeAnswer,
+          selected_features: subsetScope.selectedFeatures,
+        },
+      }
+    : {}),
+  ...(jtbdScope
+    ? {
+        jtbd: {
+          outcome: jtbdScope.outcome,
+          obligations: jtbdScope.obligations,
+          closure_condition: jtbdScope.closureCondition,
+          adjacent_evidence: jtbdScope.adjacentEvidence,
+        },
+      }
+    : {}),
+};
 
 // Inputs: every name that entered the process, with its source.
 // A catalog hint memory dropped is still an input, and closure
@@ -1347,8 +1679,41 @@ const validateFeatureEntities = (requestNamedThingKeys: Set<string>) => {
     }
   }
 };
+if (subsetScope) {
+  for (const selected of subsetScope.selectedFeatures) {
+    const feature = featureByKey.get(key(selected));
+    if (!feature)
+      err(
+        `scenario subset: selected feature "${selected}" is not a ` +
+          `feature in the final model.`,
+      );
+    else if (!feature.optional)
+      err(
+        `scenario subset: selected feature "${selected}" is the core ` +
+          `feature. Selected parts name optional wider features only.`,
+      );
+  }
+}
 dupCheck(memoryVendors, "memory_vendors");
-if (memoryVendors.length === 0) err(`"memory_vendors" is empty.`);
+if (memoryVendors.length === 0 && scenarioPrimary !== "jtbd")
+  err(`"memory_vendors" is empty.`);
+if (scenarioPrimary === "jtbd" && jtbdScope) {
+  for (const vendor of memoryVendors) {
+    if (
+      !jtbdScope.adjacentEvidence.some(
+        (evidence) =>
+          key(evidence.name) === key(vendor) &&
+          evidence.kind !== "process_guide",
+      )
+    )
+      err(
+        `memory_vendors names "${vendor}", but scenario jtbd ` +
+          `adjacent_evidence does not label it as an adjacent product ` +
+          `or adjacent category. A job to be done has no forced ` +
+          `leading-product set.`,
+      );
+  }
+}
 
 // Vendor verification path. It must cover every memory vendor once.
 // A vendor search found that memory never named has no path here;
@@ -1386,7 +1751,7 @@ for (const v of verification) {
 const vendors = memoryVendors
   .filter((n) => displayOf.has(key(n)))
   .map((n) => displayOf.get(key(n))!);
-if (vendors.length === 0)
+if (vendors.length === 0 && scenarioPrimary !== "jtbd")
   err("No vendor survived verification; there is nothing to aggregate.");
 // Resolve a vendor reference written as memory name or current name.
 const resolveVendor = (name: string): string | undefined => {
@@ -3026,6 +3391,7 @@ type FeatureInfo = {
   requestOrder: number;
   coverage: number;
   recommended: boolean;
+  recommendationBasis: string;
   inside: Classified[];
   entities: Classified[];
   job: string;
@@ -3050,6 +3416,37 @@ const featureInfos: FeatureInfo[] = allFeatures.map((f) => {
   const checks = optionalVerification.filter(
     (v) => v.targetKind === "feature" && key(v.target) === key(f.name),
   );
+  const selected =
+    subsetScope?.selectedFeatures.some(
+      (selectedFeature) => key(selectedFeature) === key(f.name),
+    ) ?? false;
+  const coverageMayRecommend =
+    scenarioPrimary === "saas_domain" ||
+    (scenarioPrimary === "subset_of_saas_domain" &&
+      subsetScope?.scopeAnswer === "full_domain");
+  const recommended =
+    !f.optional ||
+    requestNamed ||
+    selected ||
+    (coverageMayRecommend && cov >= RECOMMENDED_COVERAGE);
+  const recommendationBasis = !f.optional
+    ? "core_feature"
+    : requestNamed
+      ? "request_named"
+      : selected
+        ? "selected_part"
+        : coverageMayRecommend && cov >= RECOMMENDED_COVERAGE
+          ? "leading_product_coverage"
+          : scenarioPrimary === "subset_of_saas_domain" &&
+              subsetScope?.scopeAnswer === "unresolved"
+            ? "offered_not_recommended_until_scope_answer"
+            : scenarioPrimary === "subset_of_saas_domain"
+              ? "outside_answered_subset_scope"
+              : scenarioPrimary === "cross_domain"
+                ? "comparison_evidence_only"
+                : scenarioPrimary === "jtbd"
+                  ? "adjacent_evidence_only"
+                  : "below_coverage_threshold";
   return {
     name: f.name,
     optional: f.optional,
@@ -3061,7 +3458,8 @@ const featureInfos: FeatureInfo[] = allFeatures.map((f) => {
     namedDirectly: featureRequestOrder.has(key(f.name)),
     requestOrder,
     coverage: cov,
-    recommended: !f.optional || requestNamed || cov >= RECOMMENDED_COVERAGE,
+    recommended,
+    recommendationBasis,
     inside,
     entities,
     job: f.job,
@@ -3080,6 +3478,89 @@ const recommendedFeatures = featureInfos.filter((f) => f.recommended);
 const inRecommendedFeature = (t: Classified): boolean =>
   t.feature !== null &&
   (featureInfoByKey.get(key(t.feature))?.recommended ?? false);
+
+// Guided subset scope question. The requester may not know the
+// wider category, so the question explains both scopes in plain
+// work terms before asking. It counts once and only while the
+// scope answer is unresolved. Wider unnamed features stay offered
+// but not recommended until the answer switches the behavior.
+type ScopeQuestion = {
+  topic: string;
+  question: string;
+  narrow_job: string;
+  narrow_scope: string[];
+  full_domain_name: string;
+  full_scope: string[];
+  answers: {
+    is: string;
+    label: string;
+    recommended: boolean;
+    entities_added: string[];
+    entities_removed: string[];
+    facts: string;
+  }[];
+  recommended: string;
+};
+let scopeQuestion: ScopeQuestion | null = null;
+if (
+  scenarioPrimary === "subset_of_saas_domain" &&
+  subsetScope?.scopeAnswer === "unresolved"
+) {
+  const widerOptional = optionalFeatureInfos.filter((f) => !f.requestNamed);
+  const fullRecommended = widerOptional.filter(
+    (f) => f.coverage >= RECOMMENDED_COVERAGE,
+  );
+  scopeQuestion = {
+    topic: `${subsetScope.narrowJob} or the full ${subsetScope.fullDomainName}`,
+    question:
+      `Your request names ${subsetScope.narrowJob}: ` +
+      `${subsetScope.narrowScope.join(", ")}. That can mean replacing ` +
+      `a spreadsheet or Airtable base for that job. The wider ` +
+      `${subsetScope.fullDomainName} usually also covers ` +
+      `${subsetScope.fullScope.join(", ")}. Do you want only ` +
+      `${subsetScope.narrowJob}, the full ${subsetScope.fullDomainName}, ` +
+      `or only selected parts of the wider system?`,
+    narrow_job: subsetScope.narrowJob,
+    narrow_scope: subsetScope.narrowScope,
+    full_domain_name: subsetScope.fullDomainName,
+    full_scope: subsetScope.fullScope,
+    answers: [
+      {
+        is: "narrow_only",
+        label: `Only ${subsetScope.narrowJob}`,
+        recommended: true,
+        entities_added: [],
+        entities_removed: widerOptional.flatMap((f) =>
+          f.entities.map((t) => t.name),
+        ),
+        facts:
+          "Recommended from the request as written. Wider features stay available as optional choices, but none is recommended from product coverage.",
+      },
+      {
+        is: "full_domain",
+        label: `Full ${subsetScope.fullDomainName}`,
+        recommended: false,
+        entities_added: fullRecommended.flatMap((f) =>
+          f.entities.map((t) => t.name),
+        ),
+        entities_removed: [],
+        facts:
+          "The wider domain becomes the scope. Leading-product coverage may then recommend optional features, as in a SaaS-domain request.",
+      },
+      {
+        is: "selected_parts",
+        label: "Selected parts of the wider system",
+        recommended: false,
+        entities_added: [],
+        entities_removed: [],
+        facts:
+          "Name the wider parts you need. Only selected or request-named optional features are recommended.",
+      },
+    ],
+    recommended: "narrow_only",
+  };
+}
+const scopeQuestionCount = scopeQuestion ? 1 : 0;
 
 const lists = classified
   .filter((t) => t.inModel && t.sortedAs === "list")
@@ -3768,6 +4249,7 @@ const featureOut = (f: FeatureInfo) => ({
   ...(f.source ? { source: f.source } : {}),
   ...(f.reason ? { reason: f.reason } : {}),
   recommended: f.recommended,
+  recommendation_basis: f.recommendationBasis,
   request_named: f.namedDirectly,
   contains_request_named_thing: f.inside.some((t) => t.requestNamed),
   coverage: round(f.coverage),
@@ -3815,11 +4297,13 @@ const modelingWhenRecommended = asked.filter((q) =>
   inRecommendedFeature(q.thing),
 ).length;
 const questionCount =
+  scopeQuestionCount +
   boundaryIntakeQuestionCount +
   boundaryDecisionCount +
   optionalFeaturesDecision +
   asked.length;
 const questionCountWhenRecommended =
+  scopeQuestionCount +
   boundaryIntakeQuestionCount +
   boundaryDecisionCount +
   optionalFeaturesDecision +
@@ -3872,6 +4356,24 @@ const isComplete =
   featuresWithoutEntities.length === 0 &&
   closureComplete;
 const completeness = {
+  scenario: scenarioRecord,
+  scenario_primary: scenarioPrimary,
+  scenario_secondary_flags: scenarioSecondaryFlags,
+  scenario_evidence: scenarioEvidence,
+  vendor_role: vendorRole,
+  scope_question: scopeQuestion ? scopeQuestion.topic : null,
+  scope_question_count: scopeQuestionCount,
+  subset_scope_answer: subsetScope?.scopeAnswer ?? null,
+  subset_expansion_recommended:
+    scenarioPrimary === "subset_of_saas_domain"
+      ? optionalFeatureInfos
+          .filter((f) => f.recommended && !f.requestNamed)
+          .map((f) => f.name)
+      : [],
+  jtbd_outcome: jtbdScope?.outcome ?? null,
+  jtbd_obligations: jtbdScope?.obligations ?? [],
+  jtbd_closure_condition: jtbdScope?.closureCondition ?? null,
+  adjacent_evidence: jtbdScope?.adjacentEvidence ?? [],
   inputs_total: inputs.length,
   inputs_classified: inputCoverage.size,
   inputs_unclassified: inputsUnclassified.map(
@@ -4036,8 +4538,12 @@ console.log(
     {
       status: isComplete ? "done" : "not_clean",
       request: requestText,
+      scenario: scenarioRecord,
       ...(mainName ? { main: thingByKey.get(key(mainName))!.name } : {}),
       vendors,
+      vendor_role: vendorRole,
+      adjacent_evidence: jtbdScope?.adjacentEvidence ?? [],
+      scope_question: scopeQuestion,
       completeness,
       closure: {
         inputs_total: completeness.inputs_total,
@@ -4149,6 +4655,7 @@ console.log(
       question_count: questionCount,
       question_count_when_recommended: questionCountWhenRecommended,
       question_breakdown: {
+        scope_question: scopeQuestionCount,
         boundary_intake_question: boundaryIntakeQuestionCount,
         boundary_decisions: boundaryDecisionCount,
         optional_features: optionalFeaturesDecision,
@@ -4214,6 +4721,7 @@ console.log(
       })),
       variance: {
         contradiction_rule:
+          "Scenario classification decides what product evidence may prove. " +
           "The user's process decides domain boundaries. Feature membership, " +
           "defining entities, the shared reference rule and the band rule decide " +
           "the rest; vendor packaging contradiction becomes a boundary decision " +
@@ -4222,6 +4730,8 @@ console.log(
           "evidence settles a crossing. Unknown named work gets one bundled " +
           "intake question; unknown unnamed work is a named limit. " +
           "When the request names the thing, the request wins over the band sort.",
+        scenario: scenarioRecord,
+        scope_question: scopeQuestion,
         process_source: processSource,
         ...(processAssumption
           ? { process_assumption: processAssumption }

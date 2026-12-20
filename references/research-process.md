@@ -1,4 +1,4 @@
-# Research process: entities, decisions, notes, similar products
+# Research process: scenario, entities, decisions, notes, products
 
 One process, two uses. It runs live inside the business-analyst
 skill for any domain, and it is the process behind the researched
@@ -10,6 +10,26 @@ link to this file.
 On this branch, `scripts/aggregate.ts` replaces
 `scripts/rank-decisions.ts`. The old script stays in the repo for
 comparison; do not run it.
+
+Classify the request first, before process, features or product
+research. One primary scenario controls what product evidence may
+prove and what may be recommended. Secondary flags record overlap.
+
+- `cross_domain`: the user's end-to-end process crosses known
+  SaaS categories. The process defines the domain. Products are
+  comparison evidence and their coverage does not recommend
+  unnamed work.
+- `saas_domain`: the request asks for a known SaaS domain, such
+  as an ATS or APM. Leading products are strong evidence for the
+  core and optional features.
+- `jtbd`: a job to be done with no known domain. Adjacent
+  products, adjacent categories and process guides supply pieces
+  only. Do not invent five leading products or force the job into
+  the nearest category.
+- `subset_of_saas_domain`: the request names a narrow job inside
+  a wider known domain, such as track applicants inside an ATS.
+  Products show the wider domain, but they do not set the
+  recommended scope until the guided scope question is answered.
 
 A domain is the user's end-to-end process, not a product
 category. One domain can contain several lifecycles: sign-up,
@@ -70,7 +90,8 @@ reader can judge.
 
 The result is always the same shape:
 
-- **Completeness**: process source and coverage first, with a
+- **Completeness**: scenario, secondary flags, scenario evidence
+  and vendor role first, then process source and coverage, with a
   typical-process assumption labeled as an assumption when no
   specific user process is known; boundary decisions named;
   every candidate job accounted for as a
@@ -91,11 +112,14 @@ The result is always the same shape:
   neighboring domains show their origin, source and reason.
 - **Entities**: the entity list of the chosen features, the
   scope when every recommended answer is taken.
-- **Similar products**: the researched products the model follows,
-  named as similar, never as endorsement.
+- **Products by scenario role**: leading products for a SaaS
+  domain, comparison products for a cross-domain process, wider
+  domain products for a subset, and adjacent evidence for a job
+  to be done. Named as similar or adjacent, never as endorsement.
 - **Model notes**: modeling facts only.
-- **Decisions**: one bundled team-and-ownership intake
-  question first when evidence for request-named work is
+- **Decisions**: the guided subset scope question first when a
+  subset answer is unresolved, then one bundled team-and-ownership
+  intake question when evidence for request-named work is
   unknown, then boundary decisions when the user's process
   crosses a product boundary or process evidence conflicts,
   then optional features, then modeling choices.
@@ -116,8 +140,9 @@ aggregation: deterministic code, no judgment.
 
 Path order:
 
-1. Inputs and process recorded, then domain model from memory,
-   and vendors from memory. Before search. Write `inputs`:
+1. Scenario classified first, then inputs and process recorded,
+   then domain model from memory, and vendors or adjacent evidence
+   from memory. Before search. Write `scenario`, then `inputs`:
    every name that entered the process, with its source, such
    as `request`, `catalog_entity_hint`, `catalog_vendor_hint` or
    `user_named_product`. A catalog hint is an input even when
@@ -178,7 +203,58 @@ Write these sections from what you know, before searching
 anything. Search later corrects them in its own sections; it
 never rewrites these.
 
-**`inputs`** first: every name that entered the process, each
+**`scenario`** first, before inputs, process, features or
+vendors. Record:
+
+- `primary`: `cross_domain`, `saas_domain`, `jtbd` or
+  `subset_of_saas_domain`.
+- `secondary_flags`: other scenarios that overlap, never the
+  primary again.
+- `request_scope`: `end_to_end_process`, `full_domain`,
+  `outcome` or `narrow_job`.
+- `known_category`: `name`, `match` as `multiple`, `exact`,
+  `none` or `subset`, and `categories` crossed or compared.
+- `crosses_categories`: true only when the user's process crosses
+  known product categories.
+- `evidence`: plain facts from the request wording and scope
+  that support the classification.
+
+Consistency is enforced. Cross-domain needs crossed categories.
+SaaS domain needs an exact known category and full-domain scope.
+Job to be done needs no known category and outcome scope. Subset
+needs a narrow job and the wider known category.
+
+For `subset_of_saas_domain`, also write `subset` with
+`narrow_job`, `narrow_scope` in plain work terms,
+`full_domain_name`, `full_scope` in plain work terms,
+`scope_answer` as `unresolved`, `narrow_only`, `full_domain` or
+`selected_parts`, and `selected_features`. The requester may not
+know the wider category. Track applicants can mean replacing a
+spreadsheet or Airtable base, or it can mean a full ATS with
+requisition approval, job postings, sourcing, talent pools,
+agencies, referrals, hiring approvals, offers and compliance.
+The guided scope question explains both scopes before asking.
+Until answered, wider features are offered but not recommended.
+Narrow only keeps that rule. Full domain switches to SaaS-domain
+recommendation. Selected parts recommends only selected or
+request-named optional features.
+
+For `jtbd`, also write `jtbd` with `outcome`, `obligations`,
+`closure_condition`, and `adjacent_evidence`. Each adjacent
+evidence entry has `name`, `kind` as `adjacent_product`,
+`adjacent_category` or `process_guide`, `covers` saying which
+piece it informs, and `url` when checked. Product sunset is the
+standing example: adjacent evidence can inform contracts,
+customer communication, data export, retention and shutdown, but
+no adjacent category owns the whole job. Completeness names the
+outcome, actors, records, handoffs, obligations and closure
+condition. Do not invent five leading products.
+
+Muse-6 research files without `scenario` are not silently
+compatible. Aggregate names the missing section and the required
+classification.
+
+**`inputs`** next: every name that entered the process, each
 with `name` and `source` as a plain string, such as `request`,
 `catalog_entity_hint`, `catalog_vendor_hint` or
 `user_named_product`. The same name from two sources is two
@@ -496,12 +572,20 @@ in templates or separately each time is the usual shape
 choice. The set is fixed here; research only answers it.
 A thing with no genuine shape choice carries none.
 
-**`memory_vendors`**: five to six leading products for the
-domain, from the market segment the request names; when it names
-none, the leaders of the mid-market, the products companies of
-about 100 to 1,000 people buy and set up without an implementation
-partner. Products the user names to model on are always in the
-set. Names only, from memory.
+**`memory_vendors`** follows the scenario. For `saas_domain`,
+five to six leading products for the domain, from the market
+segment the request names; when it names none, the leaders of
+the mid-market, the products companies of about 100 to 1,000
+people buy and set up without an implementation partner. For
+`cross_domain`, products from the crossed categories are
+comparison evidence. For `subset_of_saas_domain`, wider-domain
+products show what the full domain covers without setting the
+recommended scope. For `jtbd`, only adjacent products or adjacent
+categories named in `scenario.jtbd.adjacent_evidence` may enter
+here, and the list may be empty when process guides are the
+evidence. Products the user names to model on are always in the
+set unless the scenario labels them adjacent. Names only, from
+memory.
 
 Also write `request`: the request text, and `named`, the
 features, neighboring domains and things it names, in the
@@ -765,8 +849,11 @@ Run `bun scripts/aggregate.ts research.json`, the script from the
 skill's directory. It validates every section, lists all errors
 and refuses a broken file. Then it aggregates by fixed rules:
 
+- Scenario: primary, secondary flags, evidence and vendor role.
+  A missing scenario is a named muse-6 incompatibility error.
 - Vendors: verified existing only, current names applied.
-  Dropped vendors contribute nothing and are named.
+  Dropped vendors contribute nothing and are named. Their role is
+  leading, comparison, wider-domain or adjacent by scenario.
 - Things: the union of the final model, vendor paths and the
   request. The final model is memory plus reconciliation
   additions, with origin, source and reason on every addition.
@@ -776,7 +863,10 @@ and refuses a broken file. Then it aggregates by fixed rules:
   list or a boundary record counts its vendors as present for
   the target thing.
 - `completeness`, first in the result and the headline, with
-  `closure` beside it: process source, assumption when typical,
+  `closure` beside it: scenario and evidence, vendor role, subset
+  scope answer and scope question count, job-to-be-done outcome,
+  obligations, closure condition and adjacent evidence, process
+  source, assumption when typical,
   actors, steps, lifecycles, records together, handoffs,
   boundary facts accounted, unknown boundary evidence, the
   candidates the one bundled intake question covers, unknown
@@ -838,9 +928,14 @@ and refuses a broken file. Then it aggregates by fixed rules:
   its entities, its shared reference entities, its lists, its
   platform labels, counts, process boundary evidence, whether
   a boundary decision is open, and packaging detail. Feature
-  coverage is the highest coverage among its entities. An
-  optional feature is recommended when the request names it
-  or a thing in it, or when its coverage is at least 40%.
+  coverage is the highest coverage among its entities, and
+  `recommendation_basis` says why it is or is not recommended.
+  Coverage at least 40% recommends only in a SaaS domain, or in a
+  subset after the full-domain answer. Cross-domain comparison
+  coverage and job-to-be-done adjacent coverage never recommend
+  unnamed work. An unresolved or narrow subset offers wider
+  features without recommending them. Selected parts recommends
+  only selected or request-named features.
 - `neighboring_domains`: each with `job`, `boundary`,
   `handoff`, `origin` and, for added neighboring domains,
   `source` and `reason`, whether the request named it,
@@ -877,6 +972,10 @@ and refuses a broken file. Then it aggregates by fixed rules:
   `platform_labels_when_recommended` are built beside this
   list, platform labels as small name-only entities, never
   asked about.
+- `scope_question`: for an unresolved subset only, one guided
+  question explaining the narrow job and full domain in plain work
+  terms, with narrow only, full domain and selected parts answers.
+  It counts once, distinctly in `question_breakdown`.
 - `process`, `boundary_intake_question` and
   `boundary_decisions`: the recorded process, labeled as an
   assumption when typical, at most one bundled intake
@@ -901,8 +1000,9 @@ and refuses a broken file. Then it aggregates by fixed rules:
   Even split: the most flexible choice for the main
   thing, the fewest entities for the rest. A choice with zero
   vendor answers is still asked, usual choice recommended, and
-- Decisions and counts: the bundled intake question first
-  when present, counted once, then boundary decisions, then
+- Decisions and counts: the subset scope question first when
+  unresolved, counted once, then the bundled intake question when
+  present, counted once, then boundary decisions, then
   one optional features yes or no decision when optional features
   exist, then every open modeling choice. Neighboring domains
   count no question. No
@@ -922,7 +1022,8 @@ and refuses a broken file. Then it aggregates by fixed rules:
   and every checked vendor agrees. Vendors without the entity
   do not settle shape. Not asked, shown in the overview as settled.
 - `variance`: where the sources disagree, with the contradiction
-  rule stated: the user's process decides domain boundaries;
+  rule stated: scenario classification decides what product
+  evidence may prove; the user's process decides domain boundaries;
   feature membership, defining entities, the shared reference
   rule and the band rule decide the rest; vendor packaging
   contradiction becomes a boundary decision when assumed
@@ -975,16 +1076,19 @@ failure, however logical it reads.
   their bands. Platform labels are built as small entities with
   only a name, never asked about, never padded into the entity
   list as domain entities.
-- Similar products: the verified vendors, five is fine. The
-  line fixes which products every run follows, the ones the notes
-  and decisions were researched against. Trademark names are
-  nominative only: similar, never followed, copied or endorsed,
-  no logos, and never in marketing bait copy.
+- Products by scenario role: verified vendors with their role.
+  Five leading products is fine for a SaaS domain. Cross-domain
+  products are comparison evidence, subset products show the
+  wider domain, and job-to-be-done evidence stays labeled
+  adjacent. Trademark names are nominative only: similar or
+  adjacent, never followed, copied or endorsed, no logos, and
+  never in marketing bait copy.
 - Model notes: facts the build applies, nothing else. A note
   never leaves a choice open, never states what a decision answer
   switches on or off, and holds under every answer. Background is
   not a note.
-- Decisions: the bundled intake question first when present,
+- Decisions: the guided subset scope question first when
+  unresolved, then the bundled intake question when present,
   then boundary decisions, then optional features as one yes
   or no decision, which features go into the
   Semantius module, added optional features the same as memory
@@ -1019,7 +1123,9 @@ failure, however logical it reads.
 ## 9. Review before approval or asking
 
 - Closure is zero unclassified, or the draft is not ready.
-  Read the process record first. A typical process is labeled
+  Read the scenario first: primary, evidence, vendor role, subset
+  answer or job-to-be-done adjacent evidence. Then read the
+  process record. A typical process is labeled
   an assumption, never a user fact. Read every neighboring
   internal and rejected classification against its process
   test: same team and same records, or separate ownership,
