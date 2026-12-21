@@ -120,9 +120,8 @@ against `tests/transcript-check.md`.
      names just a system ("build me a CRM").
    - **Name and slug.** Propose both from the domain (spelled-out
      name, slug its short form), or take the name the request
-     gives. No catalog fixes them, and step 3 needs them to check
-     before research starts. A reply that does not change them
-     confirms them.
+     gives. Step 3 needs them to check before research starts. A
+     reply that does not change them confirms them.
    - **Process boundary facts.** A domain is the user's
      end-to-end process, not a product category, and one domain
      can contain several lifecycles. When the request names work

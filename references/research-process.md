@@ -1,12 +1,5 @@
 # Research process: scenario, entities, decisions, notes, products
 
-One process, two uses. It runs live inside the business-analyst
-skill for any domain, and it is the process behind the researched
-entries of the ready-made playbooks, done in advance, reviewed,
-frozen into playbooks.json. Improvements land here once and
-benefit both. Do not keep a second copy of this process elsewhere;
-link to this file.
-
 Classify the request first, before process, features or
 product research. Classification is a step with a record, not
 a label the agent picks while reading. Do it in this order:
@@ -198,11 +191,11 @@ Path order:
    are classified: source, domain job, actors, work steps with
    lifecycle and records, records that must stay together,
    handoffs, and process evidence for every boundary candidate.
-   Live research uses the request or intake answers. Playbook
-   or manual research with no specific user uses source
-   `typical_assumption` and states the assumed typical process;
-   it is never a user fact. Feature-first discovery: candidate
-   features from domain knowledge first, each a job. Boundary
+   Research uses the request or intake answers. Research with
+   no specific user uses source `typical_assumption` and states
+   the assumed typical process; it is never a user fact.
+   Feature-first discovery: candidate features from domain
+   knowledge first, each a job. Boundary
    step before entities and questions: classify each candidate
    by the process as core feature, optional feature inside
    this domain, or neighboring domain. Then the entities, lists and platform
@@ -344,8 +337,8 @@ category. One domain can contain several lifecycles. Record:
 
 - `source`: `user_request` when the request states the process,
   `intake_answer` when intake settled boundary-changing facts,
-  or `typical_assumption` for playbook and manual research with
-  no specific user. A typical assumption needs `assumption`
+  or `typical_assumption` for research with no specific user. A
+  typical assumption needs `assumption`
   stating the assumed process in plain words. It is labeled an
   assumption in completeness, boundary decisions and variance,
   never presented as a user fact. User process facts carry no
@@ -1456,11 +1449,11 @@ failure, however logical it reads.
   otherwise, say so in the mark: "(recommended, unless the
   prompt asks for ...)". A decision the request already answers, in
   either direction, is taken as answered and not asked again; the
-  upfront question counts only open decisions. Prompt variations
-  and intake answers must answer decisions cleanly or leave them
-  open, never half-answer them.
+  upfront question counts only open decisions. Intake answers
+  must answer decisions cleanly or leave them open, never
+  half-answer them.
 
-## 9. Review before approval or asking
+## 9. Review before asking
 
 - Closure is zero unclassified, or the draft is not ready.
   Read the scenario first: primary, evidence, vendor role, subset
@@ -1515,11 +1508,9 @@ failure, however logical it reads.
   this research" for what could not be verified. A section called
   "bad things" holding research limits reads as defects to fix.
 
-## 10. Publish or build, then learn
+## 10. Build, then learn
 
-Live path: the short result is shown, the full table offered,
-decisions asked, then built. Playbook path: the entry is
-approved, generated, pushed, and live files verified
-byte-identical to generated output. Either way the result is tested after publishing or
-building, and findings that generalize come back into this file
-as process rules, not one-file edits.
+The short result is shown, the full table offered, decisions
+asked, then built. The result is tested after building, and
+findings that generalize come back into this file as process
+rules, not one-file edits.
