@@ -53,6 +53,16 @@ answer, no unmodeled expansion scope, no scenario names, no
 decision scope. Say what is built and what is not built, in the
 user's words for the work.
 
+A run sends only these messages to the user: the install check
+line and its result, the intake, the overview and the decisions,
+the build report, and answers to the user's own questions.
+Every other step sends nothing. No message announces a step
+starting, and the module check and the research are silent.
+When research runs long, one progress line is allowed:
+"Researching the products, this takes a few minutes." Nothing
+else is sent before the overview. Test runs are checked
+against `tests/transcript-check.md`.
+
 1. **Install check.** Tell the user only "Checking environment and
    updating skills...". This can take ten seconds or so. Bun runs
    the check script, so if Bun itself is missing, offer to install
@@ -185,8 +195,12 @@ user's words for the work.
    never rebuild, and skip research unless the user wants the
    model revisited. No hit: continue to research; the overlap
    check runs again in step 6 with the researched entities.
-4. **Research.** Read `references/research-process.md` in this
-   skill's directory and follow it in full: classify the scenario
+4. **Research.** Write every finding into the research file as
+   it is found. The chat is not a scratchpad: a finding narrated
+   to the user is not in the file, does not reach the overview,
+   and counts as lost work. The overview in step 5 is built from
+   the research file only. Read `references/research-process.md`
+   in this skill's directory and follow it in full: classify the scenario
    first with evidence and secondary flags, record every input
    that entered the process with its source, then record the
    user's end-to-end process before candidate features are
