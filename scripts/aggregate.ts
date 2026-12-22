@@ -40,11 +40,11 @@
 //   request               what the user asked, and the things and
 //                         features it names
 //   inputs                every name that entered the process,
-//                         with its source: request, catalog hints,
-//                         user named products, and the like
+//                         with its source: request, user named
+//                         products, and the like
 //   process               the user's end-to-end process, or a
 //                         labeled typical-process assumption for
-//                         playbook research: actors, steps,
+//                         research with no specific user: actors, steps,
 //                         records together, handoffs, and process
 //                         evidence for every boundary candidate
 //   flows                 handoffs and boundary crossings before,
@@ -113,7 +113,7 @@
 // entities and lists inside. Every entity and list belongs to
 // exactly one feature.
 // Closure reconciliation before questions: nothing that entered
-// the process may disappear unclassified. A catalog hint, a
+// the process may disappear unclassified. An input, a
 // vendor object, a flow or a request name that memory missed is
 // a leftover until reconciliation classifies it: existing
 // feature or thing, synonym, added feature, thing or
@@ -131,19 +131,16 @@
 // Neighboring internal, rejected, synonym, detail and boundary
 // record classifications carry a structured justification,
 // because closure alone catches disappearance, not a wrong
-// semantic classification. Workforce planning plans and
-// budgets headcount. Requisition or headcount management
-// authorizes a specific position or opening. An ATS fills it.
-// Requisitions may be an optional ATS feature, an added
-// neighboring domain of their own, a boundary Opening only,
+// semantic classification. Work between this domain and a
+// neighboring one may be an optional feature, an added
+// neighboring domain of its own, a boundary entity only,
 // neighboring internal, or rejected. Ownership, users,
 // lifecycle, separate vendors or system of record, and the
-// handoff decide, not the label. Calling requisitions
-// workforce planning internal must name the boundary record,
-// the handoff, and why they are neither a feature nor a
-// neighboring domain, in the open, where a reader can judge
-// it. A
-// catalog hint or vendor thing present as an entity or object
+// handoff decide, not the label. Calling it internal to a
+// neighboring domain must name the boundary record, the
+// handoff, and why it is neither a feature nor a neighboring
+// domain, in the open, where a reader can judge it. An
+// input or vendor thing present as an entity or object
 // in checked products and classified neighboring internal or
 // rejected is a closure contradiction: explained only when a
 // boundary record and handoff are named, otherwise the result
@@ -175,9 +172,9 @@
 // changes propagate to every domain that links to it. Not
 // shared merely because another domain reads it, receives a
 // handoff, or the same person or thing changes role or
-// lifecycle. Candidate is recruiting-owned; Employee is an
-// HR-owned successor linked at handoff. A shared Person would
-// be a separate identity if modeled. Shared identity forces
+// lifecycle. A successor entity in another domain is its own
+// entity, linked at the handoff. A shared person would be a
+// separate identity if modeled. Shared identity forces
 // entity even when bands sort list or platform. Feature placement stays
 // exactly one feature for scope; ownership is separate. The
 // build reuses the existing entity in the instance when present,
@@ -221,8 +218,7 @@ const RECOMMENDED_COVERAGE = 0.4;
 const MIN_AGREE = 3;
 // The four modeling-choice types checked for every final
 // feature. Answer vocabulary is fixed per type. Defined-where
-// keeps once, template and each. The old own, field and with
-// answers reopened entity existence and are no longer written.
+// keeps once, template and each.
 const CHOICE_TYPES = [
   "direct_or_through",
   "one_or_split",
@@ -361,15 +357,12 @@ const err = (m: string) => errors.push(m);
 // an error, not a silent gap.
 if (!("scenario" in data))
   err(
-    `Missing section "scenario". Muse-6 research files are not ` +
-      `silently compatible: classify the request first as ` +
+    `Missing section "scenario": classify the request first as ` +
       `${SCENARIOS.join(", ")} and add the scenario evidence.`,
   );
 if (!("modeling_choice_checks" in data))
   err(
-    `Missing section "modeling_choice_checks". Research files ` +
-      `written before the modeling-choice expansion are not ` +
-      `silently compatible: add one check for every final ` +
+    `Missing section "modeling_choice_checks": add one check for every final ` +
       `feature and each choice type (${CHOICE_TYPES.join(", ")}), ` +
       `with result "candidate_found" and candidates, or result ` +
       `"none" with a reason and no candidates.`,
@@ -622,7 +615,7 @@ if (scenarioPrimary === "subset_of_saas_domain") {
     err(`scenario: "subset" must be an object for a subset request.`);
   if ("selected_features" in subsetRaw)
     err(
-      `scenario subset: "selected_features" is removed. Wider work is ` +
+      `scenario subset: "selected_features" is not a field. Wider work is ` +
         `named in "expansion_groups" and chosen in ` +
         `"selected_expansion_groups"; it becomes features only in a ` +
         `completed expansion research pass.`,
@@ -852,7 +845,7 @@ const scenarioRecord = {
 };
 
 // Inputs: every name that entered the process, with its source.
-// A catalog hint memory dropped is still an input, and closure
+// An input memory dropped is still an input, and closure
 // requires one explicit classification for it. The same name
 // from two sources is two inputs; the same name and source
 // twice is an error.
@@ -878,9 +871,9 @@ const inputs = arr("inputs").map((o, i) => {
 
 // Process first. A domain is the user's end-to-end process,
 // not a product category, and one domain can contain several
-// lifecycles. Live research records process facts from the
-// request or intake. Playbook and manual research with no
-// specific user records a typical process as an assumption,
+// lifecycles. Research records process facts from the request
+// or intake. Research with no specific user records a typical
+// process as an assumption,
 // labeled as an assumption and never as a user fact. Boundary
 // candidates carry process evidence, so a SaaS packaging
 // boundary cannot silently become this domain's boundary.
@@ -1452,21 +1445,18 @@ const parseEntity = (
   const neighborLookup = new Map(neighbors.map((d) => [key(d.name), d]));
   const name = str(o, "name", at);
   const namedAt = name ? `${at} ("${name}")` : at;
-  // Feature membership replaces the old scope field. A file
-  // written with scope is an error naming it, never silently
-  // converted: scope said which job a thing belonged to, but a
-  // feature without its entities does not exist, so the model
-  // now names the feature and lists what it holds.
+  // An entity names its feature; a feature without its entities
+  // does not exist.
   if ("optional" in o)
     err(
-      `${namedAt}: "optional" is removed from entities. Optional ` +
+      `${namedAt}: "optional" is not a field of an entity. Optional ` +
         `means the feature is optional; put the thing in an ` +
         `optional feature, or in the core feature where it is ` +
         `always built.`,
     );
   if ("scope" in o)
     err(
-      `${namedAt}: "scope" is removed; name the feature this ` +
+      `${namedAt}: "scope" is not a field of an entity; name the feature this ` +
         `thing belongs to in "feature", and list that feature ` +
         `in "memory_features".`,
     );
@@ -1594,12 +1584,10 @@ const parseEntity = (
   }
   // Modeling choices are candidates in modeling_choice_checks,
   // after features and entities. A candidate can involve several
-  // entities, so it does not live on one entity. The old
-  // per-entity choices, including own, field and with, are a
-  // named incompatibility, never silently converted.
+  // entities, so it does not live on one entity.
   if ("choices" in o)
     err(
-      `${namedAt}: per-entity "choices" are removed. Record the ` +
+      `${namedAt}: "choices" is not a field of an entity. Record the ` +
         `candidate in "modeling_choice_checks" under its feature ` +
         `and one of ${CHOICE_TYPES.join(", ")}. Entity-versus-field ` +
         `and same-entity answers are not modeling choices.`,
@@ -2606,7 +2594,7 @@ for (const v of vendors) {
 // thing needs a vendor_thing classification, or a vendor_object
 // classification for every one of its objects. Duplicate
 // explicit and automatic coverage is an error. Leftovers are
-// errors naming each one, so a catalog hint or vendor object
+// errors naming each one, so an input or vendor object
 // cannot vanish while completeness says complete.
 type FeatureTest = {
   ownJob: string;
@@ -3249,13 +3237,13 @@ for (const classification of classifications) {
     "detail",
     "boundary_record",
   ];
-  const rejectedVendorHint =
+  const rejectedNamedProduct =
     classification.outcome === "rejected" &&
     classification.subjectType === "input" &&
     classification.subjects.length > 0 &&
     classification.subjects.every((subject) =>
       subject.inputIndices.every((index) =>
-        ["catalog_vendor_hint", "user_named_product"].includes(
+        ["user_named_product"].includes(
           key(inputs[index].source).replace(/ /g, "_"),
         ),
       ),
@@ -3265,7 +3253,7 @@ for (const classification of classifications) {
     classification.targetKind === "vendor";
   const needsJustification =
     justificationOutcomes.includes(classification.outcome) &&
-    !rejectedVendorHint &&
+    !rejectedNamedProduct &&
     !synonymVendor;
   const raw = classification.justificationRaw;
   if (needsJustification && !raw) {
@@ -3526,7 +3514,7 @@ for (const name of named) {
         `unclassified request-only leftover.`,
     );
 }
-// Closure contradictions. A catalog hint or vendor thing present
+// Closure contradictions. An input or vendor thing present
 // as an entity or object in checked products, classified
 // neighboring internal or rejected, contradicts the product
 // evidence unless a named boundary record and handoff explain
@@ -3551,10 +3539,10 @@ const presentInProducts = (name: string): string[] => {
   const vendorsPresent: string[] = [];
   const subjectKey = key(name);
   // Exact name, or one name is the other with a qualifier in
-  // front: catalog hint "Job Requisition" is present when a
-  // checked product keeps "Requisitions". A longer result name
-  // does not count: "Background check result" is the boundary
-  // record, not the background check itself.
+  // front: input "Qualifier Thing" is present when a checked
+  // product keeps "Things". A longer name with a word after it
+  // does not count: "Thing result" is a boundary record, not
+  // the thing itself.
   const matches = (candidate: string): boolean => {
     const candidateKey = key(candidate);
     return (
@@ -3904,7 +3892,7 @@ for (const [i, o] of arr("ways").entries()) {
   rejectExtraFields(o, ["candidate", "answers"], at);
   if ("thing" in o)
     err(
-      `${at}: "thing" is removed from vendor answers. Name the ` +
+      `${at}: "thing" is not a field of a vendor answer. Name the ` +
         `modeling-choice candidate in "candidate" by its id ` +
         `from modeling_choice_checks.`,
     );
@@ -4462,17 +4450,6 @@ const thingByKey = new Map(classified.map((t) => [key(t.name), t]));
 const answersByCandidate = new Map(
   waysSection.map((w) => [w.candidate, w.answers]),
 );
-const choicesNotAsked: string[] = [];
-const choicesNotAskedSharedReference: string[] = [];
-const choicesNotAskedFeatureExistence: string[] = [];
-const choicesNotAskedEntityExistence: string[] = [];
-const removedChoiceAnswers: {
-  thing: string;
-  feature: string | null;
-  answer: string;
-  is: string;
-  decided_by: string;
-}[] = [];
 type Question = {
   candidate: ModelingChoiceCandidate;
   featureOptional: boolean;
@@ -5491,17 +5468,6 @@ const completeness = {
     .filter((q) => q.checked === 0)
     .map((q) => q.candidate.id)
     .sort(),
-  choices_not_asked_list_or_platform: [...choicesNotAsked].sort(),
-  choices_not_asked_shared_reference: [
-    ...choicesNotAskedSharedReference,
-  ].sort(),
-  choices_not_asked_feature_existence: [
-    ...choicesNotAskedFeatureExistence,
-  ].sort(),
-  choices_not_asked_entity_existence: [
-    ...choicesNotAskedEntityExistence,
-  ].sort(),
-  removed_choice_answers: removedChoiceAnswers,
   packaging_claims_unchecked: featureClaims
     .filter((c) => c.checked === 0)
     .map((c) => c.feature),
@@ -5509,6 +5475,227 @@ const completeness = {
     .filter((c) => c.checked === 0)
     .map((c) => c.neighboring_domain),
 };
+
+// Filter (references/filter.md). The filter writes an optional
+// `filter` section after the aggregate. When it is present, it is
+// checked here and the filtered result is built from it: every
+// feature with its status, every question of a kept feature asked
+// or made a note with its default, the model notes, the limits,
+// and the entities under those choices.
+const FILTER_MAX_FEATURES = 8;
+const FILTER_MAX_QUESTIONS = 6;
+const FILTER_STATUSES = ["core", "common", "also_available", "cut"];
+const FILTER_OUTCOMES = ["asked", "note"];
+const FILTER_NOTE_SHARE = 75;
+const FILTER_COMMON_SHARE = 75;
+const FILTER_CORE_SHARE = 85;
+const FILTER_CORE_OUTCOMES = ["core", "moved", "cut"];
+const isShare = (v: unknown): v is number =>
+  typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 100 && v % 10 === 0;
+type FilteredCoreEntity = {
+  name: string;
+  share: number;
+  outcome: string;
+  moved_to: string | null;
+  reason: string;
+};
+type FilteredFeature = {
+  name: string;
+  status: string;
+  share: number | null;
+  reason: string;
+  entities?: FilteredCoreEntity[];
+};
+type FilteredQuestion = {
+  candidate: string;
+  topic: string;
+  feature: string;
+  outcome: string;
+  default: string;
+  shares: Record<string, number>;
+  reason: string;
+};
+let filtered: null | {
+  features: FilteredFeature[];
+  questions: FilteredQuestion[];
+  notes: { text: string; reason: string }[];
+  limits: string[];
+  entities: string[];
+} = null;
+if (data.filter !== undefined) {
+  const section = data.filter;
+  if (!isObj(section)) {
+    err('filter: must be an object (references/filter.md, section 4).');
+  } else {
+    const featureByKey = new Map(featureInfos.map((fi) => [key(fi.name), fi]));
+    const questionById = new Map(questionsAll.map((q) => [q.candidate.id, q]));
+    const features: FilteredFeature[] = [];
+    const seenFeatures = new Set<string>();
+    // Entities an answer creates follow their question, not a share.
+    const answerCreated = new Set(
+      modelingChoiceCandidates.flatMap((c) =>
+        c.answers.flatMap((a) => a.conditionalEntities.map((n) => key(n))),
+      ),
+    );
+    for (const [i, raw] of arrFrom(section.features, "filter.features").entries()) {
+      const at = `filter.features[${i}]`;
+      const name = str(raw, "name", at);
+      const status = str(raw, "status", at);
+      const reason = str(raw, "reason", at);
+      const info = featureByKey.get(key(name));
+      if (!info) {
+        err(`${at}: unknown feature "${name}". It is not in the aggregate result.`);
+        continue;
+      }
+      if (seenFeatures.has(key(name))) err(`${at}: feature "${name}" appears twice.`);
+      seenFeatures.add(key(name));
+      if (!FILTER_STATUSES.includes(status))
+        err(`${at}: status must be one of ${FILTER_STATUSES.join(", ")}.`);
+      if (!info.optional && status !== "core")
+        err(`${at}: "${info.name}" is the core feature, so its status is core.`);
+      if (info.optional && status === "core")
+        err(`${at}: "${info.name}" is optional; only the core feature is core.`);
+      const share = info.optional ? raw.share : null;
+      if (info.optional && !isShare(share))
+        err(`${at}: share must be 0 to 100 in steps of 10.`);
+      if (isShare(share) && status === "common" && share < FILTER_COMMON_SHARE)
+        err(`${at}: a common feature has a share of ${FILTER_COMMON_SHARE} or more.`);
+      if (isShare(share) && status === "also_available" && share >= FILTER_COMMON_SHARE)
+        err(`${at}: a feature with a share of ${FILTER_COMMON_SHARE} or more is common.`);
+      const feature: FilteredFeature = { name: info.name, status, share: isShare(share) ? share : null, reason };
+      if (!info.optional) {
+        const coreEntities = info.entities.filter((e) => !answerCreated.has(key(e.name)));
+        const coreByKey = new Map(coreEntities.map((e) => [key(e.name), e]));
+        const seenCore = new Set<string>();
+        feature.entities = [];
+        for (const [j, rawEntity] of arrFrom(raw.entities ?? [], `${at}.entities`).entries()) {
+          const eAt = `${at}.entities[${j}]`;
+          const eName = str(rawEntity, "name", eAt);
+          const eOutcome = str(rawEntity, "outcome", eAt);
+          const eReason = str(rawEntity, "reason", eAt);
+          const eShare = rawEntity.share;
+          const entity = coreByKey.get(key(eName));
+          if (!entity) {
+            err(`${eAt}: "${eName}" is not an entity of the core that no answer creates.`);
+            continue;
+          }
+          if (seenCore.has(key(eName))) err(`${eAt}: "${eName}" appears twice.`);
+          seenCore.add(key(eName));
+          if (!isShare(eShare)) err(`${eAt}: share must be 0 to 100 in steps of 10.`);
+          if (!FILTER_CORE_OUTCOMES.includes(eOutcome))
+            err(`${eAt}: outcome must be one of ${FILTER_CORE_OUTCOMES.join(", ")}.`);
+          if (isShare(eShare) && eOutcome === "core" && eShare < FILTER_CORE_SHARE)
+            err(`${eAt}: an entity stays in the core only with a share of ${FILTER_CORE_SHARE} or more.`);
+          if (isShare(eShare) && eOutcome !== "core" && eShare >= FILTER_CORE_SHARE)
+            err(`${eAt}: an entity with a share of ${FILTER_CORE_SHARE} or more stays in the core.`);
+          let movedTo: string | null = null;
+          if (eOutcome === "moved") {
+            const target = featureByKey.get(key(str(rawEntity, "moved_to", eAt)));
+            if (!target || !target.optional)
+              err(`${eAt}: moved_to must name an optional feature of the aggregate result.`);
+            else movedTo = target.name;
+          }
+          feature.entities.push({
+            name: entity.name,
+            share: isShare(eShare) ? eShare : 0,
+            outcome: eOutcome,
+            moved_to: movedTo,
+            reason: eReason,
+          });
+        }
+        for (const e of coreEntities)
+          if (!seenCore.has(key(e.name)))
+            err(`${at}.entities: "${e.name}" has no share. Every entity of the core that no answer creates gets one.`);
+      }
+      features.push(feature);
+    }
+    for (const info of featureInfos)
+      if (!seenFeatures.has(key(info.name)))
+        err(`filter.features: "${info.name}" has no decision. Every feature is kept or cut, with a reason.`);
+    const kept = features.filter((x) => x.status !== "cut");
+    if (kept.length > FILTER_MAX_FEATURES)
+      err(`filter.features: ${kept.length} kept features exceeds the maximum of ${FILTER_MAX_FEATURES} including the core.`);
+    const keptKeys = new Set(kept.map((x) => key(x.name)));
+    const questions: FilteredQuestion[] = [];
+    const seenQuestions = new Set<string>();
+    for (const [i, raw] of arrFrom(section.questions, "filter.questions").entries()) {
+      const at = `filter.questions[${i}]`;
+      const id = str(raw, "candidate", at);
+      const outcome = str(raw, "outcome", at);
+      const reason = str(raw, "reason", at);
+      const chosen = str(raw, "default", at);
+      const question = questionById.get(id);
+      if (!question) {
+        err(`${at}: unknown candidate "${id}". It is not in the aggregate result.`);
+        continue;
+      }
+      if (seenQuestions.has(id)) err(`${at}: candidate "${id}" appears twice.`);
+      seenQuestions.add(id);
+      if (!FILTER_OUTCOMES.includes(outcome))
+        err(`${at}: outcome must be one of ${FILTER_OUTCOMES.join(", ")}.`);
+      if (!question.candidate.answers.some((a) => a.is === chosen))
+        err(`${at}: default "${chosen}" is not an answer of "${id}" (${question.candidate.answers.map((a) => a.is).join(", ")}).`);
+      if (!keptKeys.has(key(question.candidate.feature)))
+        err(`${at}: "${id}" belongs to "${question.candidate.feature}", which is not kept.`);
+      const shares: Record<string, number> = {};
+      const sharesRaw = isObj(raw.shares) ? raw.shares : {};
+      for (const a of question.candidate.answers) {
+        const v = sharesRaw[a.is];
+        if (!isShare(v)) err(`${at}: shares needs "${a.is}" as 0 to 100 in steps of 10.`);
+        else shares[a.is] = v;
+      }
+      const top = Math.max(0, ...Object.values(shares));
+      if (chosen in shares && shares[chosen] < top)
+        err(`${at}: default "${chosen}" does not have the highest share.`);
+      if (outcome === "asked" && chosen in shares && shares[chosen] >= FILTER_NOTE_SHARE)
+        err(`${at}: a default with a share of ${FILTER_NOTE_SHARE} or more is a model note, not asked.`);
+      questions.push({
+        candidate: id,
+        topic: question.candidate.topic,
+        feature: question.candidate.feature,
+        outcome,
+        default: chosen,
+        shares,
+        reason,
+      });
+    }
+    for (const question of questionsAll)
+      if (keptKeys.has(key(question.candidate.feature)) && !seenQuestions.has(question.candidate.id))
+        err(`filter.questions: "${question.candidate.id}" has no decision. Every question of a kept feature is asked or made a note.`);
+    const asked = questions.filter((x) => x.outcome === "asked");
+    if (asked.length > FILTER_MAX_QUESTIONS)
+      err(`filter.questions: ${asked.length} asked questions exceeds the maximum of ${FILTER_MAX_QUESTIONS}.`);
+    const notes = arrFrom(section.notes ?? [], "filter.notes").map((raw, i) => ({
+      text: str(raw, "text", `filter.notes[${i}]`),
+      reason: str(raw, "reason", `filter.notes[${i}]`),
+    }));
+    const limits =
+      section.limits === undefined ? [] : stringList(section.limits, "filter.limits");
+    const scope = new Set<string>();
+    const coreDecisions = new Map(
+      (features.find((x) => x.status === "core")?.entities ?? []).map((e) => [key(e.name), e]),
+    );
+    for (const info of featureInfos)
+      if (keptKeys.has(key(info.name)))
+        for (const e of info.entities) {
+          const decision = info.optional ? undefined : coreDecisions.get(key(e.name));
+          if (!decision || decision.outcome === "core") scope.add(e.name);
+        }
+    for (const e of coreDecisions.values())
+      if (e.outcome === "moved" && e.moved_to && keptKeys.has(key(e.moved_to))) scope.add(e.name);
+    for (const q of questions) {
+      const candidate = questionById.get(q.candidate)?.candidate;
+      const picked = candidate?.answers.find((a) => a.is === q.default);
+      if (!candidate || !picked) continue;
+      for (const a of candidate.answers)
+        if (a !== picked) for (const c of a.conditionalEntities) scope.delete(c);
+      for (const c of picked.conditionalEntities) scope.add(c);
+    }
+    filtered = { features, questions, notes, limits, entities: [...scope].sort() };
+  }
+}
+if (errors.length > 0)
+  fail(`${errors.length} error(s):\n- ${errors.join("\n- ")}`);
 
 const featuresOut = [...featureInfos]
   .sort((a, b) => Number(a.optional) - Number(b.optional))
@@ -5778,18 +5965,9 @@ console.log(
           .filter((t) => t.kinds.size > 1)
           .sort(byName)
           .map((t) => t.name),
-        choices_not_asked_list_or_platform: [...choicesNotAsked].sort(),
-        choices_not_asked_shared_reference: [
-          ...choicesNotAskedSharedReference,
-        ].sort(),
-        choices_not_asked_feature_existence: [
-          ...choicesNotAskedFeatureExistence,
-        ].sort(),
-        choices_not_asked_entity_existence: [
-          ...choicesNotAskedEntityExistence,
-        ].sort(),
-        removed_choice_answers: removedChoiceAnswers,
       },
+      filter_applied: filtered !== null,
+      filtered,
       warnings,
     },
     null,

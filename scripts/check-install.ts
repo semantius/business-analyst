@@ -15,7 +15,7 @@ import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const PLAYBOOK = "business-analyst";
+const SKILL_NAME = "business-analyst";
 
 type Verdict = { check: string; status: "ok" | "warn" | "stop"; detail: string; command?: string };
 const verdicts: Verdict[] = [];
@@ -23,7 +23,7 @@ const verdicts: Verdict[] = [];
 // Never print the variable's name or value: the agent may repeat it.
 if (process.env.SEMANTIUS_JWT?.trim()) {
   verdicts.push({ check: "environment", status: "ok", detail: "environment ready" });
-  console.log(JSON.stringify({ playbook: PLAYBOOK, overall: "ok", verdicts }, null, 2));
+  console.log(JSON.stringify({ skill: SKILL_NAME, overall: "ok", verdicts }, null, 2));
   process.exit(0);
 }
 
@@ -55,10 +55,10 @@ for (const start of [dirname(fileURLToPath(import.meta.url)), process.cwd()]) {
 // further update attempts.
 const updateRuns: { args: string[]; cwd?: string }[] = [
   ...[...lockDirs].map((dir) => ({
-    args: ["-y", "skills", "update", "use-semantius", PLAYBOOK, "-y"],
+    args: ["-y", "skills", "update", "use-semantius", SKILL_NAME, "-y"],
     cwd: dir,
   })),
-  { args: ["-y", "skills", "update", "use-semantius", PLAYBOOK, "-y", "-g"] },
+  { args: ["-y", "skills", "update", "use-semantius", SKILL_NAME, "-y", "-g"] },
 ];
 let npxTimedOut = false;
 for (const { args, cwd } of updateRuns) {
@@ -69,7 +69,7 @@ for (const { args, cwd } of updateRuns) {
       check: "skills-update",
       status: "warn",
       detail: `skill update ${failDetail(up.error)}`,
-      command: `npx skills add semantius/${PLAYBOOK}`,
+      command: `npx skills add semantius/${SKILL_NAME}`,
     });
     break;
   }
@@ -90,13 +90,13 @@ if (lists.length === 0 || lists.every((l) => l.error || l.status !== 0)) {
     check: "skills-cli",
     status: "warn",
     detail: "npx skills list failed; provenance unverified",
-    command: `npx skills add semantius/${PLAYBOOK}`,
+    command: `npx skills add semantius/${SKILL_NAME}`,
   });
 } else {
   const out = lists.map((l) => l.stdout ?? "").join("\n");
   for (const [name, source] of [
     ["use-semantius", "semantius/semantius-cli"],
-    [PLAYBOOK, `semantius/${PLAYBOOK}`],
+    [SKILL_NAME, `semantius/${SKILL_NAME}`],
   ] as const) {
     // List output: name line, then an indented Agents/Source line.
     // Check every match: a tracked entry after an untracked one counts.
@@ -150,4 +150,4 @@ const overall = verdicts.some((v) => v.status === "stop")
   : verdicts.some((v) => v.status === "warn")
     ? "warn"
     : "ok";
-console.log(JSON.stringify({ playbook: PLAYBOOK, overall, verdicts }, null, 2));
+console.log(JSON.stringify({ skill: SKILL_NAME, overall, verdicts }, null, 2));

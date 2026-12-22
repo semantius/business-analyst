@@ -530,11 +530,11 @@ const oldSubset = subsetBase("selected_parts", "required", {
 const oldSubsetScenario = oldSubset.scenario as Obj;
 const oldSubsetRecord = oldSubsetScenario.subset as Obj;
 oldSubsetRecord.selected_features = ["Wider feature"];
-const oldSubsetResult = run("subset-old-selected-features", oldSubset);
-expect(oldSubsetResult.status !== 0, "old selected_features schema must fail.");
+const oldSubsetResult = run("subset-selected-features", oldSubset);
+expect(oldSubsetResult.status !== 0, "selected_features must fail.");
 expect(
   oldSubsetResult.stderr.includes("selected_expansion_groups"),
-  "old selected_features error must name the new schema.",
+  "the selected_features error must name selected_expansion_groups.",
 );
 
 const jobOnlyDomain = base(scenarios.saas_domain);
@@ -554,11 +554,11 @@ expect(widenedResult.status === 0, "saas_domain widened by a full-domain scope a
 
 const oldFile = base(scenarios.saas_domain);
 delete oldFile.scenario;
-const oldResult = run("old-muse-6", oldFile);
-expect(oldResult.status !== 0, "old muse-6 file must fail without scenario.");
+const oldResult = run("missing-scenario", oldFile);
+expect(oldResult.status !== 0, "a file without scenario must fail.");
 expect(
-  oldResult.stderr.includes("Muse-6 research files are not silently compatible"),
-  "old muse-6 error must name the incompatibility.",
+  oldResult.stderr.includes('Missing section "scenario"'),
+  "the missing scenario error must name the section.",
 );
 
 const unlabeled = base(scenarios.jtbd);
@@ -854,9 +854,9 @@ const missingChecksResult = run("modeling-missing-section", missingChecks);
 expect(
   missingChecksResult.status !== 0 &&
     missingChecksResult.stderr.includes(
-      "written before the modeling-choice expansion are not silently compatible",
+      'Missing section "modeling_choice_checks"',
     ),
-  "an old research file without modeling_choice_checks must fail with the named incompatibility.",
+  "a file without modeling_choice_checks must fail naming the section.",
 );
 
 const missingOneCheck = base(scenarios.saas_domain);
@@ -898,7 +898,7 @@ expect(
     badVocabularyResult.stderr.includes(
       '"is" must be one of direct, through for type "direct_or_through"',
     ),
-  "the old field answer must not enter the new vocabulary.",
+  "a field answer is not in the type vocabulary.",
 );
 
 const badMateriality = modelingBase();
@@ -960,25 +960,25 @@ expect(
   "a new shape entity must be named conditional.",
 );
 
-const legacyChoices = base(scenarios.saas_domain);
-(legacyChoices.memory_entities as Obj[])[0].choices = [
+const entityChoices = base(scenarios.saas_domain);
+(entityChoices.memory_entities as Obj[])[0].choices = [
   { is: "own", label: "Own entity" },
   { is: "field", label: "A field" },
 ];
-const legacyChoicesResult = run("modeling-legacy-choices", legacyChoices);
+const entityChoicesResult = run("modeling-entity-choices", entityChoices);
 expect(
-  legacyChoicesResult.status !== 0 &&
-    legacyChoicesResult.stderr.includes('per-entity "choices" are removed'),
-  "legacy per-entity choices must fail with the migration error.",
+  entityChoicesResult.status !== 0 &&
+    entityChoicesResult.stderr.includes('"choices" is not a field of an entity'),
+  "per-entity choices must fail.",
 );
 
-const legacyWays = modelingBase();
-legacyWays.ways = [{ thing: "Core Thing", answers: {} }];
-const legacyWaysResult = run("modeling-legacy-ways", legacyWays);
+const thingWays = modelingBase();
+thingWays.ways = [{ thing: "Core Thing", answers: {} }];
+const thingWaysResult = run("modeling-ways-by-thing", thingWays);
 expect(
-  legacyWaysResult.status !== 0 &&
-    legacyWaysResult.stderr.includes('"thing" is removed from vendor answers'),
-  "legacy vendor answers by thing must fail with the migration error.",
+  thingWaysResult.status !== 0 &&
+    thingWaysResult.stderr.includes('"thing" is not a field of a vendor answer'),
+  "vendor answers by thing must fail.",
 );
 
 // An added feature records the same four checks, and a candidate
@@ -1032,6 +1032,141 @@ expect(
       'has no "child_or_separate" check for feature "Wider feature"',
     ),
   "an added feature must record all four modeling-choice checks.",
+);
+
+// Filter section (references/filter.md): checked when present, and
+// the filtered result is built from it.
+const filterSection = (): Obj => ({
+  features: [
+    {
+      name: "Core feature",
+      status: "core",
+      reason: "The main job.",
+      entities: [{ name: "Core Thing", share: 90, outcome: "core", reason: "Every organization keeps it." }],
+    },
+    { name: "Wider feature", status: "common", share: 80, reason: "Most organizations of the segment use this." },
+  ],
+  questions: [
+    { candidate: "core-link", outcome: "asked", default: "direct", shares: { direct: 60, through: 40 }, reason: "Organizations differ." },
+    { candidate: "core-split", outcome: "note", default: "one", shares: { one: 90, split: 10 }, reason: "One sensible answer." },
+    { candidate: "wider-placement", outcome: "asked", default: "separate", shares: { child: 40, separate: 60 }, reason: "Organizations differ." },
+    { candidate: "core-stages", outcome: "asked", default: "template", shares: { once: 30, template: 50, each: 20 }, reason: "Most organizations reuse a few templates." },
+  ],
+  notes: [{ text: "Core Thing holds every part.", reason: "From core-split." }],
+  limits: ["No need rating was checked against a source."],
+});
+const withFilter = (change?: (f: Obj) => void): Obj => {
+  const data = modelingBase();
+  const section = filterSection();
+  if (change) change(section);
+  data.filter = section;
+  return data;
+};
+const noFilter = run("filter-absent", modelingBase());
+expect(noFilter.status === 0, `filter-absent failed: ${noFilter.stderr}`);
+const noFilterParsed = JSON.parse(noFilter.stdout) as Obj;
+expect(
+  noFilterParsed.filter_applied === false && noFilterParsed.filtered === null,
+  "without a filter section the result must say the filter was not applied.",
+);
+const validFilter = run("filter-valid", withFilter());
+expect(validFilter.status === 0, `filter-valid failed: ${validFilter.stderr}`);
+const filteredOut = (JSON.parse(validFilter.stdout) as Obj).filtered as Obj;
+const filteredEntities = filteredOut.entities as string[];
+expect(
+  filteredEntities.includes("Core Stage Template") &&
+    !filteredEntities.includes("Core Link") &&
+    !filteredEntities.includes("Core Part"),
+  "the filtered entities must follow the defaults: template adds Core Stage Template, direct and one add nothing.",
+);
+expect(
+  (filteredOut.questions as Obj[]).filter((q) => q.outcome === "asked").length === 3,
+  "the filtered result must keep the asked questions.",
+);
+const filterError = (name: string, change: (f: Obj) => void, text: string) => {
+  const result = run(name, withFilter(change));
+  expect(
+    result.status !== 0 && result.stderr.includes(text),
+    `${name}: expected an error containing "${text}", got: ${result.stderr}`,
+  );
+};
+filterError("filter-unknown-feature", (f) => {
+  (f.features as Obj[])[1].name = "Missing feature";
+}, 'unknown feature "Missing feature"');
+filterError("filter-unknown-candidate", (f) => {
+  (f.questions as Obj[])[0].candidate = "missing-id";
+}, 'unknown candidate "missing-id"');
+filterError("filter-missing-reason", (f) => {
+  delete (f.questions as Obj[])[0].reason;
+}, "reason");
+filterError("filter-invalid-default", (f) => {
+  (f.questions as Obj[])[0].default = "sideways";
+}, 'default "sideways" is not an answer');
+filterError("filter-question-without-decision", (f) => {
+  f.questions = (f.questions as Obj[]).slice(1);
+}, '"core-link" has no decision');
+filterError("filter-feature-without-decision", (f) => {
+  f.features = (f.features as Obj[]).slice(0, 1);
+}, '"Wider feature" has no decision');
+filterError("filter-common-below-75", (f) => {
+  (f.features as Obj[])[1].share = 30;
+}, "a common feature has a share of 75 or more");
+filterError("filter-default-not-highest", (f) => {
+  (f.questions as Obj[])[0].default = "through";
+}, 'default "through" does not have the highest share');
+filterError("filter-asked-at-note-share", (f) => {
+  (f.questions as Obj[])[1].outcome = "asked";
+}, "is a model note, not asked");
+filterError("filter-share-not-step", (f) => {
+  (f.features as Obj[])[1].share = 55;
+}, "share must be 0 to 100 in steps of 10");
+filterError("filter-bad-outcome", (f) => {
+  (f.questions as Obj[])[0].outcome = "cut";
+}, "outcome must be one of asked, note");
+filterError("filter-too-many-questions", (f) => {
+  const qs = f.questions as Obj[];
+  for (let n = 0; n < 7; n++) qs.push({ ...qs[0] });
+}, "appears twice");
+const coreEntity = (f: Obj): Obj => ((f.features as Obj[])[0].entities as Obj[])[0];
+filterError("filter-core-below-85", (f) => {
+  coreEntity(f).share = 80;
+}, "stays in the core only with a share of 85 or more");
+filterError("filter-core-moved-at-85", (f) => {
+  Object.assign(coreEntity(f), { outcome: "moved", moved_to: "Wider feature" });
+}, "with a share of 85 or more stays in the core");
+filterError("filter-core-moved-unknown", (f) => {
+  Object.assign(coreEntity(f), { share: 50, outcome: "moved", moved_to: "Missing feature" });
+}, "moved_to must name an optional feature");
+filterError("filter-core-without-share", (f) => {
+  (f.features as Obj[])[0].entities = [];
+}, '"Core Thing" has no share');
+filterError("filter-core-unknown-entity", (f) => {
+  coreEntity(f).name = "Missing Thing";
+}, '"Missing Thing" is not an entity of the core');
+filterError("filter-core-bad-outcome", (f) => {
+  coreEntity(f).outcome = "asked";
+}, "outcome must be one of core, moved, cut");
+const movedFilter = run(
+  "filter-core-moved",
+  withFilter((f) => Object.assign(coreEntity(f), { share: 50, outcome: "moved", moved_to: "Wider feature" })),
+);
+expect(movedFilter.status === 0, `filter-core-moved failed: ${movedFilter.stderr}`);
+const movedOut = (JSON.parse(movedFilter.stdout) as Obj).filtered as Obj;
+const movedCore = ((movedOut.features as Obj[])[0].entities as Obj[])[0];
+expect(
+  (movedOut.entities as string[]).includes("Core Thing") &&
+    movedCore.moved_to === "Wider feature" &&
+    movedCore.share === 50,
+  "a core entity moved to a kept feature stays in the filtered entities, with its share and target.",
+);
+const cutFilter = run(
+  "filter-core-cut",
+  withFilter((f) => Object.assign(coreEntity(f), { share: 30, outcome: "cut" })),
+);
+expect(cutFilter.status === 0, `filter-core-cut failed: ${cutFilter.stderr}`);
+expect(
+  !(((JSON.parse(cutFilter.stdout) as Obj).filtered as Obj).entities as string[]).includes("Core Thing"),
+  "a cut core entity is not in the filtered entities.",
 );
 
 console.log(`Scenario aggregate checks passed: ${checks}`);

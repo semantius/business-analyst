@@ -26,18 +26,16 @@ a label the agent picks while reading. Do it in this order:
 One primary scenario controls what product evidence may prove
 and what may be recommended. Secondary flags record overlap.
 
-- `subset_of_saas_domain`: the request covers part of one
-  known domain, such as track applicants inside an ATS. Model
-  only the named part. Name wider work as unmodeled expansion
-  groups for the guided scope question. Do not model the
-  wider domain as optional features to explain the question:
-  narrow core plus a full wider decomposition is a superset,
-  so the narrow request would find more features than the
-  full domain request.
+- `subset_of_saas_domain`: the request covers part of one known
+  domain. Model only the named part. Name wider work as
+  unmodeled expansion groups for the guided scope question. Do
+  not model the wider domain as optional features to explain the
+  question: narrow core plus a full wider decomposition is a
+  superset, so the narrow request would find more features than
+  the full domain request.
 - `saas_domain`: the request covers a known SaaS domain: it
   names the system itself, or it names the domain's main
-  process from its start to its end, such as the hiring
-  process from requisition to contract inside an ATS. Leading
+  process from its start to its end. Leading
   products are strong evidence for the core and optional
   features.
 - `cross_domain`: the request covers substantial parts of
@@ -67,9 +65,8 @@ file with none of the three, so a job-only request cannot be
 widened silently.
 
 A domain is the user's end-to-end process, not a product
-category. One domain can contain several lifecycles: sign-up,
-usage and support tickets can live in one customer domain when
-the same team works around the same customer records. People
+category. One domain can contain several lifecycles when the
+same team works around the same records. People
 build internal systems because typical SaaS boundaries do not
 fit their process, so product packaging must not define the
 domain. Record the process first: actors, work steps, records
@@ -129,7 +126,8 @@ closure without creating a feature, entity or thing.
 The result is always the same shape:
 
 - **Completeness**: scenario, secondary flags, scenario evidence
-  and vendor role first, then process source and coverage, with a
+  and vendor role first, then the segment with its source, then
+  process source and coverage, with a
   typical-process assumption labeled as an assumption when no
   specific user process is known; boundary decisions named;
   every candidate job accounted for as a
@@ -157,7 +155,8 @@ The result is always the same shape:
   domain, comparison products for a cross-domain process, wider
   domain products for a subset, and adjacent evidence for a job
   to be done. Named as similar or adjacent, never as endorsement.
-- **Model notes**: modeling facts only.
+- **Model notes**: modeling facts only. Model notes and decisions
+  come from the filter (`references/filter.md`).
 - **Decisions**: the guided subset scope question first when a
   subset answer is unresolved, then one bundled team-and-ownership
   intake question when evidence for request-named work is
@@ -175,23 +174,32 @@ The result is always the same shape:
 
 Research runs as separate paths. Each path writes one section of
 one file, `research.json`, and never edits another path's section.
+Write every section with `bun scripts/set-section.ts research.json
+<section> -`, the script from the skill's directory, with the
+section's JSON on standard input. It refuses to rewrite memory
+after search; the expansion pass of a subset adds to memory with
+`--expansion-pass`. A run
+writes no script and no other file of its own: the skill's scripts
+are the only tools.
 Memory, vendor evidence and judgment stay apart, so when two runs
 differ, the section that moved is visible. The last path is
 aggregation: deterministic code, no judgment.
 
 Path order:
 
-1. Scenario classified first, then inputs and process recorded,
-   then domain model from memory, and vendors or adjacent evidence
-   from memory. Before search. Write `scenario`, then `inputs`:
+1. Scenario classified first, then the segment, then inputs and
+   process recorded, then domain model from memory, and vendors
+   or adjacent evidence from memory. Before search. Write
+   `scenario`, then `segment`, then `inputs`:
    every name that entered the process, with its source, such
-   as `request`, `catalog_entity_hint`, `catalog_vendor_hint` or
-   `user_named_product`. A catalog hint is an input even when
-   memory drops it. Write `process` before candidate features
+   as `request` or `user_named_product`. A named input stays an
+   input even when memory drops it. Write `process` before candidate features
    are classified: source, domain job, actors, work steps with
    lifecycle and records, records that must stay together,
-   handoffs, and process evidence for every boundary candidate.
-   Research uses the request or intake answers. Research with
+   handoffs, process evidence for every boundary candidate, and
+   the segment's obligations: the legal and compliance duties of
+   its country for this work. Research uses the request or
+   intake answers. Research with
    no specific user uses source `typical_assumption` and states
    the assumed typical process; it is never a user fact.
    Feature-first discovery: candidate features from domain
@@ -238,7 +246,8 @@ Path order:
 8. Aggregate with `bun scripts/aggregate.ts research.json`.
    Leftovers are errors naming each one. Classify them and run
    it again until zero unclassified remain.
-9. Draft the entry from the aggregate result, completeness first.
+9. Filter the aggregate result with `references/filter.md`,
+   which decides and drafts the entry, completeness first.
 
 A page that does not load never removes a choice. What official
 pages do not establish is "not established in the pages checked",
@@ -293,43 +302,51 @@ unresolved, `not_needed` for narrow only, and `required` or
 `selected_expansion_groups` names chosen groups for selected
 parts and is empty otherwise.
 
-The requester may not know the wider category. Track applicants
-can mean replacing a spreadsheet or Airtable base, or it can
-mean a full ATS with requisition approval, job postings,
-sourcing, talent pools, agencies, referrals, hiring approvals,
-offers and compliance. The guided scope question explains both
-scopes before asking. While unresolved or narrow only, model
-only features inside the narrow job. If the answer is full
-domain or selected parts, run a second expansion research pass
-before build. That pass models the full domain or selected
-groups as features and entities. Aggregate rejects expansion
-features before that pass is complete and never presents an
-unmodeled group as a modeled feature.
+The requester may not know the wider category. A narrow job can
+mean replacing a spreadsheet or Airtable base, or it can mean
+the whole system with all its work. The guided scope question
+explains both scopes before asking. While unresolved or narrow
+only, model only features inside the narrow job. If the answer
+is full domain or selected parts, run a second expansion
+research pass before build. That pass models the full domain or
+selected groups as features and entities. Aggregate rejects
+expansion features before that pass is complete and never
+presents an unmodeled group as a modeled feature.
 
 For `jtbd`, also write `jtbd` with `outcome`, `obligations`,
 `closure_condition`, and `adjacent_evidence`. Each adjacent
 evidence entry has `name`, `kind` as `adjacent_product`,
 `adjacent_category` or `process_guide`, `covers` saying which
-piece it informs, and `url` when checked. Product sunset is the
-standing example: adjacent evidence can inform contracts,
-customer communication, data export, retention and shutdown, but
-no adjacent category owns the whole job. Completeness names the
-outcome, actors, records, handoffs, obligations and closure
-condition. Do not invent five leading products.
+piece it informs, and `url` when checked. Adjacent evidence
+informs pieces of the job; no adjacent category owns the whole
+job. Completeness names the outcome, actors, records, handoffs,
+obligations and closure condition. Do not invent five leading
+products.
 
-Muse-6 research files without `scenario` are not silently
-compatible. Aggregate names the missing section and the required
-classification.
+A research file without `scenario` fails: the aggregate names
+the missing section and the required classification.
+
+**`segment`** next: the organizations the model is for. Record
+`size` and `country`, each with `value`, `source` and
+`evidence`. Source is `request` when the request names it,
+`intake_answer` when intake settled it, or `default`. Evidence
+quotes the words that named it, and is empty for a default. The
+default size is a mid-sized organization of about 100 to 1,000
+employees that buys and sets up software without an
+implementation partner. The default country is the United
+States. The segment decides which products lead
+(`memory_vendors`) and which obligations apply
+(`process.obligations`). The filter judges what it uses
+(`references/filter.md`).
 
 **`inputs`** next: every name that entered the process, each
-with `name` and `source` as a plain string, such as `request`,
-`catalog_entity_hint`, `catalog_vendor_hint` or
-`user_named_product`. The same name from two sources is two
+with `name` and `source` as a plain string, such as `request`
+or `user_named_product`. The same name from two sources is two
 inputs. The same name and source twice is an error. Every
 input needs exactly one explicit classification in
-reconciliation, later. A catalog hint memory dropped is still
-an input: Job Requisition as a catalog entity hint cannot
-vanish because the memory model has no requisition entity.
+reconciliation, later. An input memory dropped is still an
+input: a name in the request cannot vanish because the memory
+model has no entity for it.
 
 **`process`** next, before candidate features are classified.
 A domain is the user's end-to-end process, not a product
@@ -348,13 +365,10 @@ category. One domain can contain several lifecycles. Record:
 - `actors`: each `name`, with optional `team` and `role`.
 - `steps`: the work from first step to last. Each step has
   `name`, `job`, `actor` from `actors`, `lifecycle`, and
-  `records` it uses or creates. Several lifecycles may appear.
-  A ticket lifecycle inside a customer domain is normal when
-  the same team works around the same customer records.
+  `records` it uses or creates. Several lifecycles may appear
+  when the same team works around the same records.
 - `records_together`: groups of at least two `records` that
-  must stay together, with `reason`. Customer, sign-up, usage,
-  interaction, ticket and email can be one group when the
-  customer process needs them together.
+  must stay together, with `reason`.
 - `handoffs`: each `name`, `from_step`, `to_step`, `record`,
   and `boundary` as `inside_domain`, `crosses_domain` or
   `unknown`.
@@ -368,6 +382,15 @@ category. One domain can contain several lifecycles. Record:
   `evidence_status` as `known`, `assumed` or `unknown`, and
   `evidence` in plain words. A typical assumption cannot claim
   known evidence.
+- `obligations`: the legal and compliance duties of the
+  segment's country for this work, from memory. Each has `name`,
+  `duty` in plain words, `country`, `applies_to` as `all` or the
+  part of the segment it binds, and `records` it needs.
+  Obligations are work like steps: features and entities follow
+  from them, so a duty no product models is in the model from
+  the start. An empty list needs `obligations_reason`. The
+  boundary walk's compliance check later looks for the flows
+  these duties create.
 
 Every request-named job or thing must be accounted for in the
 process by step, record, records-together group, handoff, or
@@ -434,8 +457,7 @@ Each entry: `name`, `optional`, `job` saying in plain words
 what work the feature does, `leave_out` saying what
 happens when it is left out whole, the leave-out test, and
 `defining_entities`, the entities without which the feature
-does not exist. Talent pools defines Talent pool. Agency
-management defines Agency. Every defining entity must belong
+does not exist. Every defining entity must belong
 to that feature and sort as an entity. The
 core feature is `optional` false. Optional features are
 `optional` true. A feature that cannot be left out whole is
@@ -451,76 +473,59 @@ saying where this domain ends, and `handoff` saying what
 crosses the boundary. No entities or lists are modeled inside
 a neighboring domain, and it has no `optional` mark, because
 it is not an optional feature. Boundary entities and results
-this domain stores belong to the core or optional feature
-that uses them. In an ATS, applicant tracking is core; talent
-pools and agency management can be optional features;
-assessment, background check, sourcing campaign, workforce
-planning and new hire onboarding are neighboring domains.
-Requisitions sit between workforce planning and applicant
-tracking, and the label does not decide the classification.
-Workforce planning plans and budgets headcount. Requisition
-or headcount management authorizes a specific position or
-opening. The ATS fills it. Requisitions may be an optional
-ATS feature in some products and company shapes, when
-requesting and approving an opening is hiring work inside the
-ATS and can be left out whole. They may be a neighboring
-domain of their own, requisition or headcount management,
-when ownership, users, lifecycle and a separate system of
-record sit outside the ATS and only an approved opening
-crosses in. They may be a boundary Opening only in the ATS.
+this domain stores belong to the core or optional feature that
+uses them. Work that sits between this domain and a neighboring
+one is not decided by its label. It is an optional feature when
+it is work inside this domain that can be left out whole. It is
+a neighboring domain of its own when ownership, users, lifecycle
+and a separate system of record sit outside this domain and only
+its result crosses in. It is only a boundary entity in this
+domain when this domain keeps nothing of it but that result.
 Classify by the recorded process: same team and records, or
 separate ownership, process, or system of record, or the user
-wants it split, plus the handoff. Do not file requisitions as
-workforce planning internal to make a leftover go away.
-Assessment invitation and result and background check result
-can sit in core as boundary entities. Onboarding plan and
-step do not. If the request names work classified neighboring
-with separate process evidence, scope expands to a separate
-domain model for it. If the user's process keeps that work
-with the same team around the same records, vendor packaging
-cannot silently make it neighboring: aggregate creates a
-boundary decision. Neighboring domains themselves count no
-question; a boundary decision about one does.
+wants it split, plus the handoff. Do not file such work as
+internal to a neighboring domain to make a leftover go away. If
+the request names work classified neighboring with separate
+process evidence, scope expands to a separate domain model for
+it. If the user's process keeps that work with the same team
+around the same records, vendor packaging cannot silently make
+it neighboring: aggregate creates a boundary decision.
+Neighboring domains themselves count no question; a boundary
+decision about one does.
 
 **`memory_entities`**: then, inside each feature, list the
 entities and lists that feature needs, from domain knowledge.
 Walk through the work of that feature from its first step to
-its last, in the order people do it. One thing per entry. An
-order and an invoice are two things, also when some products
-use one word or one record for both: that is a choice, not a
-reason to list them as one. Use the name most products use.
+its last, in the order people do it. One thing per entry. Two
+things stay two entries, also when some products use one word
+or one record for both: that is a choice, not a reason to list
+them as one. Use the name most products use.
 Add everything the request names, in the feature it belongs
 to.
 
 Who is responsible for something is a thing, even though the
-people are users: the owner of an account, the team on a
-project. Not things: notes, comments, tasks, files, user
+people are users. Not things: notes, comments, tasks, files, user
 accounts, reports and custom fields, the platform has them;
 fields, names of states, and whether old values are kept,
 `use-semantius` decides those.
 
 Each entry: `name`, `feature`, fixed bands, and the shared-use
-and ownership check. There is no `choices` field on an entity:
-modeling-choice candidates can involve several entities, so
-they are recorded after the entities in
+and ownership check. Modeling-choice candidates can involve
+several entities, so they are recorded after the entities in
 `modeling_choice_checks`, below. `feature` names the one
 feature the thing belongs to for scope, and the feature must
 be listed in `memory_features`.
 Naming a neighboring domain there is an error: entities are
 not modeled inside neighboring domains.
-Every entity and list belongs to exactly one feature,
-including lists and platform labels. There is no `optional`
-field on an entity, and the aggregate names it as an error:
-optional means the feature is optional. Core feature entities
-are always built. An optional feature brings all its entities
-when chosen and none when not. Talent pool is not an optional
-entity inside core applicant tracking; talent pools are a
-feature holding pool and membership entities. Agency is not
-an optional entity inside core; agency management is a
-feature holding agency and submission entities. A feature and
-an entity may carry the same name; the fields keep them apart.
-There is no `scope` field either; feature membership replaces
-it, and the aggregate names the old field as an error.
+Every entity and list belongs to exactly one feature, including
+lists and platform labels. There is no `optional` field on an
+entity, and the aggregate names it as an error: optional means
+the feature is optional. Core feature entities are always built.
+An optional feature brings all its entities when chosen and none
+when not. An entity that only some organizations keep is not an
+optional entity inside the core; the work it belongs to is an
+optional feature holding it. A feature and an entity may carry
+the same name; the fields keep them apart.
 Packaging evidence compares product boundaries with the
 process. Sold apart, left out, included and integration are
 different facts. When the user's process crosses a product
@@ -540,12 +545,10 @@ Fixed bands say what kind of thing it is, judged for a
 mid-sized organization, before any search. Bands, not free
 estimates, so a weak model does not wobble on "few" and "many":
 
-- `size`: `up_to_20` or `more_than_20` different values. Source:
-  up to 20. Candidate: more than 20.
+- `size`: `up_to_20` or `more_than_20` different values.
 - `fields`: `name_only`, or `own_fields` with `common_fields`
   naming the common fields each value carries beyond a name.
-  Source is name only. Location has own fields, address and
-  city. Candidate has own fields, email and phone.
+  Location has own fields, address and city.
 - `added_by`: who adds values. `never`, `admin` now and then,
   or `users` during daily work. Who adds values matters more
   than how often: a list becomes fixed choices on a field, and
@@ -571,12 +574,12 @@ propagate to every domain that links to it.
 Guard against claiming too much is shared. Not shared merely
 because another domain reads it, receives a handoff, reports
 on it, or the same person or thing changes role or lifecycle.
-Candidate is recruiting-owned. Employee is an HR-owned
-successor linked at handoff, not the same Candidate entity
-reused by HR. A shared Person would be a separate identity if
-modeled, with Candidate and Employee linked to it. Application,
-Job, Offer, Talent pool and Agency are not shared only
-because HR or onboarding uses their data. Department and
+An entity that another domain's entity succeeds at a handoff
+is not the same entity reused: the successor is its own
+entity, linked at the handoff. A shared person would be a
+separate identity if modeled, with both linked to it. An
+entity is not shared only because another domain uses its
+data. Department and
 Location remain shared because every domain links to the same
 Department or Location identity and owner changes propagate.
 
@@ -593,12 +596,11 @@ Missing fields are errors. Shared true requires an owner and
 at least one other domain. Shared false requires owner null
 and an empty list. Department and Location are shared
 reference entities: organization or HR data owns Department,
-organization or facilities data owns Location, and ATS,
-onboarding, workforce planning and other domains link to the
-same Department and Location. Employee, Customer, Vendor,
-Product and Company get the same check. Source and Rejection
-reason stay lists when not shared. Tag stays a platform label
-when not shared.
+organization or facilities data owns Location, and every
+domain that uses them links to the same Department and
+Location. Employee, Customer, Vendor, Product and Company get
+the same check. A list stays a list and a platform label, such
+as Tag, stays a platform label when not shared.
 
 Shared identity forces entity, even when bands sort list or
 platform. Feature placement stays exactly one feature for
@@ -613,21 +615,16 @@ decide which entities exist. A modeling choice may only
 decide shape inside that model. An answer that turns an
 entity into a field, a mark, a source value or the same
 entity as another thing duplicates the feature yes or no
-question in weaker form. Talent pool entity or a mark on
-Candidate is not a modeling choice: no talent pools means no
-question, talent pools means Talent pool is an entity. Agency
-entity or only a source value is the same: no agency
-management means source value in core, agency management
-means Agency is an entity. The old per-entity `choices` with
-`own`, `field` and `with` answers are removed, and the
-aggregate names them as an error. A vendor with no such shape
+question in weaker form. Whether an optional feature's entity
+exists, or is only a mark or a list value in the core, is not
+a modeling choice: without the feature there is no question,
+and with it the entity exists. A vendor with no such shape
 is evidence in section 6, never a shape answer here.
 
 **`modeling_choice_checks`**: after the features and entities
 of this section, before `memory_vendors` and before any vendor
 answer, check every feature for the four modeling-choice
-types. This expands the modeling-choices step; it is not a new
-step. The core feature and every optional feature modeled
+types. The core feature and every optional feature modeled
 from memory each get exactly four checks, one per type. An
 added feature gets its four checks after reconciliation, and
 a candidate involving an added entity is added then with
@@ -654,8 +651,7 @@ The four types, and the only answer vocabulary for each:
 
 Walk each feature from its first work step to its last and ask
 all four questions of the entities and relationships in it.
-Do not write only the type that is easy to see. Defined-where
-was the only type that survived the old vocabulary, so a run
+Do not write only the type that is easy to see. A run
 that finds only defined-where candidates and writes `none`
 for the other three types without a real reason has not done
 the check. A candidate is genuine only where systems model
@@ -683,9 +679,9 @@ Each check is one entry with exactly these fields:
 Each candidate records exactly these fields:
 
 - `id`: a unique lowercase slug with hyphens, such as
-  `application-link`. Vendor answers reference this id.
-- `topic`: the choice in plain words, such as "Application
-  link" or "Scorecard criteria".
+  `x-y-link`. Vendor answers reference this id.
+- `topic`: the choice in plain words, such as "Entity X to
+  Entity Y link".
 - `type`: the same type as its check.
 - `feature`: the same feature as its check. The candidate
   belongs to this feature and is skipped when the user does
@@ -711,16 +707,16 @@ Each answer records exactly these fields:
 
 - `is`: one answer value from the type vocabulary above.
 - `label`: the answer in plain words a user can choose, such
-  as "Application links directly to Candidate and Job".
+  as "Entity X links directly to Entity Y".
 - `changes`: in plain words, what this answer changes in
   entities, relationships or conditional entities.
 - `entities`: every entity in the involved scope under this
   answer. A defining or shared reference entity involved in
   the candidate stays in every answer.
 - `relationships`: at least one plain-words statement of how
-  the entities relate under this answer, such as "Application
-  links directly to Candidate" or "Each Job defines its own
-  Hiring Stages".
+  the entities relate under this answer, such as "Entity X
+  links directly to Entity Y" or "Each Entity Y defines its own
+  Entity Z".
 - `conditional_entities`: entities that exist only under this
   answer, each also listed in this answer's `entities`. An
   empty array when the answer adds no conditional entity. A
@@ -754,53 +750,45 @@ Example, one found check and one none check:
 ```json
 [
   {
-    "feature": "Applicant tracking",
+    "feature": "Feature A",
     "type": "direct_or_through",
     "result": "candidate_found",
     "candidates": [
       {
-        "id": "application-link",
-        "topic": "Application link",
+        "id": "x-y-link",
+        "topic": "Entity X to Entity Y link",
         "type": "direct_or_through",
-        "feature": "Applicant tracking",
-        "entities": ["Application", "Candidate", "Job"],
+        "feature": "Feature A",
+        "entities": ["Entity X", "Entity Y"],
         "materiality": 3,
         "materiality_reason": "Core relationship and reporting; hard to reverse.",
         "origin": "memory",
         "answers": [
           {
             "is": "direct",
-            "label": "Application links directly to Candidate and Job",
+            "label": "Entity X links directly to Entity Y",
             "changes": "No linking entity is added.",
-            "entities": ["Application", "Candidate", "Job"],
-            "relationships": [
-              "Application links directly to Candidate",
-              "Application links directly to Job"
-            ],
+            "entities": ["Entity X", "Entity Y"],
+            "relationships": ["Entity X links directly to Entity Y"],
             "conditional_entities": []
           },
           {
             "is": "through",
-            "label": "Application links through Candidate Job Link",
-            "changes": "Adds Candidate Job Link with its own status.",
-            "entities": [
-              "Application",
-              "Candidate",
-              "Job",
-              "Candidate Job Link"
-            ],
+            "label": "Entity X links to Entity Y through Entity X Y Link",
+            "changes": "Adds Entity X Y Link with its own status.",
+            "entities": ["Entity X", "Entity Y", "Entity X Y Link"],
             "relationships": [
-              "Application links to Candidate Job Link",
-              "Candidate Job Link links to Candidate and Job"
+              "Entity X links to Entity X Y Link",
+              "Entity X Y Link links to Entity Y"
             ],
-            "conditional_entities": ["Candidate Job Link"]
+            "conditional_entities": ["Entity X Y Link"]
           }
         ]
       }
     ]
   },
   {
-    "feature": "Applicant tracking",
+    "feature": "Feature A",
     "type": "child_or_separate",
     "result": "none",
     "reason": "No entity here lives and dies only inside a parent.",
@@ -815,15 +803,14 @@ request-named, list-sorted or platform-sorted thing. What it
 refuses is an answer that reopens existence: removing a
 defining or shared entity, removing an entity without naming
 it conditional in another answer, or switching an entity in
-another feature on or off. Research files written before this
-expansion, without `modeling_choice_checks`, fail with that
-incompatibility named. They are never silently converted.
+another feature on or off. A research file without
+`modeling_choice_checks` fails with the missing section named.
 
 **`memory_vendors`** follows the scenario. For `saas_domain`,
-five to six leading products for the domain, from the market
-segment the request names; when it names none, the leaders of
-the mid-market, the products companies of about 100 to 1,000
-people buy and set up without an implementation partner. For
+five to six leading products for the domain, for the
+`segment`: the products organizations of its size buy and set
+up without an implementation partner, which for the default
+segment are the leaders of the mid-market. For
 `cross_domain`, products from the crossed categories are
 comparison evidence. For `subset_of_saas_domain`, wider-domain
 products show what the full domain covers and name expansion
@@ -838,8 +825,7 @@ memory.
 Also write `request`: the request text, and `named`, the
 features, neighboring domains and things it names, in the
 order it names them. And
-`main`: the one thing the user's goal turns on, the sales
-stages in a CRM, the approval steps in purchasing.
+`main`: the one thing the user's goal turns on.
 
 ## 2. Verify the vendors
 
@@ -871,8 +857,7 @@ and `objects`. Each object: `object` as the vendor names it,
 none, and `kind`:
 
 - `entity`: the vendor keeps an entity of it.
-- `list`: a short list of values other entities pick from, such
-  as sources or rejection reasons.
+- `list`: a short list of values other entities pick from.
 - `platform`: user accounts, webhooks, custom fields, notes,
   files, tasks. The platform has them.
 - `detail`: a field, a setting or an action.
@@ -1028,20 +1013,17 @@ domain.
 Neighboring internal fits only when the work, users,
 lifecycle and ownership are inside another named neighboring
 domain and this domain keeps only a boundary or handoff
-record. Requisitions are the standing example, and no single
-answer is forced: workforce planning plans and budgets
-headcount; requisition or headcount management authorizes a
-specific position or opening; the ATS fills it. The options
-are an optional ATS feature, an added neighboring domain for
-requisition or headcount management, a boundary Opening only
-in the ATS, neighboring internal, or rejected. The test
-decides, not the label. A catalog hint or vendor object for
-requisitions cannot vanish. Calling requisitions workforce
-planning internal must name the boundary record, the
-handoff, and why they are neither an ATS feature nor a
-neighboring domain of their own, in the open.
+record. Work that sits between this domain and a neighboring
+one is the standing case, and no single answer is forced: the
+options are an optional feature, an added neighboring domain,
+a boundary entity only in this domain, neighboring internal,
+or rejected. The test decides, not the label. An input or
+vendor object for such work cannot vanish. Calling it
+internal to a neighboring domain must name the boundary
+record, the handoff, and why it is neither a feature here nor
+a neighboring domain of its own, in the open.
 
-A catalog hint or vendor thing present as an entity or object
+An input or vendor thing present as an entity or object
 in checked products and classified neighboring internal or
 rejected is a closure contradiction in the aggregate result.
 It is explained only when a boundary record and handoff are
@@ -1107,8 +1089,7 @@ candidate and is never recommended as no such thing. An answer
 naming a shape the candidate never wrote is an error:
 research checks the model, it does not extend the choice set
 here. A candidate nobody checked stays a question, and
-completeness names it as unchecked. The old entry shape with
-`thing` instead of `candidate` is an error naming the change.
+completeness names it as unchecked.
 
 Check each candidate by its type, on the product's own object,
 data model, settings and workflow pages:
@@ -1141,10 +1122,8 @@ skill's directory. It validates every section, lists all errors
 and refuses a broken file. Then it aggregates by fixed rules:
 
 - Scenario: primary, secondary flags, evidence and vendor role.
-  A missing scenario is a named muse-6 incompatibility error.
-  A missing `modeling_choice_checks` section is a named
-  incompatibility with research files written before the
-  modeling-choice expansion.
+  A missing `scenario` or `modeling_choice_checks` section is
+  an error naming it.
 - Vendors: verified existing only, current names applied.
   Dropped vendors contribute nothing and are named. Their role is
   leading, comparison, wider-domain or adjacent by scenario.
@@ -1197,11 +1176,7 @@ and refuses a broken file. Then it aggregates by fixed rules:
   with zero vendor coverage, candidate ids with zero vendor
   answers in `choices_zero_vendor_answers`, and packaging
   claims nobody checked, per feature and neighboring domain.
-  The old `choices_not_asked_*` lists and
-  `removed_choice_answers` stay in the result and are empty:
-  consistency does not delete a candidate of the four types.
-  Read
-  this before questions. Complete is true only with zero
+  Read this before questions. Complete is true only with zero
   leftovers, the existing accounting, and no unexplained
   closure contradiction. A model that is not complete is not
   ready to ask about, and a not clean status says so.
@@ -1373,8 +1348,10 @@ and refuses a broken file. Then it aggregates by fixed rules:
   Read this before drafting. It is the research telling
   you where it does not agree with itself.
 
-Take the result as it is: never add, drop or reorder a question,
-and never change a recommendation. When something looks wrong, a
+Take the result as it is. Its recommended features, recommended
+answers and settled facts count vendors: they are evidence for
+the filter (`references/filter.md`), which decides what is
+kept, common, asked or fixed. When something looks wrong, a
 section entry is wrong: correct that section and run the script
 again.
 
@@ -1383,77 +1360,15 @@ anything the user reads. Check that a name is a term people
 actually use; an invented compound no vendor uses is a naming
 failure, however logical it reads.
 
-## 8. Draft the entry
+A name that obviously means something else in another common
+domain carries the domain's qualifier, in the words people use.
+This is for obvious double meanings only: a domain prefix on
+every entity is a naming failure, and a shared reference entity
+such as Department is the same thing in every domain and is
+never qualified. A conflict that is not obvious is left to the
+build, which checks names against the instance.
 
-- Features, neighboring domains and entities:
-  `features_when_recommended`, `neighboring_domains` with
-  boundary and handoff, `shared_reference_entities` with owner
-  and other domains, and `entities_when_recommended`, the scope
-  under recommended answers, with each entity under its feature.
-  Added features, entities and neighboring domains are in the
-  same lists as memory ones, with their origin, source and
-  reason named in the overview: what was found from inputs,
-  vendor pages or flows after the memory model, and why it was
-  added. Rejected leftovers are named with count and reasons
-  in summary. Neighboring internal classifications and closure
-  contradictions are named as judgments a reader can check,
-  not buried in a count.
-  Shared reference entities are reused when present in the
-  instance, created when absent, and linked, never copied as
-  list values. The recommended answer of each decision
-  defines this list; an entity a recommended answer removes is not
-  in it, an entity it adds is. Lists are named as lists with
-  their bands. Platform labels are built as small entities with
-  only a name, never asked about, never padded into the entity
-  list as domain entities.
-- Products by scenario role: verified vendors with their role.
-  Five leading products is fine for a SaaS domain. Cross-domain
-  products are comparison evidence, subset products show the
-  wider domain, and job-to-be-done evidence stays labeled
-  adjacent. Trademark names are nominative only: similar or
-  adjacent, never followed, copied or endorsed, no logos, and
-  never in marketing bait copy.
-- Model notes: facts the build applies, nothing else. A note
-  never leaves a choice open, never states what a decision answer
-  switches on or off, and holds under every answer. Background is
-  not a note.
-- Decisions: the guided subset scope question first when
-  unresolved, then the bundled intake question when present,
-  then boundary decisions, then optional features as one yes
-  or no decision, which features go into the
-  Semantius module, added optional features the same as memory
-  ones, then all `questions` in the script's order, uncapped.
-  Neighboring domains are named in the overview with their
-  handoffs and count no question. If the request named
-  neighboring work with separate process evidence and no
-  boundary decision or bundled intake question, scope
-  expands to a separate domain model
-  for it. No optional
-  entities decisions. Completeness gaps are named in the
-  draft limits, not hidden by a cap. Numbered questions, lettered answers a, b, c,
-  recommended answer first and marked in line. This is the draft's
-  form; the message to the user follows the shape in step 7 of
-  `SKILL.md`. Each decision
-  carries one short facts line of research evidence, which
-  products do what, so the question message carries its own
-  context when asked one at a time; without it the asking agent
-  must invent the facts or leave them out. It names only vendors
-  in that answer's `vendors` list; when there are none, it says
-  what is usual and that no product page confirmed it. Each
-  answer names the entities it adds or removes, its
-  conditional entities, its relationships and the modeling
-  facts it sets, from the candidate answer fields. The
-  candidate type and materiality stay in the research record;
-  the user hears the topic, facts and plain-words answers.
-  When a recommended answer holds only unless the request asks
-  otherwise, say so in the mark: "(recommended, unless the
-  prompt asks for ...)". A decision the request already answers, in
-  either direction, is taken as answered and not asked again; the
-  upfront question counts only open decisions. Intake answers
-  must answer decisions cleanly or leave them open, never
-  half-answer them.
-
-## 9. Review before asking
+## 8. Review before filtering
 
 - Closure is zero unclassified, or the draft is not ready.
   Read the scenario first: primary, evidence, vendor role, subset
@@ -1472,10 +1387,10 @@ failure, however logical it reads.
   outcome. Read every closure contradiction, explained ones
   included, and judge whether the named boundary record and
   handoff really explain it.
-- A note never contradicts its decision and never leaves a choice
-  open.
 - An answer never adds an entity duplicating one already listed;
   it says what the new entity replaces or how it relates.
+- Two entities with the same structure and job in two features
+  are one shared entity in one feature, used by the other.
 - Two answers giving the same entities, relationships and facts
   under different names are a naming choice, not a decision.
   Check answers against each other, not only against the list.
@@ -1490,15 +1405,8 @@ failure, however logical it reads.
   reversal or permissions and reporting at `3`, a conditional
   entity in one feature at `2`, a field, list or default at
   `1`. No candidate reopens feature or entity existence.
-- No silently chosen defaults: every default is a recommended
-  answer, visible and reversible.
-- The decisions, their order and their recommended answers are the
-  script's, unchanged, and its `warnings` and `variance` are in
-  the limits.
-- An even split is called one in the facts line.
 - Plain words in anything a user will hear. Jargon that stops a
-  reader ("disposition" is the known example) gets replaced with
-  what actually happens.
+  reader gets replaced with what actually happens.
 - No em dashes in generated or published output; colon, comma,
   period or parentheses instead. Render the markdown and read it
   as its reader; numbering that renders wrong is a defect text
@@ -1508,9 +1416,10 @@ failure, however logical it reads.
   this research" for what could not be verified. A section called
   "bad things" holding research limits reads as defects to fix.
 
-## 10. Build, then learn
+## 9. Filter, build, then learn
 
-The short result is shown, the full table offered, decisions
-asked, then built. The result is tested after building, and
+The result is filtered (`references/filter.md`), the short
+result is shown, the full table offered, decisions asked, then
+built. The result is tested after building, and
 findings that generalize come back into this file as process
 rules, not one-file edits.
