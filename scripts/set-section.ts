@@ -38,6 +38,7 @@ const MEMORY = [
 ];
 const SEARCH = [
   "vendor_verification",
+  "obligation_verification",
   "vendor_entities",
   "flows",
   "boundary_checks",

@@ -23,8 +23,8 @@ a label the agent picks while reading. Do it in this order:
    record, and a domain classification with no proof in the
    record fails the run.
 
-One primary scenario controls what product evidence may prove
-and what may be recommended. Secondary flags record overlap.
+One primary scenario controls what product evidence may prove.
+Secondary flags record overlap.
 
 - `subset_of_saas_domain`: the request covers part of one known
   domain. Model only the named part. Name wider work as
@@ -42,8 +42,7 @@ and what may be recommended. Secondary flags record overlap.
   two or more known domains, and no one domain covers the
   whole request. Name every covered domain in the record.
   The process defines the domain. Products are comparison
-  evidence and their coverage does not recommend unnamed
-  work.
+  evidence.
 - `jtbd`: a job to be done with no known domain. Adjacent
   products, adjacent categories and process guides supply
   pieces only. Do not invent five leading products or force
@@ -123,52 +122,14 @@ object that belongs to unmodeled wider work is classified as
 `expansion_group` with the group as target. That accounts for
 closure without creating a feature, entity or thing.
 
-The result is always the same shape:
-
-- **Completeness**: scenario, secondary flags, scenario evidence
-  and vendor role first, then the segment with its source, then
-  process source and coverage, with a
-  typical-process assumption labeled as an assumption when no
-  specific user process is known; boundary decisions named;
-  every candidate job accounted for as a
-  core feature, optional feature, or neighboring domain; every
-  final thing in exactly one feature; shared reference
-  entities accounted for with owner and other domains; every
-  feature holding at least one entity; every final feature
-  checked for all four modeling-choice types, with the types
-  found, candidates by type and materiality, and none checks
-  with reasons; inputs, vendor objects,
-  vendor-only things and flows classified with zero
-  unclassified; boundary checks; additions by source; rejected
-  and neighboring internal classifications with reasons;
-  closure contradictions named; unchecked claims named. The
-  headline, before questions.
-- **Features**: each feature with its entities, shared
-  reference entities, lists and platform labels. Added
-  features show their origin, source and reason.
-- **Neighboring domains**: each with its job, boundary and
-  handoff, and no entities modeled inside it. Added
-  neighboring domains show their origin, source and reason.
-- **Entities**: the entity list of the chosen features, the
-  scope when every recommended answer is taken.
-- **Products by scenario role**: leading products for a SaaS
-  domain, comparison products for a cross-domain process, wider
-  domain products for a subset, and adjacent evidence for a job
-  to be done. Named as similar or adjacent, never as endorsement.
-- **Model notes**: modeling facts only. Model notes and decisions
-  come from the filter (`references/filter.md`).
-- **Decisions**: the guided subset scope question first when a
-  subset answer is unresolved, then one bundled team-and-ownership
-  intake question when evidence for request-named work is
-  unknown, then boundary decisions when the user's process
-  crosses a product boundary or process evidence conflicts,
-  then optional features, then modeling choices.
-  Each answer names the entities it adds or removes,
-  recommended answer first.
-- **Research notes**: the lists behind the entry, the other names
-  each entity goes by, what was settled and why, and what
-  could not be confirmed. For whoever checks the research, never
-  for the build.
+The research result is `result.json`, one fixed structure
+(section 7). It records what was found and decides nothing:
+features with their entities, lists and platform labels,
+neighboring domains, modeling questions with their answers,
+obligations, products, completeness and variance, each finding
+with where it came from. The filter (`references/filter.md`)
+decides from it what is built, common or asked, and drafts what
+the user sees.
 
 ## Many paths, one file
 
@@ -214,7 +175,7 @@ Path order:
    choice types, candidate found or explicitly none with a
    reason. Neighboring domains get boundary and handoff, no
    entities and no modeling-choice check.
-2. Verify the vendors with search.
+2. Verify the vendors and the obligations with search.
 3. For each vendor, build its entities. One vendor at a time,
    isolated: that vendor's pages only.
 4. Boundary and handoff walk: write `flows` before, during and
@@ -243,11 +204,11 @@ Path order:
 7. Vendor answers for every modeling-choice candidate the
    final model already wrote, memory and reconciliation
    candidates alike, checked by candidate type.
-8. Aggregate with `bun scripts/aggregate.ts research.json`.
-   Leftovers are errors naming each one. Classify them and run
-   it again until zero unclassified remain.
-9. Filter the aggregate result with `references/filter.md`,
-   which decides and drafts the entry, completeness first.
+8. Aggregate with `bun scripts/aggregate.ts research.json
+   --result result.json`. Leftovers are errors naming each one.
+   Classify them and run it again until zero unclassified
+   remain; then it writes the result.
+9. Filter the result with `references/filter.md`.
 
 A page that does not load never removes a choice. What official
 pages do not establish is "not established in the pages checked",
@@ -383,12 +344,16 @@ category. One domain can contain several lifecycles. Record:
   `evidence` in plain words. A typical assumption cannot claim
   known evidence.
 - `obligations`: the legal and compliance duties of the
-  segment's country for this work, from memory. Each has `name`,
-  `duty` in plain words, `country`, `applies_to` as `all` or the
-  part of the segment it binds, and `records` it needs.
-  Obligations are work like steps: features and entities follow
-  from them, so a duty no product models is in the model from
-  the start. An empty list needs `obligations_reason`. The
+  segment's country for this work that change the model: each
+  needs an entity, a field or a record kept in this domain. A rule
+  for the people using the system, such as what not to ask or not
+  to automate, changes no model and is not an obligation. From
+  memory; section 2 checks each one. Each has `name`, `duty` in
+  plain words, `country`, `applies_to` as `all` or the part of
+  the segment it binds, and `records` it needs. Obligations are
+  work like steps: features and entities follow from them, so a
+  duty no product models is in the model from the start. An empty
+  list needs `obligations_reason`. The
   boundary walk's compliance check later looks for the flows
   these duties create.
 
@@ -814,8 +779,7 @@ segment are the leaders of the mid-market. For
 `cross_domain`, products from the crossed categories are
 comparison evidence. For `subset_of_saas_domain`, wider-domain
 products show what the full domain covers and name expansion
-groups without setting the recommended scope or entering the
-narrow feature model. For `jtbd`, only adjacent products or adjacent
+groups without entering the narrow feature model. For `jtbd`, only adjacent products or adjacent
 categories named in `scenario.jtbd.adjacent_evidence` may enter
 here, and the list may be empty when process guides are the
 evidence. Products the user names to model on are always in the
@@ -842,6 +806,19 @@ renamed, `url` of the official page that shows it, `note` when
 there is something to say. A vendor search finds that memory
 never named does not enter here. It is a finding for the research
 notes; adding it would rewrite the memory path after the fact.
+
+Laws change, so memory is never the source for one. Search each
+obligation in `process.obligations` on an official source: the
+statute, the regulation, or the page of the regulator or agency
+that enforces it. Write `obligation_verification`, one entry per
+obligation: `name` as the process wrote it, `status` as
+`confirmed`, `changed` (it applies in another form today),
+`repealed` or `unconfirmed` (no official page could confirm or
+refute it), `url` of the official page except when unconfirmed,
+`effective` (the date the current form applies from, when the
+page gives one), `current_duty` in plain words when changed, and
+`note` when there is something to say. An obligation is never
+dropped for lack of a page; it stays unconfirmed.
 
 ## 3. Entities per vendor
 
@@ -901,7 +878,9 @@ Additions preserve provenance and never rewrite memory
 sections:
 
 - `additions.features`: same fields as `memory_features`,
-  plus `source` and `reason`. An added feature must be
+  plus `source` and `reason`. The source is where it was
+  found: `input`, `vendor_page` or `flow`; the detail goes in
+  the reason. An added feature must be
   `optional` true, with defining entities. The core feature
   comes from memory only.
 - `additions.entities`: same fields as `memory_entities`,
@@ -1074,22 +1053,20 @@ feature is still the user's decision.
 The `ways` section holds vendor answers only. The candidates
 live in `modeling_choice_checks`, written after features and
 entities and before vendor answers, memory and reconciliation
-candidates alike. One entry per candidate checked:
-`candidate`, the candidate `id`, and `answers` per vendor. An
-answer: `way`, the `is` of the candidate answer that vendor
-uses, or `none` when the vendor has no such shape, and `url`,
-the official page that shows it. Only page-confirmed answers
-count. What you believe without a page does not enter this
-section; search for the page, once for the way you expect and
-once for the other way, and read it before answering. A vendor
-with no answer is simply absent, and the aggregate counts
-only confirmed shape votes. `none` is evidence that the
-vendor lacks the shape, feature or entity; it never settles a
-candidate and is never recommended as no such thing. An answer
-naming a shape the candidate never wrote is an error:
-research checks the model, it does not extend the choice set
-here. A candidate nobody checked stays a question, and
-completeness names it as unchecked.
+candidates alike. One entry per candidate checked: `candidate`,
+the candidate `id`, and `answers` per vendor. An answer: `way`,
+the `is` of the candidate answer that vendor uses, or `none`
+when the vendor has no such shape, and `url`, the official page
+that shows it. Only page-confirmed answers count. What you
+believe without a page does not enter this section; search for
+the page, once for the way you expect and once for the other
+way, and read it before answering. A vendor with no answer is
+simply absent, and the aggregate counts only confirmed shape
+votes. `none` is evidence that the vendor lacks the shape,
+feature or entity, never an answer. An answer naming a shape the
+candidate never wrote is an error: research checks the model, it
+does not extend the choice set here. A candidate nobody checked
+stays a question, and completeness names it as unchecked.
 
 Check each candidate by its type, on the product's own object,
 data model, settings and workflow pages:
@@ -1115,245 +1092,113 @@ data model, settings and workflow pages:
   answers describe, and leave the vendor absent when the page
   does not establish it.
 
-## 7. Aggregate
+## 7. Aggregate and the result
 
-Run `bun scripts/aggregate.ts research.json`, the script from the
-skill's directory. It validates every section, lists all errors
-and refuses a broken file. Then it aggregates by fixed rules:
+Run `bun scripts/aggregate.ts research.json --result result.json`,
+the script from the skill's directory. It checks every section,
+lists all errors and refuses a broken file. When the file is
+clean it prints one status line and writes the result.
+`--report` prints the full check report instead of the line:
+completeness and closure, every classification, the packaging
+claims and the variance, for whoever checks a run.
 
-- Scenario: primary, secondary flags, evidence and vendor role.
-  A missing `scenario` or `modeling_choice_checks` section is
-  an error naming it.
+The checks and the fixed rules:
+
+- Scenario, segment and obligations: a missing `scenario`,
+  `segment` or `modeling_choice_checks` section is an error
+  naming it; no obligations need `obligations_reason`; every
+  obligation has exactly one `obligation_verification` entry.
 - Vendors: verified existing only, current names applied.
-  Dropped vendors contribute nothing and are named. Their role is
-  leading, comparison, wider-domain or adjacent by scenario.
+  Dropped vendors contribute nothing and are named.
 - Things: the union of the final model, vendor paths and the
   request. The final model is memory plus reconciliation
   additions, with origin, source and reason on every addition.
-  Coverage is the share of verified vendors that keep the thing
-  as an entity or a list. A vendor-only thing classified as an
-  added or existing thing, a synonym, a shared reference, a
-  list or a boundary record counts its vendors as present for
-  the target thing.
-- `completeness`, first in the result and the headline, with
-  `closure` beside it: scenario and evidence, vendor role, subset
-  scope answer, expansion pass, narrow modeled features and
-  unmodeled expansion groups reported separately, scope question
-  count, job-to-be-done outcome,
-  obligations, closure condition and adjacent evidence, process
-  source, assumption when typical,
-  actors, steps, lifecycles, records together, handoffs,
-  boundary facts accounted, unknown boundary evidence, the
-  candidates the one bundled intake question covers, unknown
-  candidates not asked with reasons, and boundary decisions;
-  inputs total, classified and
-  unclassified; vendor objects total, classified and
-  unclassified; vendor-only leftovers and vendor-only things
-  classified with outcome, target and reason; flows total,
-  classified and unclassified; boundary checks; additions
-  counts and additions by source; rejected count and rejected
-  list with reasons; neighboring internal count and list;
-  closure contradictions, explained and unexplained. Then
-  every candidate job accounted for as a core feature,
-  optional feature, or neighboring domain; every final thing
-  in exactly one feature, accounted count equal to the final
-  total, memory accounted beside it; shared reference entities
-  named and counted; and every feature holding at least one
-  entity. Neighboring domains hold no entities here. If the
-  request named neighboring work with separate process
-  evidence and no boundary decision or bundled intake
-  question, completeness names it and
-  says scope expansion to a separate domain model is required.
-  Plus `modeling_choice_checks` in completeness: checks
-  expected and total, features checked for all four types,
-  `types_found`, candidates total, candidates by type and by
-  materiality, checks by type split into candidate found and
-  none, and every none check with its reason. The same counts
-  are named beside it as `modeling_choice_types_found`,
-  `modeling_choice_candidates_total`,
-  `modeling_choice_candidates_by_type` and
-  `modeling_choice_candidates_by_materiality`. Plus things
-  with zero vendor coverage, candidate ids with zero vendor
-  answers in `choices_zero_vendor_answers`, and packaging
-  claims nobody checked, per feature and neighboring domain.
-  Read this before questions. Complete is true only with zero
-  leftovers, the existing accounting, and no unexplained
-  closure contradiction. A model that is not complete is not
-  ready to ask about, and a not clean status says so.
-- Sorting, final things, by the band rule: list when size is
-  up to 20, fields name only, added by never or admin; platform
+  A vendor-only thing classified as an added or existing thing,
+  a synonym, a shared reference, a list or a boundary record
+  counts its vendors as present for the target thing.
+- Sorting, final things, by the band rule: list when size is up
+  to 20, fields name only, added by never or admin; platform
   label when more than 20 and name only, the tag case, built as
   a small entity with only a name and never asked about; entity
   otherwise, and anything users add during work is an entity
   even when small. Shared identity forces entity even when
-  bands sort list or platform; the band sort is still reported.
-  Classified vendor-only things keep kind sorting in the thing
-  list, with their classification showing. Lists
-  and platform labels are separate sections. A thing the
-  request names wins over the band sort and is built as an
-  entity in its feature; the band sort is still reported. A
-  request input classified as a synonym names its target the
-  same way.
+  bands sort list or platform. A thing the request names is
+  built as an entity in its feature. A request input classified
+  as a synonym names its target the same way.
 - No boxes. Core feature entities are always built. Optional
-  feature entities are built when that feature is chosen,
-  added optional features the same as memory ones. Sorting
-  runs first: a list or platform label is never an entity,
-  whatever its coverage, unless the request names it.
-  Vendor-only leftovers and unclassified request-only names
-  are errors, not candidates. There is no coverage threshold
-  that drops a leftover silently.
-- `features`: each feature with `optional`, `job`,
-  `leave_out`, `defining_entities`, `origin` and, for added
-  features, `source` and `reason`, `recommended`, coverage,
-  its entities, its shared reference entities, its lists, its
-  platform labels, its four `modeling_choice_checks` with
-  result, reason or candidate ids, its
-  `modeling_choice_candidates`, counts, process boundary
-  evidence, whether a boundary decision is open, and packaging
-  detail. Feature
-  coverage is the highest coverage among its entities, and
-  `recommendation_basis` says why it is or is not recommended.
-  Coverage at least 40% recommends only in a SaaS domain, or in a
-  subset after a completed full-domain expansion pass.
-  Cross-domain comparison coverage and job-to-be-done adjacent
-  coverage never recommend unnamed work. An unresolved or narrow
-  subset models narrow features only; wider work is unmodeled
-  expansion scope. Selected parts recommends only modeled
-  features from selected expansion groups after the expansion
-  pass.
-- `neighboring_domains`: each with `job`, `boundary`,
-  `handoff`, `origin` and, for added neighboring domains,
-  `source` and `reason`, whether the request named it,
-  whether a separate domain model is required, process
-  boundary evidence, whether a boundary decision is open,
-  empty entity and list lists, and packaging detail. Overview
-  names neighboring domains and handoffs. Neighboring domains
-  count no question; boundary decisions about them do.
-- `inputs`, `flows`, `boundary_checks` and `reconciliation`:
-  every input and flow with its classification, the boundary
-  checks with their flows, and additions and classifications
-  with provenance, so a reader can see what entered, where it
-  went, and what was rejected or filed as neighboring
-  internal.
-- `shared_reference_entities`: each shared entity with its
-  feature for scope, `owner_domain`, `also_used_by`,
-  `sorted_as` and `band_sorted_as`. Build instruction: reuse
-  the existing entity in the instance when present, create the
-  shared entity when absent, link to it, and never copy list
-  values into this module.
-- Every thing in the result carries `feature`,
-  `feature_optional`, `size`, `fields`, `common_fields`,
-  `added_by`, `shared_reference`, `owner_domain`,
-  `also_used_by`, `modeling_choice_candidates` naming the
-  candidate ids that involve it, `sorted_as`, `band_sorted_as`,
-  `in_memory`, `in_model`, `origin` and, for added things,
-  `source` and `reason`. A classified vendor-only thing
-  carries its classification. This is the handoff to the
-  build: which feature it belongs to, who owns it, sample
-  volume, first fields, who may add values.
-- `entities_when_recommended`: every entity in the core
-  feature and in recommended optional features, request order
-  first, then coverage, then name, adjusted by the
-  recommended or settled modeling-choice answers in those
-  features: a conditional entity the answer adds is in, an
-  entity it removes is out.
-  `lists_when_recommended` and
-  `platform_labels_when_recommended` are built beside this
-  list and adjusted the same way, platform labels as small
-  name-only entities, never asked about.
-- `scope_question`: for an unresolved subset only, one guided
-  question explaining the narrow job, expansion groups and full
-  domain in plain work terms, with narrow only, full domain and
-  selected parts answers. It counts once, distinctly in
-  `question_breakdown`. Its answers claim no modeled entities
-  added or removed for unmodeled groups.
-- `process`, `boundary_intake_question` and
-  `boundary_decisions`: the recorded process, labeled as an
-  assumption when typical, at most one bundled intake
-  question covering every request-named candidate with
-  unknown team-and-ownership evidence, and every explicit
-  boundary decision where the process crosses a product
-  boundary or process evidence conflicts. Keeping the process
-  boundary is recommended. Moving across it names entities
-  removed from this module, or says entities must be modeled
-  when neighboring work is brought inside.
-- `optional_features`: the optional features for the yes or no
-  decision, each with the entities and lists it holds.
-- `modeling_choice_checks`: every check with feature, type,
-  result, reason when none, and candidate ids when found.
-  `modeling_choices`: every candidate, settled and open, with
-  candidate id, topic, type, feature, entities involved,
-  materiality and its reason, origin, recommended answer,
-  vendors checked, and each answer with label, `is`, changes,
-  entities, relationships, conditional entities, entities
-  added and removed, and vendors. Vendors answering `none`
-  are named in `vendors_without_this_shape`.
-- `questions`: every open modeling-choice candidate, memory
-  and reconciliation alike, that is not settled. Consistency
-  does not delete a candidate of any of the four types,
-  including one involving a defining, shared, request-named,
-  list-sorted or platform-sorted thing. No cap, nothing past
-  a limit, and materiality never drops a candidate. Ranking
-  is presentation order only: a candidate involving the main
-  thing first, then materiality, disagreement, coverage, core
-  feature before optional, then topic. Recommended is what
-  most checked vendors do, by confirmed shape votes. Vendors
-  without the shape are named as evidence, never recommended
-  as no such thing. Even split: the usual answer listed first
-  wins, except a defined-where candidate involving the main
-  thing, where the most flexible answer wins, template before
-  each before once. A candidate with zero vendor answers is
-  still asked, with the usual answer recommended.
-- Decisions and counts: the subset scope question first when
-  unresolved, counted once, then the bundled intake question when
-  present, counted once, then boundary decisions, then
-  one optional features yes or no decision when optional features
-  exist, then every open modeling choice. Neighboring domains
-  count no question. No
-  optional entities questions. No entity-versus-field question
-  for a defining entity, a shared reference entity, or any
-  entity the bands, feature or request already decided. That
-  question is never written; it is not a candidate type.
-  `question_count` is that count before any answer; modeling
-  choices inside a feature the user does not choose are
-  skipped and the count drops.
-  `question_count_when_recommended` is the same
-  arithmetic on the recommended path, and `question_breakdown`
-  shows both. Counts are reported, never capped.
-- `settled_facts`: at least three vendors checked on shape
-  and every checked vendor agrees, with candidate id, topic,
-  type, feature, entities, materiality, the settled answer,
-  its changes, relationships and conditional entities.
-  Vendors answering `none` do not settle shape. Not asked,
-  shown in the overview as settled.
-- `variance`: where the sources disagree, with the contradiction
-  rule stated: scenario classification decides what product
-  evidence may prove; the user's process decides domain boundaries;
-  feature membership, defining entities, the shared reference
-  rule and the band rule decide the rest; vendor packaging
-  contradiction becomes a boundary decision when assumed
-  process evidence crosses a product boundary or process
-  evidence conflicts, and is otherwise noted, unless
-  the request names the thing. Process source, assumption when
-  typical, and boundary decisions are named. Memory-only things, vendor-only leftovers beside
-  vendor-only things classified, neighboring internal and
-  rejected classifications, closure contradictions,
-  `feature_claims` with `feature_confirmed` and
-  `feature_contradicted`, and `neighboring_domain_claims`
-  with confirmed and contradicted lists, from packaging
-  evidence, vendors dropped by verification, mixed kinds, and
-  `kind_confirmed` / `kind_contradicted`: vendor kinds
-  against the band rule, per final thing, each contradicted
-  entry naming who decided.
-  Read this before drafting. It is the research telling
-  you where it does not agree with itself.
+  feature entities are built when that feature is chosen.
+  Vendor-only leftovers and unclassified request-only names are
+  errors. No threshold drops anything.
+- Completeness: every candidate job accounted for as a core
+  feature, optional feature or neighboring domain; every final
+  thing in exactly one feature; every feature holding at least
+  one entity; every feature checked for all four modeling-choice
+  types; inputs, vendor objects, vendor-only things and flows
+  classified with zero unclassified; no unexplained closure
+  contradiction. A result that is not complete is not ready to
+  filter.
+- Questions: every modeling-choice candidate is a question,
+  memory and reconciliation alike. Consistency does not delete a
+  candidate of any of the four types. No cap, and materiality
+  never drops a candidate. Vendor answers are evidence on each
+  answer; vendors answering `none` are named as evidence.
+  Nothing is settled or recommended.
+- Questions only a live user answers: the subset scope question,
+  the bundled intake question and the boundary decisions, in the
+  report, each with its process default.
 
-Take the result as it is. Its recommended features, recommended
-answers and settled facts count vendors: they are evidence for
-the filter (`references/filter.md`), which decides what is
-kept, common, asked or fixed. When something looks wrong, a
-section entry is wrong: correct that section and run the script
-again.
+The result, `result.json`, has one fixed structure, the same for
+one run and for a merge of runs:
+
+- `runs`, `request`, `scenario`, `segment` (size and
+  country), and `products`, each with `runs`.
+- `features`: each with `name`, `core`, `job`, `leave_out`,
+  `defining_entities`, `subset_scope`, `expansion_group`,
+  `request_named`, `runs`, `memory`, `products`, and the names
+  of its `entities`, `lists` and `platform_labels`.
+- `entities`, `lists` and `platform_labels`: each with `name`,
+  `feature`, the bands, the shared-reference fields,
+  `request_named`, `runs`, and `memory` and `products` each
+  split into `entity` and `list`.
+- `neighboring_domains`: each with `job`, `boundary`,
+  `handoff`, `runs` and `memory`.
+- `questions`: each with `id`, `topic`, `type`, `feature`,
+  `entities`, `materiality`, `runs`, `products_without_shape`
+  and `answers`; each answer with `is`, `label`, `changes`,
+  `entities`, `relationships`, `conditional_entities`, `runs`,
+  `memory` and `products`.
+- `obligations`: each with `name`, `duty` (the current duty when
+  changed), `country`, `applies_to`, `records`, `status`, `url`,
+  `effective` and `runs`.
+- `boundary_decisions`: each with `candidate`, `topic`,
+  `classification` and `runs`.
+- `completeness`: whether it is complete, the unclassified
+  counts, unexplained closure contradictions, questions without
+  product answers, and features whose packaging nobody checked.
+- `variance`: things only memory had, kinds products contradict,
+  packaging contradicting a feature or neighboring domain,
+  products dropped at verification, and closure contradictions,
+  each with `runs`.
+
+`runs` counts the runs that found an item: 1 in a single run.
+`memory` and `products` say where it came from:
+
+- `memory` is 1 when the run's memory had it, 0 when not: an
+  entity or list under the kind memory's bands sort it to, an
+  answer when memory listed it first. In a merge it is the mean
+  over all runs, a run without the item counting 0.
+- `products` names the verified products that keep it, each with
+  `runs`, the runs that found that product keeping it (1 in a
+  single run): as an entity or as a list; for a feature, the
+  products keeping one of its defining entities; for an answer,
+  the products using it. `products_without_shape` names those
+  answering that they have no such shape.
+
+The result decides nothing: nothing is recommended, settled or
+cut.
+
+Take the result as it is. When something looks wrong, a section
+entry is wrong: correct that section and run the script again.
 
 Entities are called entities everywhere, never records, in
 anything the user reads. Check that a name is a term people

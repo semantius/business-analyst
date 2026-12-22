@@ -2,7 +2,7 @@
 // choices in aggregate.ts.
 // Run: bun scripts/test-aggregate-scenarios.ts
 
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -40,12 +40,33 @@ const entity = (name: string, feature: string): Obj => ({
 
 const base = (scenario: Obj): Obj => ({
   scenario,
+  segment: {
+    size: { value: "about 100 to 1,000 employees", source: "default", evidence: "" },
+    country: { value: "United States", source: "default", evidence: "" },
+  },
+  obligation_verification: [
+    {
+      name: "Record retention",
+      status: "confirmed",
+      url: "https://example.com/law",
+      effective: "2020-01-01",
+    },
+  ],
   request: { text: "Build the core job", named: ["Core Thing"] },
   main: "Core Thing",
   inputs: [{ name: "Core Thing", source: "request" }],
   process: {
     source: "user_request",
     domain: { name: "Core domain", job: "Do the core job" },
+    obligations: [
+      {
+        name: "Record retention",
+        duty: "Keep core records for one year.",
+        country: "United States",
+        applies_to: "all",
+        records: ["Core Thing"],
+      },
+    ],
     actors: [{ name: "Owner", team: "Core team" }],
     steps: [
       {
@@ -339,7 +360,7 @@ let checks = 0;
 const run = (name: string, data: Obj) => {
   const file = join(dir, `${name}.json`);
   writeFileSync(file, JSON.stringify(data, null, 2));
-  return spawnSync("bun", ["scripts/aggregate.ts", file], {
+  return spawnSync("bun", ["scripts/aggregate.ts", file, "--report"], {
     encoding: "utf8",
   });
 };
@@ -347,8 +368,6 @@ const expect = (condition: boolean, message: string) => {
   checks += 1;
   if (!condition) throw new Error(message);
 };
-const widerRecommended = (result: Obj): boolean =>
-  (result.optional_features as Obj[])[0].recommended === true;
 
 for (const [name, scenario] of Object.entries(scenarios)) {
   const result = run(name, base(scenario));
@@ -357,10 +376,6 @@ for (const [name, scenario] of Object.entries(scenarios)) {
   expect(
     (parsed.scenario as Obj).primary === name,
     `${name} scenario was not preserved.`,
-  );
-  expect(
-    widerRecommended(parsed) === (name === "saas_domain"),
-    `${name} recommendation behavior is wrong.`,
   );
   expect(
     (parsed.question_breakdown as Obj).scope_question === 0,
@@ -392,10 +407,6 @@ for (const [answer, pass, selected] of subsetStates) {
   expect(
     (parsed.question_breakdown as Obj).optional_features === 0,
     `subset ${answer} optional-features question count is wrong.`,
-  );
-  expect(
-    (parsed.entities_when_recommended as string[]).join(",") === "Core Thing",
-    `subset ${answer} recommended entities must stay narrow.`,
   );
   const completeness = parsed.completeness as Obj;
   expect(
@@ -452,9 +463,8 @@ for (const [answer, selected] of [
   expect(result.status === 0, `subset ${answer} complete failed: ${result.stderr}`);
   const parsed = JSON.parse(result.stdout) as Obj;
   expect(
-    (parsed.features as Obj[]).length === 2 &&
-      widerRecommended(parsed),
-    `subset ${answer} complete must model and recommend the expansion feature.`,
+    (parsed.features as Obj[]).length === 2,
+    `subset ${answer} complete must model the expansion feature.`,
   );
   expect(
     ((parsed.completeness as Obj)
@@ -472,9 +482,8 @@ expect(narrowOptional.status === 0, `narrow optional failed: ${narrowOptional.st
 const narrowOptionalParsed = JSON.parse(narrowOptional.stdout) as Obj;
 expect(
   (narrowOptionalParsed.features as Obj[]).length === 2 &&
-    (narrowOptionalParsed.question_breakdown as Obj).optional_features === 1 &&
-    !widerRecommended(narrowOptionalParsed),
-  "a genuine narrow optional feature may be asked separately and stays unrecommended when unnamed.",
+    (narrowOptionalParsed.question_breakdown as Obj).optional_features === 1,
+  "a genuine narrow optional feature may be asked separately.",
 );
 
 const namedOptionalData = subsetBase("unresolved", "not_started", {
@@ -791,14 +800,16 @@ const modelingParsed = JSON.parse(modeling.stdout) as Obj;
 const modelingQuestions = modelingParsed.questions as Obj[];
 expect(
   modelingQuestions.map((q) => q.type).sort().join(",") ===
-    "child_or_separate,defined_where,one_or_split",
-  "consistency must not delete child, defined-where or split candidates involving defining, shared or list-sorted things.",
+    "child_or_separate,defined_where,direct_or_through,one_or_split",
+  "consistency must not delete a candidate, and agreeing vendors settle nothing: every candidate is a question.",
 );
+const coreLink = modelingQuestions.find((q) => q.candidate === "core-link")!;
 expect(
-  (modelingParsed.settled_facts as Obj[]).length === 1 &&
-    (modelingParsed.settled_facts as Obj[])[0].candidate === "core-link" &&
-    (modelingParsed.settled_facts as Obj[])[0].is === "direct",
-  "three agreeing vendor answers must settle the direct-or-through candidate.",
+  (coreLink.answers as Obj[])[0].is === "direct" &&
+    ((coreLink.answers as Obj[])[0].vendors as string[]).length === 3 &&
+    !("recommended" in coreLink) &&
+    !("settled" in coreLink),
+  "vendor answers are evidence on each answer, in memory's order, with no recommended or settled mark.",
 );
 const modelingCompleteness = modelingParsed.completeness as Obj;
 const modelingSummary = modelingCompleteness.modeling_choice_checks as Obj;
@@ -831,13 +842,10 @@ expect(
   "question answers must carry materiality and conditional entities.",
 );
 expect(
-  (modelingParsed.entities_when_recommended as string[]).includes(
-    "Core Stage Template",
-  ) &&
-    !(modelingParsed.entities_when_recommended as string[]).includes(
-      "Core Part",
-    ),
-  "entities when recommended must add the recommended answer's conditional entity and not another answer's.",
+  !("entities_when_recommended" in modelingParsed) &&
+    !("settled_facts" in modelingParsed) &&
+    (modelingParsed.features as Obj[]).every((f) => !("recommended" in f)),
+  "research decides nothing: no recommended features, entities or settled facts.",
 );
 const widerQuestion = modelingQuestions.find(
   (q) => q.candidate === "wider-placement",
@@ -1034,139 +1042,123 @@ expect(
   "an added feature must record all four modeling-choice checks.",
 );
 
-// Filter section (references/filter.md): checked when present, and
-// the filtered result is built from it.
-const filterSection = (): Obj => ({
-  features: [
-    {
-      name: "Core feature",
-      status: "core",
-      reason: "The main job.",
-      entities: [{ name: "Core Thing", share: 90, outcome: "core", reason: "Every organization keeps it." }],
-    },
-    { name: "Wider feature", status: "common", share: 80, reason: "Most organizations of the segment use this." },
-  ],
-  questions: [
-    { candidate: "core-link", outcome: "asked", default: "direct", shares: { direct: 60, through: 40 }, reason: "Organizations differ." },
-    { candidate: "core-split", outcome: "note", default: "one", shares: { one: 90, split: 10 }, reason: "One sensible answer." },
-    { candidate: "wider-placement", outcome: "asked", default: "separate", shares: { child: 40, separate: 60 }, reason: "Organizations differ." },
-    { candidate: "core-stages", outcome: "asked", default: "template", shares: { once: 30, template: 50, each: 20 }, reason: "Most organizations reuse a few templates." },
-  ],
-  notes: [{ text: "Core Thing holds every part.", reason: "From core-split." }],
-  limits: ["No need rating was checked against a source."],
-});
-const withFilter = (change?: (f: Obj) => void): Obj => {
-  const data = modelingBase();
-  const section = filterSection();
-  if (change) change(section);
-  data.filter = section;
-  return data;
+// An addition names where it was found as one fixed value; the
+// detail goes in its reason.
+const freeSource = addedFeatureBase();
+((freeSource.reconciliation as Obj).additions as Obj).features = [
+  {
+    ...(((addedFeatureBase().reconciliation as Obj).additions as Obj).features as Obj[])[0],
+    source: "vendor pages: Product A plans",
+  },
+];
+const freeSourceResult = run("addition-free-source", freeSource);
+expect(
+  freeSourceResult.status !== 0 &&
+    freeSourceResult.stderr.includes('"source" must be one of input, vendor_page, flow'),
+  "an addition source outside input, vendor_page and flow must fail.",
+);
+
+// Segment and obligations are required sections of the process.
+const noSegment = base(scenarios.saas_domain);
+delete noSegment.segment;
+const noSegmentResult = run("missing-segment", noSegment);
+expect(
+  noSegmentResult.status !== 0 && noSegmentResult.stderr.includes('Missing section "segment"'),
+  "a file without segment must fail.",
+);
+const noObligations = base(scenarios.saas_domain);
+(noObligations.process as Obj).obligations = [];
+noObligations.obligation_verification = [];
+const noObligationsResult = run("missing-obligations", noObligations);
+expect(
+  noObligationsResult.status !== 0 && noObligationsResult.stderr.includes('"obligations_reason"'),
+  "no obligations without a reason must fail.",
+);
+(noObligations.process as Obj).obligations_reason = "No duty applies to the core job.";
+expect(
+  run("obligations-reason", noObligations).status === 0,
+  "no obligations with a reason must pass.",
+);
+
+// Every obligation is checked on an official source.
+const unchecked = base(scenarios.saas_domain);
+unchecked.obligation_verification = [];
+const uncheckedResult = run("obligation-unchecked", unchecked);
+expect(
+  uncheckedResult.status !== 0 && uncheckedResult.stderr.includes('"Record retention" has no obligation_verification entry'),
+  "an obligation without a check must fail.",
+);
+const badStatus = base(scenarios.saas_domain);
+(badStatus.obligation_verification as Obj[])[0].status = "probably";
+expect(
+  run("obligation-bad-status", badStatus).stderr.includes('"status" must be one of confirmed, changed, repealed, unconfirmed'),
+  "an obligation check has a fixed status.",
+);
+const changedDuty = base(scenarios.saas_domain);
+(changedDuty.obligation_verification as Obj[])[0] = {
+  name: "Record retention",
+  status: "changed",
+  url: "https://example.com/law",
+  effective: "2026-09-21",
+  current_duty: "Keep core records for four years.",
 };
-const noFilter = run("filter-absent", modelingBase());
-expect(noFilter.status === 0, `filter-absent failed: ${noFilter.stderr}`);
-const noFilterParsed = JSON.parse(noFilter.stdout) as Obj;
+const changedFile = join(dir, "obligation-changed-result.json");
+writeFileSync(join(dir, "obligation-changed.json"), JSON.stringify(changedDuty));
+const changedRun = spawnSync("bun", ["scripts/aggregate.ts", join(dir, "obligation-changed.json"), "--result", changedFile], { encoding: "utf8" });
+const changedObligation = (JSON.parse(readFileSync(changedFile, "utf8")).obligations as Obj[])[0];
 expect(
-  noFilterParsed.filter_applied === false && noFilterParsed.filtered === null,
-  "without a filter section the result must say the filter was not applied.",
+  changedRun.status === 0 &&
+    changedObligation.duty === "Keep core records for four years." &&
+    changedObligation.status === "changed" &&
+    changedObligation.effective === "2026-09-21",
+  `a changed obligation carries its current duty, status and effective date: ${changedRun.stderr}`,
 );
-const validFilter = run("filter-valid", withFilter());
-expect(validFilter.status === 0, `filter-valid failed: ${validFilter.stderr}`);
-const filteredOut = (JSON.parse(validFilter.stdout) as Obj).filtered as Obj;
-const filteredEntities = filteredOut.entities as string[];
+
+// The run's result: one fixed structure, written with --result.
+// Without --report the script prints one status line.
+const resultFile = join(dir, "result.json");
+const resultRun = spawnSync(
+  "bun",
+  ["scripts/aggregate.ts", join(dir, "modeling-choices.json"), "--result", resultFile],
+  { encoding: "utf8" },
+);
 expect(
-  filteredEntities.includes("Core Stage Template") &&
-    !filteredEntities.includes("Core Link") &&
-    !filteredEntities.includes("Core Part"),
-  "the filtered entities must follow the defaults: template adds Core Stage Template, direct and one add nothing.",
+  resultRun.status === 0 && resultRun.stdout.trim().startsWith("done: ") && !resultRun.stdout.includes("{"),
+  `without --report the aggregate prints one status line: ${resultRun.stdout}${resultRun.stderr}`,
+);
+const resultJson = JSON.parse(readFileSync(resultFile, "utf8")) as Obj;
+expect(
+  Object.keys(resultJson).join(",") ===
+    "runs,request,scenario,segment,products,features,entities,lists,platform_labels,neighboring_domains,questions,obligations,boundary_decisions,completeness,variance",
+  `the result has the fixed top-level structure: ${Object.keys(resultJson).join(",")}`,
+);
+const resultCore = (resultJson.entities as Obj[]).find((e) => e.name === "Core Thing")!;
+expect(
+  resultJson.runs === 1 &&
+    resultCore.runs === 1 &&
+    (resultCore.memory as Obj).entity === 1 &&
+    (resultCore.memory as Obj).list === 0 &&
+    Array.isArray((resultCore.products as Obj).entity),
+  "an entity carries runs and the memory and products parts.",
+);
+const resultLink = (resultJson.questions as Obj[]).find((q) => q.id === "core-link")!;
+const resultLinkAnswers = resultLink.answers as Obj[];
+expect(
+  resultLinkAnswers[0].is === "direct" &&
+    resultLinkAnswers[0].memory === 1 &&
+    resultLinkAnswers[1].memory === 0 &&
+    (resultLinkAnswers[0].products as Obj[]).map((p) => p.name).join(",") === "Product A,Product B,Product C" &&
+    (resultLinkAnswers[0].products as Obj[]).every((p) => p.runs === 1),
+  "an answer carries memory for the answer memory listed first, and the products using it, each with its run count.",
 );
 expect(
-  (filteredOut.questions as Obj[]).filter((q) => q.outcome === "asked").length === 3,
-  "the filtered result must keep the asked questions.",
+  (resultJson.obligations as Obj[])[0].name === "Record retention" &&
+    (resultJson.segment as Obj).country === "United States",
+  "the result carries the segment and the obligations.",
 );
-const filterError = (name: string, change: (f: Obj) => void, text: string) => {
-  const result = run(name, withFilter(change));
-  expect(
-    result.status !== 0 && result.stderr.includes(text),
-    `${name}: expected an error containing "${text}", got: ${result.stderr}`,
-  );
-};
-filterError("filter-unknown-feature", (f) => {
-  (f.features as Obj[])[1].name = "Missing feature";
-}, 'unknown feature "Missing feature"');
-filterError("filter-unknown-candidate", (f) => {
-  (f.questions as Obj[])[0].candidate = "missing-id";
-}, 'unknown candidate "missing-id"');
-filterError("filter-missing-reason", (f) => {
-  delete (f.questions as Obj[])[0].reason;
-}, "reason");
-filterError("filter-invalid-default", (f) => {
-  (f.questions as Obj[])[0].default = "sideways";
-}, 'default "sideways" is not an answer');
-filterError("filter-question-without-decision", (f) => {
-  f.questions = (f.questions as Obj[]).slice(1);
-}, '"core-link" has no decision');
-filterError("filter-feature-without-decision", (f) => {
-  f.features = (f.features as Obj[]).slice(0, 1);
-}, '"Wider feature" has no decision');
-filterError("filter-common-below-75", (f) => {
-  (f.features as Obj[])[1].share = 30;
-}, "a common feature has a share of 75 or more");
-filterError("filter-default-not-highest", (f) => {
-  (f.questions as Obj[])[0].default = "through";
-}, 'default "through" does not have the highest share');
-filterError("filter-asked-at-note-share", (f) => {
-  (f.questions as Obj[])[1].outcome = "asked";
-}, "is a model note, not asked");
-filterError("filter-share-not-step", (f) => {
-  (f.features as Obj[])[1].share = 55;
-}, "share must be 0 to 100 in steps of 10");
-filterError("filter-bad-outcome", (f) => {
-  (f.questions as Obj[])[0].outcome = "cut";
-}, "outcome must be one of asked, note");
-filterError("filter-too-many-questions", (f) => {
-  const qs = f.questions as Obj[];
-  for (let n = 0; n < 7; n++) qs.push({ ...qs[0] });
-}, "appears twice");
-const coreEntity = (f: Obj): Obj => ((f.features as Obj[])[0].entities as Obj[])[0];
-filterError("filter-core-below-85", (f) => {
-  coreEntity(f).share = 80;
-}, "stays in the core only with a share of 85 or more");
-filterError("filter-core-moved-at-85", (f) => {
-  Object.assign(coreEntity(f), { outcome: "moved", moved_to: "Wider feature" });
-}, "with a share of 85 or more stays in the core");
-filterError("filter-core-moved-unknown", (f) => {
-  Object.assign(coreEntity(f), { share: 50, outcome: "moved", moved_to: "Missing feature" });
-}, "moved_to must name an optional feature");
-filterError("filter-core-without-share", (f) => {
-  (f.features as Obj[])[0].entities = [];
-}, '"Core Thing" has no share');
-filterError("filter-core-unknown-entity", (f) => {
-  coreEntity(f).name = "Missing Thing";
-}, '"Missing Thing" is not an entity of the core');
-filterError("filter-core-bad-outcome", (f) => {
-  coreEntity(f).outcome = "asked";
-}, "outcome must be one of core, moved, cut");
-const movedFilter = run(
-  "filter-core-moved",
-  withFilter((f) => Object.assign(coreEntity(f), { share: 50, outcome: "moved", moved_to: "Wider feature" })),
-);
-expect(movedFilter.status === 0, `filter-core-moved failed: ${movedFilter.stderr}`);
-const movedOut = (JSON.parse(movedFilter.stdout) as Obj).filtered as Obj;
-const movedCore = ((movedOut.features as Obj[])[0].entities as Obj[])[0];
 expect(
-  (movedOut.entities as string[]).includes("Core Thing") &&
-    movedCore.moved_to === "Wider feature" &&
-    movedCore.share === 50,
-  "a core entity moved to a kept feature stays in the filtered entities, with its share and target.",
-);
-const cutFilter = run(
-  "filter-core-cut",
-  withFilter((f) => Object.assign(coreEntity(f), { share: 30, outcome: "cut" })),
-);
-expect(cutFilter.status === 0, `filter-core-cut failed: ${cutFilter.stderr}`);
-expect(
-  !(((JSON.parse(cutFilter.stdout) as Obj).filtered as Obj).entities as string[]).includes("Core Thing"),
-  "a cut core entity is not in the filtered entities.",
+  !JSON.stringify(resultJson).includes("recommended") && !("settled_facts" in resultJson),
+  "the result decides nothing.",
 );
 
 console.log(`Scenario aggregate checks passed: ${checks}`);

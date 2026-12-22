@@ -192,30 +192,25 @@
 // optional feature or neighboring domain is expected sold apart
 // or left out, the core feature is expected included. It never
 // moves a thing, a feature, or a neighboring domain.
-// Recommendation follows the scenario. In a SaaS domain, and in
-// a subset after a completed full-domain expansion pass, an
-// optional feature is recommended when the request names it or a
-// thing in it, or when coverage is at least 40%. In cross-domain
-// and job-to-be-done research, product coverage is comparison or
-// adjacent evidence and does not recommend unnamed work. While a
-// subset is unresolved or narrow only, only narrow features are
-// modeled; wider work stays in expansion groups, outside the
-// feature, entity, thing and question counts. Selected parts
-// recommend only modeled features from selected expansion groups
-// after the expansion pass. Coverage counts verified vendors
-// only.
+// Research decides nothing about what to build: memory and the
+// verified products are evidence, and the filter
+// (references/filter.md) decides what is built, common or asked.
+// While a subset is unresolved or narrow only, only narrow
+// features are modeled; wider work stays in expansion groups,
+// outside the feature, entity, thing and question counts.
+// Coverage counts verified vendors only.
 //
-// There is no question cap. Completeness comes first, then the
-// optional features yes or no decision, and every open shape
-// choice. A choice is settled when at least three vendors were
-// checked on shape and every checked vendor agrees.
+// There is no question cap. Every modeling-choice candidate is a
+// question. Completeness comes first.
+//
+// Usage: bun scripts/aggregate.ts <research.json> [--result <result.json>] [--report]
+// Prints the errors, or one status line when the file is clean.
+// --result writes the run's result (research-process.md section
+// 7); --report prints the full check report instead of the line.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 
 const CANDIDATE_COVERAGE = 0.2;
-const RECOMMENDED_COVERAGE = 0.4;
-// Vendors that must agree on a page before a choice is a settled fact.
-const MIN_AGREE = 3;
 // The four modeling-choice types checked for every final
 // feature. Answer vocabulary is fixed per type. Defined-where
 // keeps once, template and each.
@@ -232,9 +227,6 @@ const CHOICE_ANSWERS: Record<ChoiceType, string[]> = {
   child_or_separate: ["child", "separate"],
   defined_where: ["once", "template", "each"],
 };
-// From most to least flexible. Decides an even vendor split on
-// a defined-where choice involving the main thing.
-const DEFINED_WHERE_FLEXIBILITY = ["template", "each", "once"];
 const KINDS = ["entity", "list", "platform", "detail"];
 const SIZES = ["up_to_20", "more_than_20"];
 const FIELDS_KINDS = ["name_only", "own_fields"];
@@ -338,9 +330,17 @@ const fail = (message: string): never => {
   process.exit(2);
 };
 
-const file = process.argv[2];
-if (!file || process.argv.length > 3)
-  fail("Usage: bun scripts/aggregate.ts <research.json>");
+const argv = process.argv.slice(2);
+const wantReport = argv.includes("--report");
+const resultAt = argv.indexOf("--result");
+const resultPath = resultAt >= 0 ? argv[resultAt + 1] : undefined;
+const positional = argv.filter(
+  (a, i) =>
+    a !== "--report" && a !== "--result" && (resultAt < 0 || i !== resultAt + 1),
+);
+const file = positional[0];
+if (!file || positional.length > 1 || (resultAt >= 0 && !resultPath))
+  fail("Usage: bun scripts/aggregate.ts <research.json> [--result <result.json>] [--report]");
 let data: Obj;
 try {
   data = JSON.parse(readFileSync(file, "utf8")) as Obj;
@@ -416,6 +416,17 @@ const str = (o: Obj, field: string, at: string, required = true): string => {
   if (typeof v === "string" && v.trim()) return v.trim();
   if (required) err(`${at}: "${field}" must be a non-empty string.`);
   return "";
+};
+// Where an addition was found. The detail goes in its reason.
+const ADDITION_SOURCES = ["input", "vendor_page", "flow"];
+const additionSource = (o: Obj, at: string): string => {
+  const v = low(o.source);
+  if (!ADDITION_SOURCES.includes(v))
+    err(
+      `${at}: "source" must be one of ${ADDITION_SOURCES.join(", ")}; ` +
+        `the detail goes in "reason".`,
+    );
+  return v;
 };
 const bool = (o: Obj, field: string, at: string): boolean => {
   if (typeof o[field] === "boolean") return o[field] as boolean;
@@ -1090,6 +1101,78 @@ const processRecord = {
   boundaryFacts,
 };
 
+// Segment: the organizations the model is for. It decides which
+// products lead and which obligations apply; the filter judges
+// for it.
+const SEGMENT_SOURCES = ["request", "intake_answer", "default"];
+if (!isObj(data.segment))
+  err(
+    `Missing section "segment": record "size" and "country", each ` +
+      `with value, source and evidence.`,
+  );
+const segmentRaw = isObj(data.segment) ? data.segment : {};
+const segmentPart = (name: "size" | "country") => {
+  const at = `segment ${name}`;
+  const part = isObj(segmentRaw[name]) ? (segmentRaw[name] as Obj) : {};
+  const source = low(part.source);
+  if (!SEGMENT_SOURCES.includes(source))
+    err(`${at}: "source" must be one of ${SEGMENT_SOURCES.join(", ")}.`);
+  return {
+    value: str(part, "value", at),
+    source,
+    evidence: str(part, "evidence", at, false),
+  };
+};
+const segment = { size: segmentPart("size"), country: segmentPart("country") };
+
+// Obligations: the legal and compliance duties of the segment's
+// country for this work. Features and entities follow from them.
+const obligations = arrFrom(
+  processRaw.obligations ?? [],
+  "process obligations",
+).map((o, i) => {
+  const at = `process obligations entry ${i + 1}`;
+  return {
+    name: str(o, "name", at),
+    duty: str(o, "duty", at),
+    country: str(o, "country", at),
+    applies_to: str(o, "applies_to", at),
+    records: stringList(o.records, `${at} "records"`),
+  };
+});
+if (
+  obligations.length === 0 &&
+  !str(processRaw, "obligations_reason", "process", false)
+)
+  err(
+    `process: "obligations" lists no duty; record the duties of the ` +
+      `segment's country for this work, or "obligations_reason" when ` +
+      `there are none.`,
+  );
+// Every obligation is checked on an official source, because laws
+// change and memory is never the source for one.
+const OBLIGATION_STATUSES = ["confirmed", "changed", "repealed", "unconfirmed"];
+const verificationByName = new Map<string, Obj>();
+for (const [i, o] of arrFrom(data.obligation_verification ?? [], "obligation_verification").entries()) {
+  const at = `obligation_verification entry ${i + 1}`;
+  const name = str(o, "name", at);
+  const status = low(o.status);
+  if (!OBLIGATION_STATUSES.includes(status))
+    err(`${at} ("${name}"): "status" must be one of ${OBLIGATION_STATUSES.join(", ")}.`);
+  if (status !== "unconfirmed") str(o, "url", `${at} ("${name}")`);
+  if (status === "changed") str(o, "current_duty", `${at} ("${name}")`);
+  if (!obligations.some((x) => key(x.name) === key(name)))
+    err(`${at}: "${name}" is not an obligation of the process.`);
+  if (verificationByName.has(key(name))) err(`${at}: "${name}" is checked twice.`);
+  verificationByName.set(key(name), { ...o, status });
+}
+for (const o of obligations)
+  if (!verificationByName.has(key(o.name)))
+    err(
+      `process obligation "${o.name}" has no obligation_verification entry: ` +
+        `check it on an official source, or record it as unconfirmed.`,
+    );
+
 // Flows: handoffs and boundary crossings before, during and
 // after the main work. At least one flow in each phase, so the
 // walk cannot stop at the main job. Every flow needs one
@@ -1339,7 +1422,7 @@ const parseFeature = (
     origin,
     ...(origin === "reconciliation"
       ? {
-          source: str(o, "source", namedAt),
+          source: additionSource(o, namedAt),
           reason: str(o, "reason", namedAt),
         }
       : {}),
@@ -1408,7 +1491,7 @@ const parseNeighbor = (
     origin,
     ...(origin === "reconciliation"
       ? {
-          source: str(o, "source", namedAt),
+          source: additionSource(o, namedAt),
           reason: str(o, "reason", namedAt),
         }
       : {}),
@@ -1602,7 +1685,7 @@ const parseEntity = (
     origin,
     ...(origin === "reconciliation"
       ? {
-          source: str(o, "source", namedAt),
+          source: additionSource(o, namedAt),
           reason: str(o, "reason", namedAt),
         }
       : {}),
@@ -4190,8 +4273,7 @@ const round = (n: number) => Math.round(n * 1000) / 1000;
 
 // Feature summaries: each feature with the entities and lists it
 // holds. Feature coverage is the highest coverage among its
-// entities, so a feature products commonly include is
-// recommended even when its smaller entities are rare.
+// entities.
 type FeatureInfo = {
   name: string;
   optional: boolean;
@@ -4205,8 +4287,6 @@ type FeatureInfo = {
   namedDirectly: boolean;
   requestOrder: number;
   coverage: number;
-  recommended: boolean;
-  recommendationBasis: string;
   inside: Classified[];
   entities: Classified[];
   job: string;
@@ -4231,41 +4311,6 @@ const featureInfos: FeatureInfo[] = allFeatures.map((f) => {
   const checks = optionalVerification.filter(
     (v) => v.targetKind === "feature" && key(v.target) === key(f.name),
   );
-  const selected =
-    f.subsetScope === "expansion" &&
-    subsetScope?.expansionPass === "complete" &&
-    (subsetScope?.selectedExpansionGroups.some(
-      (group) => key(group) === key(f.expansionGroup ?? ""),
-    ) ??
-      false);
-  const coverageMayRecommend =
-    scenarioPrimary === "saas_domain" ||
-    (scenarioPrimary === "subset_of_saas_domain" &&
-      subsetScope?.scopeAnswer === "full_domain" &&
-      subsetScope.expansionPass === "complete");
-  const recommended =
-    !f.optional ||
-    requestNamed ||
-    selected ||
-    (coverageMayRecommend && cov >= RECOMMENDED_COVERAGE);
-  const recommendationBasis = !f.optional
-    ? "core_feature"
-    : requestNamed
-      ? "request_named"
-      : selected
-        ? "selected_part"
-        : coverageMayRecommend && cov >= RECOMMENDED_COVERAGE
-          ? "leading_product_coverage"
-          : scenarioPrimary === "subset_of_saas_domain" &&
-              f.subsetScope === "narrow"
-            ? "narrow_optional_not_request_named"
-            : scenarioPrimary === "subset_of_saas_domain"
-              ? "outside_answered_subset_scope"
-              : scenarioPrimary === "cross_domain"
-                ? "comparison_evidence_only"
-                : scenarioPrimary === "jtbd"
-                  ? "adjacent_evidence_only"
-                  : "below_coverage_threshold";
   return {
     name: f.name,
     optional: f.optional,
@@ -4279,8 +4324,6 @@ const featureInfos: FeatureInfo[] = allFeatures.map((f) => {
     namedDirectly: featureRequestOrder.has(key(f.name)),
     requestOrder,
     coverage: cov,
-    recommended,
-    recommendationBasis,
     inside,
     entities,
     job: f.job,
@@ -4295,10 +4338,6 @@ const featureInfos: FeatureInfo[] = allFeatures.map((f) => {
 const featureInfoByKey = new Map(featureInfos.map((f) => [key(f.name), f]));
 const coreFeature = featureInfos.find((f) => !f.optional)!;
 const optionalFeatureInfos = featureInfos.filter((f) => f.optional);
-const recommendedFeatures = featureInfos.filter((f) => f.recommended);
-const inRecommendedFeature = (t: Classified): boolean =>
-  t.feature !== null &&
-  (featureInfoByKey.get(key(t.feature))?.recommended ?? false);
 
 // Guided subset scope question. The requester may not know the
 // wider category, so the question explains both scopes in plain
@@ -4399,32 +4438,6 @@ const droppedSingletons = classified
   )
   .sort(byName);
 
-// Recommended path: every entity in the core feature and in
-// recommended optional features. Optional means the feature is
-// optional, so there is no per-entity recommended mark. Lists
-// and platform labels of those features are built beside the
-// entity list, never asked about as entities. The recommended
-// or settled modeling-choice answers then adjust these lists
-// below: a conditional entity they add is in, an entity they
-// remove is out.
-let entitiesWhenRecommended = classified
-  .filter(
-    (t) =>
-      t.inModel && t.sortedAs === "entity" && inRecommendedFeature(t),
-  )
-  .sort(
-    (a, b) =>
-      a.requestOrder - b.requestOrder ||
-      b.coverage - a.coverage ||
-      byName(a, b),
-  )
-  .map((t) => t.name);
-let listsWhenRecommended = lists
-  .filter((t) => t.inModel && inRecommendedFeature(t))
-  .map((t) => t.name);
-let platformWhenRecommended = platform
-  .filter((t) => t.inModel && inRecommendedFeature(t))
-  .map((t) => t.name);
 
 // Consistency step before questions. The feature model and the
 // band and shared rules already decide which entities exist:
@@ -4440,12 +4453,11 @@ let platformWhenRecommended = platform
 // The consistency step therefore does not delete a candidate of
 // any of the four types, including one involving a defining,
 // shared, request-named, list-sorted or platform-sorted thing.
-// A candidate is settled when at least MIN_AGREE vendors were
-// checked on shape and every checked vendor agrees. Vendors
-// answering "none" have no such shape; they are named as
-// evidence and never settle or recommend no such thing. No cap:
-// ranking is presentation order only, main thing first, then
-// materiality, disagreement and coverage.
+// Vendor answers are evidence: each answer counts the products
+// using it. Vendors answering "none" have no such shape; they are
+// named as evidence. Nothing is settled or recommended here; the
+// filter decides. No cap: the order is presentation only, main
+// thing first, then materiality, disagreement and coverage.
 const thingByKey = new Map(classified.map((t) => [key(t.name), t]));
 const answersByCandidate = new Map(
   waysSection.map((w) => [w.candidate, w.answers]),
@@ -4457,10 +4469,6 @@ type Question = {
   votes: Map<string, string[]>;
   noneVendors: string[];
   checked: number;
-  best: ModelingChoiceAnswer;
-  tie: boolean;
-  settled: boolean;
-  settledWay: string | null;
   disagreement: number;
 };
 const questionsAll: Question[] = modelingChoiceCandidates.map(
@@ -4482,25 +4490,6 @@ const questionsAll: Question[] = modelingChoiceCandidates.map(
       (answer) => votes.get(answer.is)!.length,
     );
     const top = Math.max(0, ...counts);
-    const leaders = candidate.answers.filter(
-      (answer) => votes.get(answer.is)!.length === top && top > 0,
-    );
-    const tie = top > 0 && leaders.length > 1;
-    const involvesMain =
-      mainName !== undefined &&
-      candidate.entities.some((name) => key(name) === key(mainName));
-    const best =
-      checked === 0
-        ? candidate.answers[0]
-        : [...leaders].sort((a, b) =>
-            candidate.type === "defined_where" && involvesMain
-              ? DEFINED_WHERE_FLEXIBILITY.indexOf(a.is) -
-                DEFINED_WHERE_FLEXIBILITY.indexOf(b.is)
-              : candidate.answers.indexOf(a) -
-                candidate.answers.indexOf(b),
-          )[0];
-    const settledWay =
-      checked >= MIN_AGREE && top === checked ? leaders[0].is : null;
     return {
       candidate,
       featureOptional:
@@ -4514,10 +4503,6 @@ const questionsAll: Question[] = modelingChoiceCandidates.map(
       votes,
       noneVendors,
       checked,
-      best,
-      tie,
-      settled: settledWay !== null,
-      settledWay,
       disagreement: checked === 0 ? 0 : checked - top,
     };
   },
@@ -4544,7 +4529,7 @@ const questionOrder = (a: Question, b: Question): number => {
   );
 };
 questionsAll.sort(questionOrder);
-const asked = questionsAll.filter((q) => !q.settled);
+const asked = questionsAll;
 
 const candidateAnswerOut = (q: Question, answer: ModelingChoiceAnswer) => ({
   answer: answer.label,
@@ -4571,15 +4556,8 @@ const questionOut = (q: Question) => ({
   materiality: q.candidate.materiality,
   materiality_reason: q.candidate.materialityReason,
   origin: q.candidate.origin,
-  recommended: q.best.label,
-  recommended_is: q.best.is,
-  evenly_split: q.tie,
   vendors_checked: q.checked,
-  settled: q.settled,
-  answers: [
-    q.best,
-    ...q.candidate.answers.filter((answer) => answer !== q.best),
-  ].map((answer) => candidateAnswerOut(q, answer)),
+  answers: q.candidate.answers.map((answer) => candidateAnswerOut(q, answer)),
   ...(q.noneVendors.length
     ? {
         vendors_without_this_shape: q.noneVendors,
@@ -4655,35 +4633,6 @@ const modelingChoiceSummary = {
 };
 
 
-// Recommended-path adjustment from modeling choices. A
-// candidate in a recommended feature contributes its
-// recommended or settled answer: conditional entities are
-// added, entities that answer removes are taken out. A
-// conditional entity already sorted as a list or platform
-// label stays in that list and is not duplicated as an entity.
-for (const q of questionsAll) {
-  const feature = featureInfoByKey.get(key(q.candidate.feature));
-  if (!feature?.recommended) continue;
-  const removed = q.candidate.entities.filter(
-    (name) =>
-      !q.best.entities.some((entity) => key(entity) === key(name)),
-  );
-  const withoutRemoved = (names: string[]): string[] =>
-    names.filter(
-      (name) => !removed.some((entity) => key(entity) === key(name)),
-    );
-  entitiesWhenRecommended = withoutRemoved(entitiesWhenRecommended);
-  listsWhenRecommended = withoutRemoved(listsWhenRecommended);
-  platformWhenRecommended = withoutRemoved(platformWhenRecommended);
-  for (const name of q.best.conditionalEntities) {
-    const alreadyListed = [
-      ...entitiesWhenRecommended,
-      ...listsWhenRecommended,
-      ...platformWhenRecommended,
-    ].some((entity) => key(entity) === key(name));
-    if (!alreadyListed) entitiesWhenRecommended.push(name);
-  }
-}
 
 // Variance: disagreement per source, named, never blended away.
 // Classification check: packaging evidence against memory
@@ -5157,8 +5106,6 @@ const featureOut = (f: FeatureInfo) => ({
   origin: f.origin,
   ...(f.source ? { source: f.source } : {}),
   ...(f.reason ? { reason: f.reason } : {}),
-  recommended: f.recommended,
-  recommendation_basis: f.recommendationBasis,
   request_named: f.namedDirectly,
   contains_request_named_thing: f.inside.some((t) => t.requestNamed),
   coverage: round(f.coverage),
@@ -5202,28 +5149,16 @@ const bandOut = (t: Classified) => ({
 // choice. No optional entities questions: optional means the
 // feature is optional. That count is before any answer; modeling
 // choices inside a feature the user does not choose are skipped
-// and the count drops. The recommended count is the same
-// arithmetic on the recommended path, core plus recommended
-// optional features.
+// and the count drops.
 const optionalFeaturesDecision = optionalFeatureInfos.length > 0 ? 1 : 0;
 const boundaryDecisionCount = boundaryDecisions.length;
 const boundaryIntakeQuestionCount = boundaryIntakeQuestion ? 1 : 0;
-const modelingWhenRecommended = asked.filter(
-  (q) =>
-    featureInfoByKey.get(key(q.candidate.feature))?.recommended ?? false,
-).length;
 const questionCount =
   scopeQuestionCount +
   boundaryIntakeQuestionCount +
   boundaryDecisionCount +
   optionalFeaturesDecision +
   asked.length;
-const questionCountWhenRecommended =
-  scopeQuestionCount +
-  boundaryIntakeQuestionCount +
-  boundaryDecisionCount +
-  optionalFeaturesDecision +
-  modelingWhenRecommended;
 
 // Completeness, the headline. Every candidate job is accounted
 // for as a core feature, an optional feature, or a neighboring
@@ -5324,14 +5259,6 @@ const completeness = {
         )
         .map((group) => group.name)
     : [],
-  subset_expansion_recommended:
-    scenarioPrimary === "subset_of_saas_domain"
-      ? optionalFeatureInfos
-          .filter(
-            (f) => f.subsetScope === "expansion" && f.recommended,
-          )
-          .map((f) => f.name)
-      : [],
   jtbd_outcome: jtbdScope?.outcome ?? null,
   jtbd_obligations: jtbdScope?.obligations ?? [],
   jtbd_closure_condition: jtbdScope?.closureCondition ?? null,
@@ -5462,7 +5389,6 @@ const completeness = {
   modeling_choice_candidates_by_materiality:
     modelingChoiceSummary.candidates_by_materiality,
   choices_total: questionsAll.length,
-  choices_settled: questionsAll.filter((q) => q.settled).length,
   choices_open: asked.length,
   choices_zero_vendor_answers: questionsAll
     .filter((q) => q.checked === 0)
@@ -5476,224 +5402,6 @@ const completeness = {
     .map((c) => c.neighboring_domain),
 };
 
-// Filter (references/filter.md). The filter writes an optional
-// `filter` section after the aggregate. When it is present, it is
-// checked here and the filtered result is built from it: every
-// feature with its status, every question of a kept feature asked
-// or made a note with its default, the model notes, the limits,
-// and the entities under those choices.
-const FILTER_MAX_FEATURES = 8;
-const FILTER_MAX_QUESTIONS = 6;
-const FILTER_STATUSES = ["core", "common", "also_available", "cut"];
-const FILTER_OUTCOMES = ["asked", "note"];
-const FILTER_NOTE_SHARE = 75;
-const FILTER_COMMON_SHARE = 75;
-const FILTER_CORE_SHARE = 85;
-const FILTER_CORE_OUTCOMES = ["core", "moved", "cut"];
-const isShare = (v: unknown): v is number =>
-  typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 100 && v % 10 === 0;
-type FilteredCoreEntity = {
-  name: string;
-  share: number;
-  outcome: string;
-  moved_to: string | null;
-  reason: string;
-};
-type FilteredFeature = {
-  name: string;
-  status: string;
-  share: number | null;
-  reason: string;
-  entities?: FilteredCoreEntity[];
-};
-type FilteredQuestion = {
-  candidate: string;
-  topic: string;
-  feature: string;
-  outcome: string;
-  default: string;
-  shares: Record<string, number>;
-  reason: string;
-};
-let filtered: null | {
-  features: FilteredFeature[];
-  questions: FilteredQuestion[];
-  notes: { text: string; reason: string }[];
-  limits: string[];
-  entities: string[];
-} = null;
-if (data.filter !== undefined) {
-  const section = data.filter;
-  if (!isObj(section)) {
-    err('filter: must be an object (references/filter.md, section 4).');
-  } else {
-    const featureByKey = new Map(featureInfos.map((fi) => [key(fi.name), fi]));
-    const questionById = new Map(questionsAll.map((q) => [q.candidate.id, q]));
-    const features: FilteredFeature[] = [];
-    const seenFeatures = new Set<string>();
-    // Entities an answer creates follow their question, not a share.
-    const answerCreated = new Set(
-      modelingChoiceCandidates.flatMap((c) =>
-        c.answers.flatMap((a) => a.conditionalEntities.map((n) => key(n))),
-      ),
-    );
-    for (const [i, raw] of arrFrom(section.features, "filter.features").entries()) {
-      const at = `filter.features[${i}]`;
-      const name = str(raw, "name", at);
-      const status = str(raw, "status", at);
-      const reason = str(raw, "reason", at);
-      const info = featureByKey.get(key(name));
-      if (!info) {
-        err(`${at}: unknown feature "${name}". It is not in the aggregate result.`);
-        continue;
-      }
-      if (seenFeatures.has(key(name))) err(`${at}: feature "${name}" appears twice.`);
-      seenFeatures.add(key(name));
-      if (!FILTER_STATUSES.includes(status))
-        err(`${at}: status must be one of ${FILTER_STATUSES.join(", ")}.`);
-      if (!info.optional && status !== "core")
-        err(`${at}: "${info.name}" is the core feature, so its status is core.`);
-      if (info.optional && status === "core")
-        err(`${at}: "${info.name}" is optional; only the core feature is core.`);
-      const share = info.optional ? raw.share : null;
-      if (info.optional && !isShare(share))
-        err(`${at}: share must be 0 to 100 in steps of 10.`);
-      if (isShare(share) && status === "common" && share < FILTER_COMMON_SHARE)
-        err(`${at}: a common feature has a share of ${FILTER_COMMON_SHARE} or more.`);
-      if (isShare(share) && status === "also_available" && share >= FILTER_COMMON_SHARE)
-        err(`${at}: a feature with a share of ${FILTER_COMMON_SHARE} or more is common.`);
-      const feature: FilteredFeature = { name: info.name, status, share: isShare(share) ? share : null, reason };
-      if (!info.optional) {
-        const coreEntities = info.entities.filter((e) => !answerCreated.has(key(e.name)));
-        const coreByKey = new Map(coreEntities.map((e) => [key(e.name), e]));
-        const seenCore = new Set<string>();
-        feature.entities = [];
-        for (const [j, rawEntity] of arrFrom(raw.entities ?? [], `${at}.entities`).entries()) {
-          const eAt = `${at}.entities[${j}]`;
-          const eName = str(rawEntity, "name", eAt);
-          const eOutcome = str(rawEntity, "outcome", eAt);
-          const eReason = str(rawEntity, "reason", eAt);
-          const eShare = rawEntity.share;
-          const entity = coreByKey.get(key(eName));
-          if (!entity) {
-            err(`${eAt}: "${eName}" is not an entity of the core that no answer creates.`);
-            continue;
-          }
-          if (seenCore.has(key(eName))) err(`${eAt}: "${eName}" appears twice.`);
-          seenCore.add(key(eName));
-          if (!isShare(eShare)) err(`${eAt}: share must be 0 to 100 in steps of 10.`);
-          if (!FILTER_CORE_OUTCOMES.includes(eOutcome))
-            err(`${eAt}: outcome must be one of ${FILTER_CORE_OUTCOMES.join(", ")}.`);
-          if (isShare(eShare) && eOutcome === "core" && eShare < FILTER_CORE_SHARE)
-            err(`${eAt}: an entity stays in the core only with a share of ${FILTER_CORE_SHARE} or more.`);
-          if (isShare(eShare) && eOutcome !== "core" && eShare >= FILTER_CORE_SHARE)
-            err(`${eAt}: an entity with a share of ${FILTER_CORE_SHARE} or more stays in the core.`);
-          let movedTo: string | null = null;
-          if (eOutcome === "moved") {
-            const target = featureByKey.get(key(str(rawEntity, "moved_to", eAt)));
-            if (!target || !target.optional)
-              err(`${eAt}: moved_to must name an optional feature of the aggregate result.`);
-            else movedTo = target.name;
-          }
-          feature.entities.push({
-            name: entity.name,
-            share: isShare(eShare) ? eShare : 0,
-            outcome: eOutcome,
-            moved_to: movedTo,
-            reason: eReason,
-          });
-        }
-        for (const e of coreEntities)
-          if (!seenCore.has(key(e.name)))
-            err(`${at}.entities: "${e.name}" has no share. Every entity of the core that no answer creates gets one.`);
-      }
-      features.push(feature);
-    }
-    for (const info of featureInfos)
-      if (!seenFeatures.has(key(info.name)))
-        err(`filter.features: "${info.name}" has no decision. Every feature is kept or cut, with a reason.`);
-    const kept = features.filter((x) => x.status !== "cut");
-    if (kept.length > FILTER_MAX_FEATURES)
-      err(`filter.features: ${kept.length} kept features exceeds the maximum of ${FILTER_MAX_FEATURES} including the core.`);
-    const keptKeys = new Set(kept.map((x) => key(x.name)));
-    const questions: FilteredQuestion[] = [];
-    const seenQuestions = new Set<string>();
-    for (const [i, raw] of arrFrom(section.questions, "filter.questions").entries()) {
-      const at = `filter.questions[${i}]`;
-      const id = str(raw, "candidate", at);
-      const outcome = str(raw, "outcome", at);
-      const reason = str(raw, "reason", at);
-      const chosen = str(raw, "default", at);
-      const question = questionById.get(id);
-      if (!question) {
-        err(`${at}: unknown candidate "${id}". It is not in the aggregate result.`);
-        continue;
-      }
-      if (seenQuestions.has(id)) err(`${at}: candidate "${id}" appears twice.`);
-      seenQuestions.add(id);
-      if (!FILTER_OUTCOMES.includes(outcome))
-        err(`${at}: outcome must be one of ${FILTER_OUTCOMES.join(", ")}.`);
-      if (!question.candidate.answers.some((a) => a.is === chosen))
-        err(`${at}: default "${chosen}" is not an answer of "${id}" (${question.candidate.answers.map((a) => a.is).join(", ")}).`);
-      if (!keptKeys.has(key(question.candidate.feature)))
-        err(`${at}: "${id}" belongs to "${question.candidate.feature}", which is not kept.`);
-      const shares: Record<string, number> = {};
-      const sharesRaw = isObj(raw.shares) ? raw.shares : {};
-      for (const a of question.candidate.answers) {
-        const v = sharesRaw[a.is];
-        if (!isShare(v)) err(`${at}: shares needs "${a.is}" as 0 to 100 in steps of 10.`);
-        else shares[a.is] = v;
-      }
-      const top = Math.max(0, ...Object.values(shares));
-      if (chosen in shares && shares[chosen] < top)
-        err(`${at}: default "${chosen}" does not have the highest share.`);
-      if (outcome === "asked" && chosen in shares && shares[chosen] >= FILTER_NOTE_SHARE)
-        err(`${at}: a default with a share of ${FILTER_NOTE_SHARE} or more is a model note, not asked.`);
-      questions.push({
-        candidate: id,
-        topic: question.candidate.topic,
-        feature: question.candidate.feature,
-        outcome,
-        default: chosen,
-        shares,
-        reason,
-      });
-    }
-    for (const question of questionsAll)
-      if (keptKeys.has(key(question.candidate.feature)) && !seenQuestions.has(question.candidate.id))
-        err(`filter.questions: "${question.candidate.id}" has no decision. Every question of a kept feature is asked or made a note.`);
-    const asked = questions.filter((x) => x.outcome === "asked");
-    if (asked.length > FILTER_MAX_QUESTIONS)
-      err(`filter.questions: ${asked.length} asked questions exceeds the maximum of ${FILTER_MAX_QUESTIONS}.`);
-    const notes = arrFrom(section.notes ?? [], "filter.notes").map((raw, i) => ({
-      text: str(raw, "text", `filter.notes[${i}]`),
-      reason: str(raw, "reason", `filter.notes[${i}]`),
-    }));
-    const limits =
-      section.limits === undefined ? [] : stringList(section.limits, "filter.limits");
-    const scope = new Set<string>();
-    const coreDecisions = new Map(
-      (features.find((x) => x.status === "core")?.entities ?? []).map((e) => [key(e.name), e]),
-    );
-    for (const info of featureInfos)
-      if (keptKeys.has(key(info.name)))
-        for (const e of info.entities) {
-          const decision = info.optional ? undefined : coreDecisions.get(key(e.name));
-          if (!decision || decision.outcome === "core") scope.add(e.name);
-        }
-    for (const e of coreDecisions.values())
-      if (e.outcome === "moved" && e.moved_to && keptKeys.has(key(e.moved_to))) scope.add(e.name);
-    for (const q of questions) {
-      const candidate = questionById.get(q.candidate)?.candidate;
-      const picked = candidate?.answers.find((a) => a.is === q.default);
-      if (!candidate || !picked) continue;
-      for (const a of candidate.answers)
-        if (a !== picked) for (const c of a.conditionalEntities) scope.delete(c);
-      for (const c of picked.conditionalEntities) scope.add(c);
-    }
-    filtered = { features, questions, notes, limits, entities: [...scope].sort() };
-  }
-}
 if (errors.length > 0)
   fail(`${errors.length} error(s):\n- ${errors.join("\n- ")}`);
 
@@ -5701,16 +5409,9 @@ const featuresOut = [...featureInfos]
   .sort((a, b) => Number(a.optional) - Number(b.optional))
   .map(featureOut);
 const optionalFeaturesOut = [...optionalFeatureInfos]
-  .sort(
-    (a, b) =>
-      Number(b.recommended) - Number(a.recommended) ||
-      b.coverage - a.coverage ||
-      a.name.localeCompare(b.name),
-  )
+  .sort((a, b) => b.coverage - a.coverage || a.name.localeCompare(b.name))
   .map(featureOut);
-console.log(
-  JSON.stringify(
-    {
+const report = {
       status: isComplete ? "done" : "not_clean",
       request: requestText,
       scenario: scenarioRecord,
@@ -5838,7 +5539,6 @@ console.log(
       neighboring_domains: neighboringDomainsOut,
       shared_reference_entities: sharedReferenceEntities,
       question_count: questionCount,
-      question_count_when_recommended: questionCountWhenRecommended,
       question_breakdown: {
         scope_question: scopeQuestionCount,
         boundary_intake_question: boundaryIntakeQuestionCount,
@@ -5846,38 +5546,15 @@ console.log(
         optional_features: optionalFeaturesDecision,
         neighboring_domains: 0,
         modeling: asked.length,
-        modeling_when_recommended: modelingWhenRecommended,
       },
       boundary_decision_count: boundaryDecisionCount,
       modeling_question_count: asked.length,
-      entities_when_recommended: entitiesWhenRecommended,
-      lists_when_recommended: listsWhenRecommended,
-      platform_labels_when_recommended: platformWhenRecommended,
-      features_when_recommended: recommendedFeatures.map((f) => f.name),
       optional_features: optionalFeaturesOut,
       modeling_choice_checks: modelingChoiceChecks.map(
         modelingChoiceCheckOut,
       ),
       modeling_choices: questionsAll.map(questionOut),
       questions: asked.map(questionOut),
-      settled_facts: questionsAll
-        .filter((q) => q.settled)
-        .map((q) => ({
-          candidate: q.candidate.id,
-          about: q.candidate.topic,
-          topic: q.candidate.topic,
-          type: q.candidate.type,
-          feature: q.candidate.feature,
-          entities: q.candidate.entities,
-          materiality: q.candidate.materiality,
-          fact: q.best.label,
-          is: q.settledWay,
-          changes: q.best.changes,
-          relationships: q.best.relationships,
-          conditional_entities: q.best.conditionalEntities,
-          vendors_checked: q.checked,
-          vendors: q.votes.get(q.settledWay!)!,
-        })),
       dropped_singletons: droppedSingletons.map((t) => ({
         name: t.name,
         coverage: round(t.coverage),
@@ -5966,11 +5643,169 @@ console.log(
           .sort(byName)
           .map((t) => t.name),
       },
-      filter_applied: filtered !== null,
-      filtered,
       warnings,
+};
+
+// The run's result (references/research-process.md, section 7):
+// one fixed structure, the same for one run and for a merge of
+// runs. runs counts the runs that found an item. memory and
+// products say where it came from: memory is 1 when this run's
+// memory had it, products names the verified products that keep it,
+// each with the runs that found it there (1 in a single run). The
+// result decides nothing.
+const productNames = (names: string[]) =>
+  [...new Set(names)].sort().map((name) => ({ name, runs: 1 }));
+const memoryKind = (t: Classified): string | null =>
+  !t.inMemory ? null : t.sharedReference ? "entity" : t.bandSortedAs;
+const thingResult = (t: Classified) => {
+  const kindsOf = (v: string) => t.vendorKinds.get(v) ?? new Set<string>();
+  return {
+    name: t.name,
+    feature: t.feature,
+    size: t.bands?.size ?? null,
+    fields: t.bands?.fields ?? null,
+    common_fields: t.bands?.commonFields ?? [],
+    added_by: t.bands?.addedBy ?? null,
+    shared_reference: t.sharedReference,
+    owner_domain: t.ownerDomain,
+    also_used_by: t.alsoUsedBy,
+    request_named: t.requestNamed,
+    runs: 1,
+    memory: {
+      entity: memoryKind(t) === "entity" ? 1 : 0,
+      list: memoryKind(t) === "list" ? 1 : 0,
     },
-    null,
-    2,
-  ),
-);
+    products: {
+      entity: productNames(vendors.filter((v) => kindsOf(v).has("entity"))),
+      list: productNames(
+        vendors.filter((v) => kindsOf(v).has("list") && !kindsOf(v).has("entity")),
+      ),
+    },
+  };
+};
+const inModelSorted = (kind: string) =>
+  classified
+    .filter((t) => t.inModel && t.sortedAs === kind)
+    .sort(byName)
+    .map(thingResult);
+const withRuns = (name: string) => ({ name, runs: 1 });
+// A feature's products keep at least one of its defining entities.
+const featureProducts = (f: FeatureInfo) =>
+  productNames(
+    f.definingEntities.flatMap((name) => [
+      ...(thingByKey.get(key(name))?.present ?? []),
+    ]).filter((v) => vendors.includes(v)),
+  );
+const result = {
+  runs: 1,
+  request: requestText,
+  scenario: scenarioPrimary,
+  segment: { size: segment.size.value, country: segment.country.value },
+  products: vendors.map(withRuns),
+  features: [...featureInfos]
+    .sort((a, b) => Number(a.optional) - Number(b.optional) || a.name.localeCompare(b.name))
+    .map((f) => ({
+      name: f.name,
+      core: !f.optional,
+      job: f.job,
+      leave_out: f.leaveOut,
+      defining_entities: f.definingEntities,
+      subset_scope: f.subsetScope ?? null,
+      expansion_group: f.expansionGroup ?? null,
+      request_named: f.namedDirectly,
+      runs: 1,
+      memory: f.origin === "memory" ? 1 : 0,
+      products: featureProducts(f),
+      entities: f.entities.map((t) => t.name),
+      lists: f.lists.map((t) => t.name),
+      platform_labels: f.platform.map((t) => t.name),
+    })),
+  entities: inModelSorted("entity"),
+  lists: inModelSorted("list"),
+  platform_labels: inModelSorted("platform"),
+  neighboring_domains: neighboringDomains.map((d) => ({
+    name: d.name,
+    job: d.job,
+    boundary: d.boundary,
+    handoff: d.handoff,
+    runs: 1,
+    memory: d.origin === "memory" ? 1 : 0,
+  })),
+  questions: questionsAll.map((q) => ({
+    id: q.candidate.id,
+    topic: q.candidate.topic,
+    type: q.candidate.type,
+    feature: q.candidate.feature,
+    entities: q.candidate.entities,
+    materiality: q.candidate.materiality,
+    runs: 1,
+    products_without_shape: productNames(q.noneVendors),
+    answers: q.candidate.answers.map((a, i) => ({
+      is: a.is,
+      label: a.label,
+      changes: a.changes,
+      entities: a.entities,
+      relationships: a.relationships,
+      conditional_entities: a.conditionalEntities,
+      runs: 1,
+      memory: q.candidate.origin === "memory" && i === 0 ? 1 : 0,
+      products: productNames(q.votes.get(a.is)!),
+    })),
+  })),
+  obligations: obligations.map((o) => {
+    const v = verificationByName.get(key(o.name)) ?? {};
+    return {
+      ...o,
+      duty: v.status === "changed" ? String(v.current_duty) : o.duty,
+      status: v.status ?? "unconfirmed",
+      url: typeof v.url === "string" ? v.url : null,
+      effective: typeof v.effective === "string" ? v.effective : null,
+      runs: 1,
+    };
+  }),
+  boundary_decisions: boundaryDecisions.map((d) => ({
+    candidate: d.candidate,
+    topic: d.topic,
+    classification: d.classification,
+    runs: 1,
+  })),
+  completeness: {
+    complete: isComplete,
+    inputs_unclassified: completeness.inputs_unclassified,
+    vendor_objects_unclassified: completeness.vendor_objects_unclassified,
+    flows_unclassified: completeness.flows_unclassified,
+    closure_contradictions_unexplained: closureContradictions.filter(
+      (c) => !c.explained,
+    ).length,
+    questions_without_product_answers: questionsAll
+      .filter((q) => q.checked === 0)
+      .map((q) => q.candidate.id)
+      .sort(),
+    packaging_unchecked: featureClaims
+      .filter((c) => c.checked === 0)
+      .map((c) => c.feature),
+  },
+  variance: {
+    memory_only: classified
+      .filter((t) => t.inModel && t.inMemory && t.present.size === 0)
+      .sort(byName)
+      .map((t) => withRuns(t.name)),
+    kind_contradicted: kindContradicted.map((k) => withRuns(k.thing)),
+    feature_contradicted: featureContradicted.map((c) => withRuns(c.feature)),
+    neighboring_domain_contradicted: neighboringContradicted.map((c) =>
+      withRuns(c.neighboring_domain),
+    ),
+    products_dropped: droppedVendors.map((v) => withRuns(v.name)),
+    closure_contradictions: closureContradictions.map((c) => withRuns(c.subject)),
+  },
+};
+if (resultPath) writeFileSync(resultPath, JSON.stringify(result, null, 2) + "\n");
+if (wantReport) console.log(JSON.stringify(report, null, 2));
+else
+  console.log(
+    `${isComplete ? "done" : "not_clean"}: ${featureInfos.length} features, ` +
+      `${classified.filter((t) => t.inModel).length} things, ` +
+      `${questionsAll.length} questions, ${obligations.length} obligations` +
+      (isComplete ? "" : "; completeness is not clean, run with --report") +
+      (resultPath ? `; result in ${resultPath}` : ""),
+  );

@@ -210,10 +210,12 @@ against `tests/transcript-check.md`.
    the intake adds: the size and country from step 2 are the
    segment, products the user named in step 2 are in the research
    set, and the outcome the user named is the goal the model must
-   serve.
-5. **Filter.** Apply `references/filter.md` to the aggregate
-   result, write its `filter` section into the research file, and
-   run the aggregate script again, which checks it.
+   serve. Research ends with `result.json`, which the aggregate
+   script writes.
+5. **Filter.** Apply `references/filter.md` to `result.json`:
+   write the decisions as `filter.json` and run
+   `bun scripts/filter.ts`, which checks them and writes the
+   filtered result.
    It decides which features are kept, common or also available,
    which questions are asked or fixed as model notes, and each
    default, within at most 8 features and 6 questions. The
@@ -232,12 +234,13 @@ against `tests/transcript-check.md`.
    with their scenario role, the decision count and the decision
    topics only, never the questions or their facts: those come
    one at a time in step 8, each with its own context. List the
-   settled facts under "Settled", one short line each with its
-   reason. Name what the research could not verify plainly, as
-   limits, not as flaws. Offer the full table with sources in one
-   line for anyone who wants to check the research; do not force
-   it on users who only want the decisions. A user who wants to
-   decide a settled fact or a limit gets it as a decision.
+   model notes the filter fixed from questions under "Fixed", one
+   short line each with its reason. Name what the research could
+   not verify plainly, as limits, not as flaws. Offer the full
+   table with sources in one line for anyone who wants to check
+   the research; do not force it on users who only want the
+   decisions. A user who wants to decide a fixed note or a limit
+   gets it as a decision.
 7. **Module-exists check.** Tell the user "Checking your instance
    for an existing module…". Then, from this skill's directory,
    run `bun scripts/check-module.ts "<Module Name>" <module-slug>
@@ -376,8 +379,8 @@ against `tests/transcript-check.md`.
    confirmed in step 2, exactly that name and slug. Hand over the
    decided scope from the filtered result, adjusted by the
    answers: the chosen features with their entities, lists and
-   platform labels, the shared reference entities, the chosen and
-   settled modeling-choice answers, the model notes, each
+   platform labels, the shared reference entities, the chosen
+   modeling-choice answers, the model notes, each
    entity's bands and the products line, as the filtered result
    holds them. Entities of a
    feature the user did not choose are not built.
