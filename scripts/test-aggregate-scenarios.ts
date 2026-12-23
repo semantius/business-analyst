@@ -357,9 +357,32 @@ const subsetBase = (
 
 const dir = mkdtempSync(join(tmpdir(), "business-analyst-scenarios-"));
 let checks = 0;
+// Every fixture gets an estimate of use for what it models, unless a
+// check sets its own.
+const withUsage = (data: Obj): Obj => {
+  if ("usage" in data) return data;
+  const list = (v: unknown) => (Array.isArray(v) ? (v as Obj[]) : []);
+  const added = ((data.reconciliation as Obj | undefined)?.additions ?? {}) as Obj;
+  const unique = (names: unknown[]) => [...new Map(names.map((n) => [String(n).toLowerCase(), n])).values()];
+  const of = (names: unknown[]) => unique(names).map((name) => ({ name, used: 60, reason: "Fixture." }));
+  const candidates = list(data.modeling_choice_checks).flatMap((c) => list(c.candidates));
+  const byId = [...new Map(candidates.map((c) => [c.id, c])).values()];
+  return {
+    ...data,
+    usage: {
+      features: of([...list(data.memory_features), ...list(added.features)].filter((f) => f.optional !== false).map((f) => f.name)),
+      things: of([...list(data.memory_entities), ...list(added.entities)].map((e) => e.name)),
+      answers: byId.map((c) => ({
+        question: c.id,
+        used: Object.fromEntries(list(c.answers).map((a, i, all) => [a.is, i === 0 ? 100 - 10 * (all.length - 1) : 10])),
+        reason: "Fixture.",
+      })),
+    },
+  };
+};
 const run = (name: string, data: Obj) => {
   const file = join(dir, `${name}.json`);
-  writeFileSync(file, JSON.stringify(data, null, 2));
+  writeFileSync(file, JSON.stringify(withUsage(data), null, 2));
   return spawnSync("bun", ["scripts/aggregate.ts", file, "--report"], {
     encoding: "utf8",
   });
@@ -1103,7 +1126,7 @@ const changedDuty = base(scenarios.saas_domain);
   current_duty: "Keep core records for four years.",
 };
 const changedFile = join(dir, "obligation-changed-result.json");
-writeFileSync(join(dir, "obligation-changed.json"), JSON.stringify(changedDuty));
+writeFileSync(join(dir, "obligation-changed.json"), JSON.stringify(withUsage(changedDuty)));
 const changedRun = spawnSync("bun", ["scripts/aggregate.ts", join(dir, "obligation-changed.json"), "--result", changedFile], { encoding: "utf8" });
 const changedObligation = (JSON.parse(readFileSync(changedFile, "utf8")).obligations as Obj[])[0];
 expect(
@@ -1160,5 +1183,44 @@ expect(
   !JSON.stringify(resultJson).includes("recommended") && !("settled_facts" in resultJson),
   "the result decides nothing.",
 );
+
+// The two percentages: used from the estimate, provided from products.
+const resultWider = (resultJson.features as Obj[]).find((f) => !f.core)!;
+expect(
+  (resultJson.features as Obj[]).find((f) => f.core)!.used === 100 &&
+    resultWider.used === 60 &&
+    typeof resultWider.provided === "number" &&
+    (resultWider.descriptions as Obj[]).length === 1 &&
+    resultCore.used === 60 &&
+    resultLinkAnswers.reduce((s, a) => s + (a.used as number), 0) === 100 &&
+    typeof resultLinkAnswers[0].provided === "number",
+  "features, entities and answers carry used and provided.",
+);
+const usageCase = (change: (u: Obj) => void) => {
+  const data = withUsage(base(scenarios.saas_domain));
+  change(data.usage as Obj);
+  return data;
+};
+const noUsage = usageCase(() => {});
+delete noUsage.usage;
+writeFileSync(join(dir, "no-usage.json"), JSON.stringify(noUsage));
+expect(
+  spawnSync("bun", ["scripts/aggregate.ts", join(dir, "no-usage.json")], { encoding: "utf8" }).stderr.includes('Missing section "usage"'),
+  "a file without usage must fail.",
+);
+expect(
+  run("usage-feature-missing", usageCase((u) => (u.features = []))).stderr.includes('Feature "Wider feature" has no estimate of use'),
+  "every optional feature needs an estimate.",
+);
+expect(
+  run("usage-entity-missing", usageCase((u) => (u.things = (u.things as Obj[]).slice(1)))).stderr.includes('Entity "Core Thing" has no estimate of use'),
+  "every entity needs an estimate.",
+);
+const usageAdded = usageCase((u) => (u.features = []));
+usageAdded.usage_added = { features: [{ name: "Wider feature", used: 40, reason: "Found late." }] };
+expect(run("usage-added", usageAdded).status === 0, "usage_added covers what usage does not.");
+const usageTwice = usageCase(() => {});
+usageTwice.usage_added = { features: [{ name: "Wider feature", used: 40, reason: "Changed." }] };
+expect(run("usage-twice", usageTwice).stderr.includes("already has an estimate"), "usage_added never replaces an estimate.");
 
 console.log(`Scenario aggregate checks passed: ${checks}`);

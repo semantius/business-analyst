@@ -232,7 +232,7 @@ against `tests/transcript-check.md`.
    completeness and variance lines the way section 9 names them,
    one line each when there are any, in plain words. Then products
    with their scenario role, the decision count and the decision
-   topics only, never the questions or their facts: those come
+   topics only, never the questions or their hints: those come
    one at a time in step 8, each with its own context. List the
    model notes the filter fixed from questions under "Fixed", one
    short line each with its reason. Name what the research could
@@ -256,8 +256,8 @@ against `tests/transcript-check.md`.
    `references/filter.md` gives them, unchanged. Which questions
    exist at all, and what each one decides, is defined there, not
    here. The candidate type and materiality stay in the research
-   record; the user hears the topic, facts and plain-words
-   answers, with what each answer changes. The filter's kept
+   record; the user hears the question, the hint and the answer
+   texts. What an answer builds is for the build, never shown. The filter's kept
    questions are the count before any answer. The optional-features
    question is asked first and is not counted or numbered.
    Once it is answered, count the decisions that remain open,
@@ -300,27 +300,23 @@ against `tests/transcript-check.md`.
    message, in order, then wait for the answer before the next.
    Never present all decisions at once and never ask for reply
    codes like 1a 2b; each message carries its own context, because
-   facts shown earlier are lost by the time the question is read.
-   Shape: the topic, the facts behind it (what organizations like
-   the user's need, and which products do what), the options with
-   the recommended one first, and the question last:
+   what was shown earlier is lost by the time the question is read.
+   Shape: the topic, the hint when there is one, the options with
+   the recommended one first, and the question last, yes or no
+   with two options. Nothing in it shows a share, what other
+   organizations do, the research, a product or what an option
+   builds:
 
    ```
-   **Decision 1 of 5: <Entity X> to <Entity Y> link**
+   **Decision 1 of 5: <the topic, in the user's words>**
 
-   <What most organizations like yours do, with its source.>
-   <Product A> and <Product B> link <Entity X> directly to
-   <Entity Y>. <Product C> links through a separate entity that
-   carries its own status and history.
+   <When to pick which, in the user's terms, when that helps.>
 
-   A. Direct link (recommended). <Entity X> links directly to
-   <Entity Y>. No linking entity is added.
+   A. <Yes, in a few words> (recommended)
 
-   B. Through a linking entity. Adds <Entity X Y Link>, which
-   carries its own status and history.
+   B. <No, in a few words>
 
-   Should <Entity X> link directly, or through <Entity X Y Link>?
-   Reply A or B.
+   <The question about the user's practice>? Reply A or B.
    ```
 
    In both shapes the blank lines are required: every option
@@ -328,8 +324,7 @@ against `tests/transcript-check.md`.
    runs the options together into one block nobody can read.
    When a recommended answer holds only unless the request asks
    otherwise, say so in the mark: "(recommended, unless the
-   prompt asks for ...)". When the products are evenly split, the
-   facts say so.
+   prompt asks for ...)".
 
    Optional features are one yes or no decision, asked first,
    all in one message. Each feature names its job and the

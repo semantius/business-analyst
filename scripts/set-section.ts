@@ -20,6 +20,14 @@
 // - with --expansion-pass, the expansion pass of a subset adds
 //   features, entities and checks and records the scope answer;
 //   memory entries already written stay exactly as they were.
+//
+// The estimate of use (usage) is written before the first search
+// section, so no product page moves it. Estimates for what search
+// adds go in usage_added.
+//
+// main names one of memory_entities. It cannot change after search
+// and the aggregate fails on any other text, so it is checked when it
+// is written, with usage and before the first search section.
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
@@ -34,6 +42,7 @@ const MEMORY = [
   "neighboring_domains",
   "memory_entities",
   "modeling_choice_checks",
+  "usage",
   "memory_vendors",
 ];
 const SEARCH = [
@@ -45,6 +54,7 @@ const SEARCH = [
   "reconciliation",
   "optional_verification",
   "ways",
+  "usage_added",
 ];
 
 type Obj = Record<string, unknown>;
@@ -88,6 +98,9 @@ const keepsEntries = (before: unknown, after: unknown, label: string, allowAdd: 
     fail(`${label}: memory gets no new entries after search; add them in reconciliation.`);
 };
 
+if (SEARCH.includes(section) && !("usage" in data))
+  fail(`${section}: write "usage" first; the estimate of use comes before any search.`);
+
 if (searchStarted && MEMORY.includes(section) && section in data) {
   const before = data[section];
   if (section === "modeling_choice_checks") {
@@ -115,6 +128,61 @@ if (searchStarted && MEMORY.includes(section) && section in data) {
   } else if (!(expansionPass && section === "scenario") && !same(before, value)) {
     fail(`${section} was written before search and cannot change.`);
   }
+}
+
+// The same comparison of names as the aggregate.
+const nameKey = (v: unknown) => String(v ?? "").trim().toLowerCase().replace(/[\s_-]+/g, " ").replace(/s$/, "");
+const checkMain = (main: unknown) => {
+  const names = (Array.isArray(data.memory_entities) ? data.memory_entities : []).filter(isObj).map((e) => String(e.name));
+  if (typeof main !== "string" || !main.trim() || !names.some((n) => nameKey(n) === nameKey(main)))
+    fail(`main must be the name of one entity in memory_entities, not ${JSON.stringify(main)}. Listed: ${names.join(", ")}`);
+};
+if (section === "main" && "memory_entities" in data) checkMain(value);
+if ("main" in data && (section === "usage" || (SEARCH.includes(section) && !searchStarted))) checkMain(data.main);
+
+// usage cannot change after search, so it is checked when written:
+// its shape, and one estimate for every optional feature, every
+// entity with fields of its own and every question of memory.
+if (section === "usage" || section === "usage_added") {
+  const problems: string[] = [];
+  const usage = isObj(value) ? value : fail(`${section} must be an object with "features", "things" and "answers"`);
+  const items = (v: unknown): Obj[] => (Array.isArray(v) ? v.filter(isObj) : []);
+  const low = (v: unknown) => String(v ?? "").trim().toLowerCase();
+  const step = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 100 && v % 10 === 0;
+  const reasoned = (e: Obj) => typeof e.reason === "string" && e.reason.trim() !== "";
+  for (const part of Object.keys(usage))
+    if (!["features", "things", "answers"].includes(part)) problems.push(`unknown part "${part}"`);
+  for (const part of ["features", "things"])
+    for (const e of items(usage[part]))
+      if (!low(e.name) || !step(e.used) || !reasoned(e))
+        problems.push(`${part} "${e.name}" needs "name", "used" as 0 to 100 in steps of 10, and "reason"`);
+  const candidates = items(data.modeling_choice_checks).flatMap((c) => items(c.candidates));
+  for (const e of items(usage.answers)) {
+    const candidate = candidates.find((c) => c.id === e.question);
+    if (!candidate) {
+      problems.push(`answers: "${e.question}" is not a modeling-choice candidate`);
+      continue;
+    }
+    const is = items(candidate.answers).map((a) => String(a.is));
+    const used = isObj(e.used) ? e.used : {};
+    const sum = is.reduce((s, k) => s + (typeof used[k] === "number" ? (used[k] as number) : 0), 0);
+    if (!is.every((k) => step(used[k])) || Object.keys(used).length !== is.length || sum !== 100 || !reasoned(e))
+      problems.push(`answers "${e.question}" needs "reason" and "used" with ${is.join(", ")} in steps of 10, together 100`);
+  }
+  if (section === "usage") {
+    const has = (part: string, field: string) => new Set(items(usage[part]).map((e) => low(e[field])));
+    const [features, things, answers] = [has("features", "name"), has("things", "name"), has("answers", "question")];
+    const conditional = new Set(
+      candidates.flatMap((c) => items(c.answers).flatMap((a) => (Array.isArray(a.conditional_entities) ? a.conditional_entities : []).map(low))),
+    );
+    for (const f of items(data.memory_features))
+      if (f.optional === true && !features.has(low(f.name))) problems.push(`feature "${f.name}" has no estimate`);
+    for (const e of items(data.memory_entities))
+      if (e.fields === "own_fields" && !conditional.has(low(e.name)) && !things.has(low(e.name)))
+        problems.push(`entity "${e.name}" has no estimate`);
+    for (const c of candidates) if (!answers.has(low(c.id))) problems.push(`question "${c.id}" has no estimate`);
+  }
+  if (problems.length) fail(`${section}: ${problems.length} problem(s):\n- ${problems.join("\n- ")}`);
 }
 
 data[section] = value;

@@ -174,7 +174,9 @@ Path order:
    checks: for every feature, one check for each of the four
    choice types, candidate found or explicitly none with a
    reason. Neighboring domains get boundary and handoff, no
-   entities and no modeling-choice check.
+   entities and no modeling-choice check. Then `usage`: of 100
+   organizations of the segment, how many would use each
+   optional feature, entity and answer.
 2. Verify the vendors and the obligations with search.
 3. For each vendor, build its entities. One vendor at a time,
    isolated: that vendor's pages only.
@@ -192,7 +194,8 @@ Path order:
    and a candidate involving an added entity is added to
    `modeling_choice_checks` with origin `reconciliation`,
    before vendor answers. Memory candidates are never edited
-   to hide a miss.
+   to hide a miss. Everything added gets its estimate of use in
+   `usage_added`.
 6. Verify the packaging claims with search, per feature and
    neighboring domain in the final model, added ones included.
    Vendor research compares product boundaries and entities
@@ -771,6 +774,47 @@ it conditional in another answer, or switching an entity in
 another feature on or off. A research file without
 `modeling_choice_checks` fails with the missing section named.
 
+**`usage`**: after the modeling-choice checks and before
+`memory_vendors` and any search. One question for every item: of
+100 organizations of the `segment`, how many would use this in
+this system? The segment is the one recorded above, whatever its
+size and country: never assume the default when the request or
+the intake named another. Estimate from how such organizations
+work, never from what products offer: a feature every product
+has can still be used by few. Round to 10 and give a one-line
+reason. Use the whole range; not everything a system can have is
+used by most.
+
+- `features`: every optional feature, each with `name`, `used`
+  and `reason`. The core feature gets none.
+- `things`: every entity with fields of its own, each with
+  `name`, `used` and `reason`. In an optional feature the 100
+  are organizations that use the feature. An entity that only an
+  answer creates gets none; its answer has the estimate.
+- `answers`: every modeling-choice candidate, each with
+  `question` (the candidate's `id`), `used` with a number for
+  each answer, together 100, and `reason`. The 100 are
+  organizations that use the candidate's feature.
+
+```json
+{
+  "features": [
+    { "name": "Feature A", "used": 60, "reason": "Teams with several sites need it; one-site teams do not." }
+  ],
+  "things": [
+    { "name": "Entity X", "used": 90, "reason": "Every such team keeps it." }
+  ],
+  "answers": [
+    { "question": "x-y-link", "used": { "direct": 70, "through": 30 }, "reason": "Few need dates on the link." }
+  ]
+}
+```
+
+The section cannot change once a search section exists, so
+`set-section.ts` checks it when it is written and names what is
+missing. What search adds later gets the same estimate, by the
+same question, in `usage_added`, with the same three parts.
+
 **`memory_vendors`** follows the scenario. For `saas_domain`,
 five to six leading products for the domain, for the
 `segment`: the products organizations of its size buy and set
@@ -783,13 +827,19 @@ groups without entering the narrow feature model. For `jtbd`, only adjacent prod
 categories named in `scenario.jtbd.adjacent_evidence` may enter
 here, and the list may be empty when process guides are the
 evidence. Products the user names to model on are always in the
-set unless the scenario labels them adjacent. Names only, from
-memory.
+set unless the scenario labels them adjacent. Each entry is an
+object with `name` and nothing else, such as
+`[{ "name": "Product A" }, { "name": "Product B" }]`, from
+memory. Plain strings fail the aggregate, and the section cannot
+change once a search section exists.
 
 Also write `request`: the request text, and `named`, the
 features, neighboring domains and things it names, in the
 order it names them. And
-`main`: the one thing the user's goal turns on.
+`main`: the one thing the user's goal turns on, as the exact
+`name` of one entry in `memory_entities`, such as
+`"Entity X"`. It is a name, never a sentence about the goal;
+`set-section.ts` refuses anything else.
 
 ## 2. Verify the vendors
 
@@ -1104,6 +1154,9 @@ claims and the variance, for whoever checks a run.
 
 The checks and the fixed rules:
 
+- Usage: every optional feature, every entity that no answer
+  creates and every question has one estimate, in `usage` or
+  `usage_added`.
 - Scenario, segment and obligations: a missing `scenario`,
   `segment` or `modeling_choice_checks` section is an error
   naming it; no obligations need `obligations_reason`; every
@@ -1154,19 +1207,21 @@ one run and for a merge of runs:
   country), and `products`, each with `runs`.
 - `features`: each with `name`, `core`, `job`, `leave_out`,
   `defining_entities`, `subset_scope`, `expansion_group`,
-  `request_named`, `runs`, `memory`, `products`, and the names
+  `request_named`, `descriptions`, `used`, `used_each`,
+  `provided`, `runs`, `memory`, `products`, and the names
   of its `entities`, `lists` and `platform_labels`.
 - `entities`, `lists` and `platform_labels`: each with `name`,
   `feature`, the bands, the shared-reference fields,
-  `request_named`, `runs`, and `memory` and `products` each
-  split into `entity` and `list`.
+  `request_named`, `used`, `used_each`, `provided`, `runs`,
+  and `memory` and `products` each split into `entity` and
+  `list`.
 - `neighboring_domains`: each with `job`, `boundary`,
   `handoff`, `runs` and `memory`.
 - `questions`: each with `id`, `topic`, `type`, `feature`,
   `entities`, `materiality`, `runs`, `products_without_shape`
   and `answers`; each answer with `is`, `label`, `changes`,
-  `entities`, `relationships`, `conditional_entities`, `runs`,
-  `memory` and `products`.
+  `entities`, `relationships`, `conditional_entities`, `used`,
+  `used_each`, `provided`, `runs`, `memory` and `products`.
 - `obligations`: each with `name`, `duty` (the current duty when
   changed), `country`, `applies_to`, `records`, `status`, `url`,
   `effective` and `runs`.
@@ -1179,6 +1234,24 @@ one run and for a merge of runs:
   packaging contradicting a feature or neighboring domain,
   products dropped at verification, and closure contradictions,
   each with `runs`.
+
+Two percentages, kept apart because they answer different
+questions:
+
+- `used`: of 100 organizations of the segment, how many would use
+  it, from `usage` and `usage_added`; 100 for the core feature,
+  and null where no estimate is asked for. The filter decides
+  from it.
+- `provided`: the percentage of the checked products that have it;
+  for an answer, of the products that answered; null when none
+  was checked. It is evidence that the thing exists, never a
+  reason to build it.
+
+In a merge both are the mean over the runs that have the item,
+and `used_each` lists each run's estimate. `descriptions` holds
+every run's `job` for a feature, with the name that run used and
+whether it was that run's `core`, so one run's wording never
+stands for all.
 
 `runs` counts the runs that found an item: 1 in a single run.
 `memory` and `products` say where it came from:

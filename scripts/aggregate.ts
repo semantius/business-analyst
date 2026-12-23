@@ -64,6 +64,12 @@
 //                         final feature and each of the four
 //                         modeling-choice types, candidate found
 //                         or explicitly none with a reason
+//   usage                 the estimate of use, before any search: of
+//                         100 organizations of the segment, how
+//                         many use each optional feature, entity
+//                         and answer
+//   usage_added           the same estimate for what was added after
+//                         search
 //   memory_vendors        vendors from model memory, before search
 //   vendor_verification   search check: each vendor still exists?
 //   vendor_entities       one entry per vendor, from that vendor's
@@ -376,6 +382,7 @@ for (const section of [
   "memory_features",
   "neighboring_domains",
   "memory_entities",
+  "usage",
   "memory_vendors",
   "vendor_verification",
   "vendor_entities",
@@ -5402,6 +5409,69 @@ const completeness = {
     .map((c) => c.neighboring_domain),
 };
 
+// Usage: of 100 organizations of the segment, how many use it. The
+// estimate is written before any search, so no product page moves
+// it; usage_added holds the same for what was added after search,
+// and never repeats or replaces an estimate written before.
+const usageFeatures = new Map<string, number>();
+const usageThings = new Map<string, number>();
+const usageAnswers = new Map<string, Record<string, number>>();
+const isUsage = (v: unknown): v is number =>
+  typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 100 && v % 10 === 0;
+for (const section of ["usage", "usage_added"]) {
+  if (!(section in data)) continue;
+  const usage = data[section];
+  if (!isObj(usage)) {
+    err(`"${section}" must be an object with "features", "things" and "answers".`);
+    continue;
+  }
+  const entries = (part: string): Obj[] => {
+    const v = usage[part] ?? [];
+    if (Array.isArray(v) && v.every(isObj)) return v as Obj[];
+    err(`${section} ${part} must be an array of objects.`);
+    return [];
+  };
+  for (const [part, into] of [["features", usageFeatures], ["things", usageThings]] as const)
+    for (const [i, entry] of entries(part).entries()) {
+      const at = `${section} ${part} entry ${i + 1}`;
+      const name = str(entry, "name", at);
+      str(entry, "reason", at);
+      if (!isUsage(entry.used)) err(`${at}: "used" must be 0 to 100 in steps of 10.`);
+      else if (into.has(key(name))) err(`${at}: "${name}" already has an estimate.`);
+      else into.set(key(name), entry.used);
+    }
+  for (const [i, entry] of entries("answers").entries()) {
+    const at = `${section} answers entry ${i + 1}`;
+    const id = str(entry, "question", at);
+    str(entry, "reason", at);
+    const q = modelingChoiceCandidates.find((c) => c.id === id);
+    if (!q) {
+      err(`${at}: "${id}" is not a modeling-choice candidate.`);
+      continue;
+    }
+    if (usageAnswers.has(id)) err(`${at}: "${id}" already has an estimate.`);
+    const used = isObj(entry.used) ? entry.used : {};
+    const values = q.answers.map((a) => used[a.is]);
+    if (Object.keys(used).length !== q.answers.length || !values.every(isUsage))
+      err(`${at}: "used" needs ${q.answers.map((a) => a.is).join(", ")}, each 0 to 100 in steps of 10.`);
+    else if ((values as number[]).reduce((a, b) => a + b, 0) !== 100)
+      err(`${at}: the answers of "${id}" must add up to 100.`);
+    else usageAnswers.set(id, used as Record<string, number>);
+  }
+}
+const answerCreatedKeys = new Set(
+  modelingChoiceCandidates.flatMap((c) => c.answers.flatMap((a) => a.conditionalEntities.map((n) => key(n)))),
+);
+const missingUsage = (what: string) =>
+  err(`${what} has no estimate of use. Add it to "usage_added", or to "usage" before any search.`);
+for (const f of featureInfos)
+  if (f.optional && !usageFeatures.has(key(f.name))) missingUsage(`Feature "${f.name}"`);
+for (const t of classified)
+  if (t.inModel && t.sortedAs === "entity" && !answerCreatedKeys.has(key(t.name)) && !usageThings.has(key(t.name)))
+    missingUsage(`Entity "${t.name}"`);
+for (const c of modelingChoiceCandidates)
+  if (!usageAnswers.has(c.id)) missingUsage(`Question "${c.id}"`);
+
 if (errors.length > 0)
   fail(`${errors.length} error(s):\n- ${errors.join("\n- ")}`);
 
@@ -5648,7 +5718,9 @@ const report = {
 
 // The run's result (references/research-process.md, section 7):
 // one fixed structure, the same for one run and for a merge of
-// runs. runs counts the runs that found an item. memory and
+// runs. used and provided are the two percentages of an item: used
+// is the estimate of use, provided the share of the checked
+// products that have it. runs counts the runs that found an item. memory and
 // products say where it came from: memory is 1 when this run's
 // memory had it, products names the verified products that keep it,
 // each with the runs that found it there (1 in a single run). The
@@ -5670,6 +5742,9 @@ const thingResult = (t: Classified) => {
     owner_domain: t.ownerDomain,
     also_used_by: t.alsoUsedBy,
     request_named: t.requestNamed,
+    used: usageThings.get(key(t.name)) ?? null,
+    used_each: [usageThings.get(key(t.name)) ?? null],
+    provided: percent(t.present.size, vendors.length),
     runs: 1,
     memory: {
       entity: memoryKind(t) === "entity" ? 1 : 0,
@@ -5689,6 +5764,8 @@ const inModelSorted = (kind: string) =>
     .sort(byName)
     .map(thingResult);
 const withRuns = (name: string) => ({ name, runs: 1 });
+const percent = (part: number, whole: number) =>
+  whole === 0 ? null : Math.round((part / whole) * 100);
 // A feature's products keep at least one of its defining entities.
 const featureProducts = (f: FeatureInfo) =>
   productNames(
@@ -5713,6 +5790,10 @@ const result = {
       subset_scope: f.subsetScope ?? null,
       expansion_group: f.expansionGroup ?? null,
       request_named: f.namedDirectly,
+      descriptions: [{ name: f.name, core: !f.optional, job: f.job, runs: 1 }],
+      used: f.optional ? usageFeatures.get(key(f.name)) ?? null : 100,
+      used_each: [f.optional ? usageFeatures.get(key(f.name)) ?? null : 100],
+      provided: percent(featureProducts(f).length, vendors.length),
       runs: 1,
       memory: f.origin === "memory" ? 1 : 0,
       products: featureProducts(f),
@@ -5747,6 +5828,9 @@ const result = {
       entities: a.entities,
       relationships: a.relationships,
       conditional_entities: a.conditionalEntities,
+      used: usageAnswers.get(q.candidate.id)?.[a.is] ?? null,
+      used_each: [usageAnswers.get(q.candidate.id)?.[a.is] ?? null],
+      provided: percent(q.votes.get(a.is)!.length, q.checked),
       runs: 1,
       memory: q.candidate.origin === "memory" && i === 0 ? 1 : 0,
       products: productNames(q.votes.get(a.is)!),
