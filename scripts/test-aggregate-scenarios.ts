@@ -198,18 +198,6 @@ const base = (scenario: Obj): Obj => ({
 });
 
 const scenarios: Record<string, Obj> = {
-  cross_domain: {
-    primary: "cross_domain",
-    secondary_flags: ["saas_domain"],
-    request_scope: "end_to_end_process",
-    known_category: {
-      name: null,
-      match: "multiple",
-      categories: ["Category A", "Category B"],
-    },
-    crosses_categories: true,
-    evidence: ["The process crosses Category A and Category B."],
-  },
   saas_domain: {
     primary: "saas_domain",
     secondary_flags: [],
@@ -223,37 +211,14 @@ const scenarios: Record<string, Obj> = {
     crosses_categories: false,
     evidence: ["The request asks for the full known domain."],
   },
-  jtbd: {
-    primary: "jtbd",
-    secondary_flags: ["cross_domain"],
+  no_domain: {
+    primary: "no_domain",
+    secondary_flags: ["subset_of_saas_domain"],
     request_scope: "outcome",
     known_category: { name: null, match: "none", categories: [] },
-    crosses_categories: true,
+    crosses_categories: false,
     evidence: ["No known domain owns the outcome."],
-    jtbd: {
-      outcome: "Close every obligation",
-      obligations: ["Notify affected people", "Prove closure"],
-      closure_condition: "Nothing remains open.",
-      adjacent_evidence: [
-        {
-          name: "Product A",
-          kind: "adjacent_product",
-          covers: "Notification piece",
-          url: "https://example.com/a",
-        },
-        {
-          name: "Product B",
-          kind: "adjacent_category",
-          covers: "Closure proof piece",
-          url: "https://example.com/b",
-        },
-        {
-          name: "Closure guide",
-          kind: "process_guide",
-          covers: "End-to-end checklist",
-        },
-      ],
-    },
+    no_domain: { answer: "Record each open duty; it is finished when none is open." },
   },
 };
 
@@ -263,7 +228,7 @@ const subset = (
   selectedExpansionGroups: string[] = [],
 ): Obj => ({
   primary: "subset_of_saas_domain",
-  secondary_flags: ["jtbd"],
+  secondary_flags: ["no_domain"],
   request_scope: "narrow_job",
   known_category: {
     name: "Known Domain",
@@ -286,6 +251,9 @@ const subset = (
     selected_expansion_groups: selectedExpansionGroups,
   },
 });
+
+// Work with no known domain has no vendors and nothing they show.
+const withoutVendors = (data: Obj): Obj => ({ ...data, memory_vendors: [], vendor_verification: [], vendor_entities: [] });
 
 const subsetBase = (
   scopeAnswer: string,
@@ -363,7 +331,7 @@ const expect = (condition: boolean, message: string) => {
 };
 
 for (const [name, scenario] of Object.entries(scenarios)) {
-  const result = run(name, base(scenario));
+  const result = run(name, name === "no_domain" ? withoutVendors(base(scenario)) : base(scenario));
   expect(result.status === 0, `${name} failed: ${result.stderr}`);
   const parsed = JSON.parse(result.stdout) as Obj;
   expect(
@@ -552,19 +520,72 @@ expect(
   "the missing scenario error must name the section.",
 );
 
-const unlabeled = base(scenarios.jtbd);
-(unlabeled.memory_vendors as Obj[]).push({ name: "Product C" });
-(unlabeled.vendor_verification as Obj[]).push({
-  name: "Product C",
-  exists: true,
-  url: "https://example.com/c",
-});
-const unlabeledResult = run("jtbd-unlabeled-vendor", unlabeled);
-expect(unlabeledResult.status !== 0, "unlabeled JTBD vendor must fail.");
+// Work with no known domain: no vendors, the user's answer or a
+// labeled assumption, a vendor role of its own, and a result that
+// does not list the whole model as unconfirmed.
+const noDomain = (name: string, value: unknown) =>
+  run(name, withoutVendors(base({ ...scenarios.no_domain, no_domain: value })));
+const noDomainAssumed = noDomain("no-domain-assumed", { assumption: "Each duty has an owner and a date." });
+expect(noDomainAssumed.status === 0, `a labeled assumption is enough: ${noDomainAssumed.stderr}`);
+const noDomainReport = JSON.parse(noDomainAssumed.stdout) as Obj;
+expect(noDomainReport.vendor_role === "no_products", "no_domain has its own vendor role.");
 expect(
-  unlabeledResult.stderr.includes("no forced leading-product set"),
-  "unlabeled JTBD vendor error must name the rule.",
+  ((noDomainReport.scenario as Obj).no_domain as Obj).assumption === "Each duty has an owner and a date.",
+  "the assumption is kept with its label.",
 );
+for (const [name, value] of [["missing", undefined], ["empty", {}]] as const)
+  expect(
+    noDomain(`no-domain-${name}`, value).stderr.includes('or a labeled "assumption"'),
+    "no_domain without an answer or an assumption must fail.",
+  );
+const noDomainVendors = run("no-domain-vendors", base(scenarios.no_domain));
+expect(
+  noDomainVendors.status !== 0 && noDomainVendors.stderr.includes('"memory_vendors" must be empty for "no_domain"'),
+  "no_domain with vendors must fail.",
+);
+const noDomainFile = join(dir, "no-domain-result.json");
+spawnSync("bun", ["scripts/aggregate.ts", join(dir, "no_domain.json"), "--result", noDomainFile], { encoding: "utf8" });
+const noDomainResult = JSON.parse(readFileSync(noDomainFile, "utf8")) as Obj;
+expect(
+  noDomainResult.scenario === "no_domain" &&
+    (noDomainResult.products as Obj[]).length === 0 &&
+    (noDomainResult.features as Obj[]).length === 2 &&
+    (noDomainResult.completeness as Obj).complete === true &&
+    ((noDomainResult.completeness as Obj).packaging_unchecked as string[]).length === 0 &&
+    ((noDomainResult.variance as Obj).memory_only as Obj[]).length === 0,
+  "a run without vendors is complete and does not list its model as unconfirmed.",
+);
+expect(
+  run("answer-elsewhere", base({ ...scenarios.saas_domain, no_domain: { answer: "x" } })).stderr.includes("belongs only to primary scenario"),
+  "the no_domain answer belongs only to no_domain.",
+);
+for (const removed of ["cross_domain", "jtbd"])
+  expect(
+    run(`removed-${removed}`, base({ ...scenarios.saas_domain, primary: removed })).stderr.includes(
+      '"primary" must be one of saas_domain, no_domain, subset_of_saas_domain',
+    ),
+    `${removed} is no scenario.`,
+  );
+
+// A part of the job no domain covers is a feature of the run that no
+// vendor has, in a domain run and in a subset, and needs no packaging
+// check. For other scenarios it is listed as unconfirmed.
+for (const [name, data] of [
+  ["uncovered-in-domain", base(scenarios.saas_domain)],
+  ["uncovered-in-subset", subsetBase("narrow_only", "not_needed", { narrowOptional: true })],
+] as const) {
+  for (const vendor of data.vendor_entities as Obj[]) vendor.objects = (vendor.objects as Obj[]).slice(0, 1);
+  const uncovered = run(name, data);
+  expect(uncovered.status === 0, `${name} failed: ${uncovered.stderr}`);
+  const file = join(dir, `${name}-result.json`);
+  spawnSync("bun", ["scripts/aggregate.ts", join(dir, `${name}.json`), "--result", file], { encoding: "utf8" });
+  const uncoveredResult = JSON.parse(readFileSync(file, "utf8")) as Obj;
+  expect(
+    (uncoveredResult.features as Obj[]).some((f) => f.name === "Wider feature" && f.provided === 0) &&
+      ((uncoveredResult.variance as Obj).memory_only as Obj[]).map((x) => x.name).join() === "Wider Thing",
+    `${name}: the part is in the model and no product has it.`,
+  );
+}
 
 // There are no modeling questions: every entity is in a feature, and
 // the sections and fields they had are refused.

@@ -253,6 +253,17 @@ try {
     status("Records", "core")(f, r);
     status("Reviews", "common")(f, r);
   }, (o) => statusOf(o, "Records") === "core", is("Records"));
+  // In a result combined from two domains each has its own two lists:
+  // the first has F1 to F9, the second F10 to F18, so nothing is cut.
+  const twoDomains: Change = (f, r) => {
+    eighteen("also_available")(f, r);
+    r.features.forEach((x: Obj, i: number) => (x.domain = i < 11 ? "Recruiting" : "Payroll"));
+    for (const n of [10, 11, 12, 13, 14, 15]) status(`F${n}`, "common")(f, r);
+    status("F17", "also_available")(f, r);
+  };
+  passes("two-domains", twoDomains, (o) => o.entities.includes("E18"));
+  fails("two-domains-one-list", '"F10" with a score of 56 is common', (f, r) => { twoDomains(f, r); status("F10", "also_available")(f, r); });
+  fails("two-domains-ninth", '"F9" with a score of 58 is also_available', (f, r) => { twoDomains(f, r); status("F9", "common")(f, r); });
   // A named entity is always built: a core feature holds it, or the
   // highest-scoring one that does becomes core.
   passes("named-entity-in-core", () => {}, (o) => statusOf(o, "Plans") === "common" && o.named[0].is === "Record Note", is("Record Note"));

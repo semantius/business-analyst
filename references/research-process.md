@@ -37,15 +37,10 @@ Secondary flags record overlap.
   names the system itself, or it names the domain's main
   process from its start to its end. Leading
   products are strong evidence for the features.
-- `cross_domain`: the request covers substantial parts of
-  two or more known domains, and no one domain covers the
-  whole request. Name every covered domain in the record.
-  The process defines the domain. Products are comparison
-  evidence.
-- `jtbd`: a job to be done with no known domain. Adjacent
-  products, adjacent categories and process guides supply
-  pieces only. Do not invent five leading products or force
-  the job into the nearest category.
+- `no_domain`: no known domain covers any of the work. There
+  are no vendors: the model comes from the user's answer or a
+  labeled assumption. Do not force the work into the nearest
+  category.
 
 Default: a request that does not name the full system starts
 narrow. Record `scenario.request_names_system` as true only
@@ -151,7 +146,7 @@ Path order:
 
 1. Scenario classified first, then the segment, then inputs and
    process recorded, then domain model from memory, and vendors
-   or adjacent evidence from memory. Before search. Write
+   from memory. Before search. Write
    `scenario`, then `segment`, then `inputs`:
    every name that entered the process, with its source, such
    as `request` or `user_named_product`. A named input stays an
@@ -218,22 +213,21 @@ never rewrites these.
 **`scenario`** first, before inputs, process, features or
 vendors. Record:
 
-- `primary`: `cross_domain`, `saas_domain`, `jtbd` or
+- `primary`: `saas_domain`, `no_domain` or
   `subset_of_saas_domain`.
 - `secondary_flags`: other scenarios that overlap, never the
   primary again.
-- `request_scope`: `end_to_end_process`, `full_domain`,
-  `outcome` or `narrow_job`.
-- `known_category`: `name`, `match` as `multiple`, `exact`,
+- `request_scope`: `full_domain`, `outcome` or `narrow_job`.
+- `known_category`: `name`, `match` as `exact`,
   `none` or `subset`, and `categories` crossed or compared.
 - `crosses_categories`: true only when the user's process crosses
   known product categories.
 - `evidence`: plain facts from the request wording and scope
   that support the classification.
 
-Consistency is enforced. Cross-domain needs crossed categories.
+Consistency is enforced.
 SaaS domain needs an exact known category and full-domain scope.
-Job to be done needs no known category and outcome scope. Subset
+`no_domain` needs no known category and outcome scope. Subset
 needs a narrow job and the wider known category.
 
 For `subset_of_saas_domain`, also write `subset` with
@@ -266,15 +260,14 @@ selected groups as features and entities. Aggregate rejects
 expansion features before that pass is complete and never
 presents an unmodeled group as a modeled feature.
 
-For `jtbd`, also write `jtbd` with `outcome`, `obligations`,
-`closure_condition`, and `adjacent_evidence`. Each adjacent
-evidence entry has `name`, `kind` as `adjacent_product`,
-`adjacent_category` or `process_guide`, `covers` saying which
-piece it informs, and `url` when checked. Adjacent evidence
-informs pieces of the job; no adjacent category owns the whole
-job. Completeness names the outcome, actors, records, handoffs,
-obligations and closure condition. Do not invent five leading
-products.
+For `no_domain`, also write `no_domain` with the user's
+`answer`, or an `assumption` when there is none: what must be
+recorded and, if the work ends, what shows it is finished. One
+of the two is required. `memory_vendors`, `vendor_verification`,
+`vendor_entities` and `optional_verification` are empty lists: no
+product and no packaging is searched. The obligations are
+checked as always. The result does not list the model as
+unconfirmed, because there is no product to confirm it.
 
 A research file without `scenario` fails: the aggregate names
 the missing section and the required classification.
@@ -641,14 +634,11 @@ five to six leading products for the domain, for the
 `segment`: the products organizations of its size buy and set
 up without an implementation partner, which for the default
 segment are the leaders of the mid-market. For
-`cross_domain`, products from the crossed categories are
-comparison evidence. For `subset_of_saas_domain`, wider-domain
+`subset_of_saas_domain`, wider-domain
 products show what the full domain covers and name expansion
-groups without entering the narrow feature model. For `jtbd`, only adjacent products or adjacent
-categories named in `scenario.jtbd.adjacent_evidence` may enter
-here, and the list may be empty when process guides are the
-evidence. Products the user names to model on are always in the
-set unless the scenario labels them adjacent. Each entry is an
+groups without entering the narrow feature model. For `no_domain`,
+the list is empty. Products the user names to model on are always in the
+set unless the scenario is `no_domain`. Each entry is an
 object with `name` and nothing else, such as
 `[{ "name": "Product A" }, { "name": "Product B" }]`, from
 memory. Plain strings fail the aggregate, and the section cannot
@@ -1039,7 +1029,7 @@ build, which checks names against the instance.
 
 - Closure is zero unclassified, or the draft is not ready.
   Read the scenario first: primary, evidence, vendor role, subset
-  answer or job-to-be-done adjacent evidence. Then read the
+  answer or `no_domain` answer or assumption. Then read the
   process record. A typical process is labeled
   an assumption, never a user fact. Read every neighboring
   internal and rejected classification against its process

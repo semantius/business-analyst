@@ -35,6 +35,9 @@ build and offer from it.
     is not among them.
   - `cut`: the rest. Never offered.
 
+  In a result combined from several domains each feature has a
+  `domain`, and each domain has these two lists of its own.
+
   When the eighth and the ninth of a list have the same score, a merge
   has let its scorers compare the features with that score directly, and
   `tie_order` in the result says which are used more: the first of
@@ -147,10 +150,9 @@ result, with the features each entity is built with.
   instance has. Lists are named as lists with
   their bands.
 - Products by scenario role: verified vendors with their role.
-  Five leading products is fine for a SaaS domain. Cross-domain
-  products are comparison evidence, subset products show the
-  wider domain, and job-to-be-done evidence stays labeled
-  adjacent. Trademark names are nominative only: similar or
+  Five leading products is fine for a SaaS domain. Subset
+  products show the wider domain, and work with no known domain
+  has no products. Trademark names are nominative only: similar or
   adjacent, never followed, copied or endorsed, no logos, and
   never in marketing bait copy.
 - Model notes: facts the build applies, nothing else. A note

@@ -2,7 +2,7 @@
 
 Free line-of-business (LOB) system skill: give it to Meta Muse, Grok Bot or Claude Code and your agent classifies the request, researches the right product evidence, asks you which features to include, and builds your system for you.
 
-Need a system for your department? Your agent does the business analyst work first. It separates a process that crosses SaaS domains, a known SaaS domain, a job with no known domain, and a narrow job inside a wider domain. Then it checks leading, comparison, wider-domain or adjacent products from their official pages, separates what most organizations use from what only some do, and asks you which of those features to include. Then it builds the system as a module on [Semantius](https://www.semantius.com), the agent-first operational data platform (free tier, or self-host it and keep your data). No per-seat license, no vendor lock-in: the records, rules and permissions are yours.
+Need a system for your department? Your agent does the business analyst work first. It finds the business domains your request covers: one, several, only a part of one, or none. Then it checks the leading products of each domain from their official pages, asks you about work no known domain covers, combines the results into one system, separates what most organizations use from what only some do, and asks you which of those features to include. Then it builds the system as a module on [Semantius](https://www.semantius.com), the agent-first operational data platform (free tier, or self-host it and keep your data). No per-seat license, no vendor lock-in: the records, rules and permissions are yours.
 
 ## What you get
 

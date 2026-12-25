@@ -3,9 +3,9 @@ name: business-analyst
 description: >-
   Build a free line-of-business (LOB) system module on Semantius for any
   domain. Use for requests to build a business application, internal
-  tool or department system, in any wording. Classifies cross-domain,
-  SaaS-domain, job-to-be-done and subset requests, researches the
-  right product evidence, asks which features to include, then builds
+  tool or department system, in any wording. Finds the business
+  domains a request covers, researches the leading products of each
+  one, asks which features to include, then builds
   the agent-first system of record: entities, relationships, roles,
   permissions, rules and business logic, from a data model driven by
   metadata.
@@ -18,10 +18,10 @@ dependencies:
 Build my line-of-business system as a module on the
 [Semantius](https://www.semantius.com) operational data platform.
 This skill does the work a business analyst does before a system is
-bought: classify whether the request crosses SaaS domains, mirrors
-a known SaaS domain, names a job with no known domain, or names a
-narrow subset of a wider domain. Then find out what the right
-products or adjacent evidence show, separate what most
+bought: classify whether the request covers several SaaS domains,
+mirrors a known SaaS domain, names a job with no known domain, or
+names a narrow subset of a wider domain. Then find out what the
+right products show, separate what most
 organizations use from what only some do, ask the user only which
 of the optional features to include, then build.
 Whether the module already exists on your
@@ -35,7 +35,7 @@ surprise at a time: a Semantius instance, the use-semantius skill,
 the Semantius CLI, and Bun. npx skills is optional: it keeps both
 skills updated and counted. This list is for you, not the user: do
 not recite it.
-Research takes time: products or adjacent evidence checked from
+Research takes time: products checked from
 official pages takes minutes, not seconds. Say so once, right
 before research starts.
 
@@ -93,12 +93,13 @@ against `tests/transcript-check.md`.
    label each question on its own line, Scope, Products, or
    Ownership, so the user can answer by label. Never run two
    questions together unlabeled:
-   - **Scenario first.** Classify one primary scenario before
-     products: `cross_domain` when the user's process crosses
-     known SaaS categories, `saas_domain` when the request asks
-     for a known domain, `jtbd` when the outcome has no known
-     domain, or `subset_of_saas_domain` when a narrow job sits
-     inside a wider known domain. Record secondary flags and
+   - **Scenario first.** Unless the request names one system and
+     nothing beyond it, first find its domains with
+     `references/jobs.md`. Classify one primary scenario for each
+     domain before products: `saas_domain` when the request asks
+     for a known domain, or `subset_of_saas_domain` when a narrow
+     job sits inside a wider known domain. When no known domain
+     covers any of the work, it is `no_domain`. Record secondary flags and
      evidence in research. For a subset, do not assume the
      requester knows the category. Explain the job and the
      whole system in plain work terms, then ask: just this job,
@@ -145,12 +146,11 @@ against `tests/transcript-check.md`.
      never `AskUserQuestion`.
    - **Products.** Ask whether to model it on a product the user
      knows, with two or three examples, unless the request names
-     one or the scenario is a job to be done with no known domain.
+     one or no known domain covers the work.
      Named products join the research set in step 4 with their
      scenario role. No product named means this skill picks leading
-     products for a SaaS domain, comparison products for a
-     cross-domain process, wider-domain products for a subset, or
-     adjacent evidence for a job to be done.
+     products for a SaaS domain, or wider-domain products for a
+     subset.
 
    Shape, with the blank lines, when only the products are open:
 
@@ -207,7 +207,10 @@ against `tests/transcript-check.md`.
    and counts as lost work. The overview in step 6 is built from
    the research file only. Read `references/research-process.md`
    in this skill's directory and follow it in full. Every research
-   rule lives there, in one place, and is not repeated here. What
+   rule lives there, in one place, and is not repeated here. Unless
+   the request names one system and nothing beyond it,
+   `references/jobs.md` says which runs there are, in which order
+   the work goes, and how two or more results are combined. What
    the intake adds: the size and country from step 2 are the
    segment, products the user named in step 2 are in the research
    set, and the outcome the user named is the goal the model must

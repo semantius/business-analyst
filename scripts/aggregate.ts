@@ -2,12 +2,11 @@
 // report, features with their entities, questions and a variance
 // report.
 //
-// Scenario classification comes first. A cross-domain request is
-// defined by the user's process and products are comparison
-// evidence. A SaaS-domain request mirrors a known category, so
-// leading products are strong evidence. A job to be done with no
-// known domain uses adjacent products, categories and process
-// guides for pieces only. A subset of a known SaaS domain names
+// Scenario classification comes first. A SaaS-domain request
+// mirrors a known category, so leading products are strong
+// evidence. Work with no known domain has no products: its model
+// comes from the user's answer or a labeled assumption. A subset
+// of a known SaaS domain names
 // the wider domain as unmodeled expansion groups until the
 // requester answers the guided scope question. A narrow request
 // must not model the full wider domain as optional features just
@@ -257,18 +256,16 @@ const PACKAGING_KINDS = [
   "integration",
 ];
 const SCENARIOS = [
-  "cross_domain",
   "saas_domain",
-  "jtbd",
+  "no_domain",
   "subset_of_saas_domain",
 ];
 const REQUEST_SCOPES = [
-  "end_to_end_process",
   "full_domain",
   "outcome",
   "narrow_job",
 ];
-const CATEGORY_MATCHES = ["multiple", "exact", "none", "subset"];
+const CATEGORY_MATCHES = ["exact", "none", "subset"];
 const SUBSET_SCOPE_ANSWERS = [
   "unresolved",
   "narrow_only",
@@ -282,11 +279,6 @@ const SUBSET_EXPANSION_PASSES = [
   "complete",
 ];
 const FEATURE_SUBSET_SCOPES = ["narrow", "expansion"];
-const ADJACENT_EVIDENCE_KINDS = [
-  "adjacent_product",
-  "adjacent_category",
-  "process_guide",
-];
 
 type Obj = Record<string, unknown>;
 
@@ -497,22 +489,6 @@ const scenarioEvidence = stringList(
   `scenario "evidence"`,
   1,
 );
-if (scenarioPrimary === "cross_domain") {
-  if (!scenarioCrossesCategories)
-    err(
-      `scenario: "cross_domain" requires "crosses_categories" true. ` +
-        `The user process crosses known product categories.`,
-    );
-  if (knownCategories.length < 2)
-    err(
-      `scenario: "cross_domain" must name at least two crossed ` +
-        `categories in known_category.categories.`,
-    );
-  if (knownCategoryMatch !== "multiple")
-    err(
-      `scenario: "cross_domain" requires known_category.match "multiple".`,
-    );
-}
 const scenarioRequestNamesSystem =
   scenarioRaw.request_names_system === undefined
     ? null
@@ -553,20 +529,18 @@ if (scenarioPrimary === "saas_domain") {
     );
   if (scenarioCrossesCategories)
     err(
-      `scenario: "saas_domain" cannot also cross categories as its ` +
-        `primary behavior. Use "cross_domain" primary and record ` +
-        `"saas_domain" as a secondary flag when needed.`,
+      `scenario: "saas_domain" cannot also cross categories. ` +
+        `One run covers one domain.`,
     );
 }
-if (scenarioPrimary === "jtbd") {
+if (scenarioPrimary === "no_domain") {
   if (knownCategoryMatch !== "none" || knownCategoryName !== null)
     err(
-      `scenario: "jtbd" requires known_category.match "none" and ` +
-        `known_category.name null. Adjacent categories are evidence, ` +
-        `not a known domain to mirror.`,
+      `scenario: "no_domain" requires known_category.match "none" and ` +
+        `known_category.name null.`,
     );
   if (scenarioRequestScope !== "outcome")
-    err(`scenario: "jtbd" requires request_scope "outcome".`);
+    err(`scenario: "no_domain" requires request_scope "outcome".`);
 }
 if (scenarioPrimary === "subset_of_saas_domain") {
   if (knownCategoryMatch !== "subset" || !knownCategoryName)
@@ -721,70 +695,31 @@ if (scenarioPrimary === "subset_of_saas_domain") {
 } else if ("subset" in scenarioRaw) {
   err(`scenario: "subset" belongs only to "subset_of_saas_domain".`);
 }
-type AdjacentEvidence = {
-  name: string;
-  kind: string;
-  covers: string;
-  url?: string;
-};
-type JtbdScope = {
-  outcome: string;
-  obligations: string[];
-  closureCondition: string;
-  adjacentEvidence: AdjacentEvidence[];
-};
-let jtbdScope: JtbdScope | null = null;
-if (scenarioPrimary === "jtbd") {
-  const jtbdRaw = isObj(scenarioRaw.jtbd) ? scenarioRaw.jtbd : {};
-  if (!isObj(scenarioRaw.jtbd))
-    err(`scenario: "jtbd" must be an object for a job-to-be-done request.`);
-  const adjacentEvidence = arrFrom(
-    jtbdRaw.adjacent_evidence,
-    "scenario jtbd adjacent_evidence",
-  ).map((o, i) => {
-    const at = `scenario jtbd adjacent_evidence entry ${i + 1}`;
-    const name = str(o, "name", at);
-    const namedAt = name ? `${at} ("${name}")` : at;
-    const kind = low(o.kind);
-    if (!ADJACENT_EVIDENCE_KINDS.includes(kind))
-      err(
-        `${namedAt}: "kind" must be one of ` +
-          `${ADJACENT_EVIDENCE_KINDS.join(", ")}. Adjacent evidence ` +
-          `is labeled as pieces, never as a leading-product category.`,
-      );
-    return {
-      name,
-      kind,
-      covers: str(o, "covers", namedAt),
-      url: str(o, "url", namedAt, false) || undefined,
-    };
-  });
-  if (adjacentEvidence.length === 0)
-    err(
-      `scenario jtbd: "adjacent_evidence" must name at least one ` +
-        `adjacent product, adjacent category or process guide.`,
-    );
-  jtbdScope = {
-    outcome: str(jtbdRaw, "outcome", "scenario jtbd"),
-    obligations: stringList(
-      jtbdRaw.obligations,
-      `scenario jtbd "obligations"`,
-      1,
-    ),
-    closureCondition: str(jtbdRaw, "closure_condition", "scenario jtbd"),
-    adjacentEvidence,
+// No product shows what work without a known domain needs. The user
+// says it, or the run labels what it assumes.
+type NoDomain = { answer?: string; assumption?: string };
+let noDomain: NoDomain | null = null;
+if (scenarioPrimary === "no_domain") {
+  const raw = isObj(scenarioRaw.no_domain) ? scenarioRaw.no_domain : {};
+  noDomain = {
+    answer: str(raw, "answer", "scenario no_domain", false) || undefined,
+    assumption: str(raw, "assumption", "scenario no_domain", false) || undefined,
   };
-} else if ("jtbd" in scenarioRaw) {
-  err(`scenario: "jtbd" belongs only to primary scenario "jtbd".`);
+  if (!noDomain.answer && !noDomain.assumption)
+    err(
+      `scenario: "no_domain" must be an object with the user's "answer" ` +
+        `or a labeled "assumption": what must be recorded and, if the ` +
+        `work ends, what shows it is finished.`,
+    );
+} else if ("no_domain" in scenarioRaw) {
+  err(`scenario: "no_domain" belongs only to primary scenario "no_domain".`);
 }
 const vendorRole =
   scenarioPrimary === "saas_domain"
     ? "leading_products"
-    : scenarioPrimary === "cross_domain"
-      ? "comparison_products"
-      : scenarioPrimary === "jtbd"
-        ? "adjacent_products"
-        : "wider_domain_products";
+    : scenarioPrimary === "no_domain"
+      ? "no_products"
+      : "wider_domain_products";
 const scenarioRecord = {
   primary: scenarioPrimary,
   secondary_flags: scenarioSecondaryFlags,
@@ -815,16 +750,7 @@ const scenarioRecord = {
         },
       }
     : {}),
-  ...(jtbdScope
-    ? {
-        jtbd: {
-          outcome: jtbdScope.outcome,
-          obligations: jtbdScope.obligations,
-          closure_condition: jtbdScope.closureCondition,
-          adjacent_evidence: jtbdScope.adjacentEvidence,
-        },
-      }
-    : {}),
+  ...(noDomain ? { no_domain: noDomain } : {}),
 };
 
 // Inputs: every name that entered the process, with its source.
@@ -2028,25 +1954,13 @@ if (
   }
 }
 dupCheck(memoryVendors, "memory_vendors");
-if (memoryVendors.length === 0 && scenarioPrimary !== "jtbd")
+if (memoryVendors.length === 0 && scenarioPrimary !== "no_domain")
   err(`"memory_vendors" is empty.`);
-if (scenarioPrimary === "jtbd" && jtbdScope) {
-  for (const vendor of memoryVendors) {
-    if (
-      !jtbdScope.adjacentEvidence.some(
-        (evidence) =>
-          key(evidence.name) === key(vendor) &&
-          evidence.kind !== "process_guide",
-      )
-    )
-      err(
-        `memory_vendors names "${vendor}", but scenario jtbd ` +
-          `adjacent_evidence does not label it as an adjacent product ` +
-          `or adjacent category. A job to be done has no forced ` +
-          `leading-product set.`,
-      );
-  }
-}
+if (memoryVendors.length > 0 && scenarioPrimary === "no_domain")
+  err(
+    `"memory_vendors" must be empty for "no_domain": no product covers ` +
+      `work without a known domain.`,
+  );
 
 // Vendor verification path. It must cover every memory vendor once.
 // A vendor search found that memory never named has no path here;
@@ -2084,7 +1998,7 @@ for (const v of verification) {
 const vendors = memoryVendors
   .filter((n) => displayOf.has(key(n)))
   .map((n) => displayOf.get(key(n))!);
-if (vendors.length === 0 && scenarioPrimary !== "jtbd")
+if (vendors.length === 0 && scenarioPrimary !== "no_domain")
   err("No vendor survived verification; there is nothing to aggregate.");
 // Resolve a vendor reference written as memory name or current name.
 const resolveVendor = (name: string): string | undefined => {
@@ -4456,10 +4370,6 @@ const completeness = {
         )
         .map((group) => group.name)
     : [],
-  jtbd_outcome: jtbdScope?.outcome ?? null,
-  jtbd_obligations: jtbdScope?.obligations ?? [],
-  jtbd_closure_condition: jtbdScope?.closureCondition ?? null,
-  adjacent_evidence: jtbdScope?.adjacentEvidence ?? [],
   inputs_total: inputs.length,
   inputs_classified: inputCoverage.size,
   inputs_unclassified: inputsUnclassified.map(
@@ -4638,7 +4548,6 @@ const report = {
       ...(mainName ? { main: thingByKey.get(key(mainName))!.name } : {}),
       vendors,
       vendor_role: vendorRole,
-      adjacent_evidence: jtbdScope?.adjacentEvidence ?? [],
       scope_question: scopeQuestion,
       completeness,
       closure: {
@@ -4963,13 +4872,15 @@ const result = {
     closure_contradictions_unexplained: closureContradictions.filter(
       (c) => !c.explained,
     ).length,
+    // With no domain there is no product to check anything against, so
+    // the whole model is not listed as unconfirmed here and below.
     packaging_unchecked: featureClaims
-      .filter((c) => c.checked === 0)
+      .filter((c) => c.checked === 0 && !noDomain)
       .map((c) => c.feature),
   },
   variance: {
     memory_only: classified
-      .filter((t) => t.inModel && t.inMemory && t.present.size === 0)
+      .filter((t) => t.inModel && t.inMemory && t.present.size === 0 && !noDomain)
       .sort(byName)
       .map((t) => withRuns(t.name)),
     kind_contradicted: kindContradicted.map((k) => withRuns(k.thing)),

@@ -12,7 +12,8 @@ type BankPhrase = {
   id: string;
   phrase: string;
   expected_primary: string[];
-  expected_domains: string[];
+  // The accepted names of one domain, or one such list per domain.
+  expected_domains: string[] | string[][];
   make_or_break: boolean;
 };
 
@@ -51,27 +52,20 @@ for (const phrase of bank.phrases) {
       problems.push(
         `primary is "${entry.primary}", expected one of ${phrase.expected_primary.join(", ")}`,
       );
-    if (phrase.expected_primary[0] === "cross_domain") {
-      if (!entry.domains || entry.domains.length < 2)
-        problems.push("cross_domain must name at least two domains");
-      else if (
-        phrase.expected_domains.length > 0 &&
-        !entry.domains.some((domain) =>
-          phrase.expected_domains.some(
-            (expected) =>
-              norm(domain).includes(norm(expected)) ||
-              norm(expected).includes(norm(domain)),
-          ),
-        )
-      )
-        problems.push(
-          `named domains ${JSON.stringify(entry.domains)} share none of the expected ${JSON.stringify(phrase.expected_domains)}`,
-        );
-    } else if (phrase.expected_domains.length > 0) {
-      const domains = entry.domains ?? [];
+    const expectedDomains = (
+      typeof phrase.expected_domains[0] === "string"
+        ? [phrase.expected_domains]
+        : phrase.expected_domains
+    ) as string[][];
+    const domains = entry.domains ?? [];
+    if (domains.length < expectedDomains.length)
+      problems.push(
+        `names ${domains.length} domains, expected ${expectedDomains.length}`,
+      );
+    for (const names of expectedDomains)
       if (
         !domains.some((domain) =>
-          phrase.expected_domains.some(
+          names.some(
             (expected) =>
               norm(domain).includes(norm(expected)) ||
               norm(expected).includes(norm(domain)),
@@ -79,9 +73,8 @@ for (const phrase of bank.phrases) {
         )
       )
         problems.push(
-          `domains ${JSON.stringify(domains)} match none of the expected ${JSON.stringify(phrase.expected_domains)}`,
+          `domains ${JSON.stringify(domains)} match none of the expected ${JSON.stringify(names)}`,
         );
-    }
   }
   if (problems.length === 0) {
     passed += 1;

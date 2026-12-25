@@ -189,14 +189,21 @@ const isCore = (feature: string) =>
   // is core too, so its merge is not refused below.
   for (const f of open.filter((x) => !x.from.some(isCore)).flatMap((x) => x.from)) if (isCore(joins(f))) namedCore.add(f);
 }
-const levels = levelsOf(
-  ranked
-    .filter((f) => !namedCore.has(key(f.name)))
-    .map((f) => {
-      const info = featureByKey.get(key(f.name))!;
-      return { name: f.name, share: f.share, order: info.tie_order, runs: info.runs };
-    }),
-  result.runs ?? 1,
+// In a result combined from several domains every feature has its
+// domain, and each domain has lists of its own.
+const domainOf = (f: Feature) => key(featureByKey.get(key(f.name))!.domain);
+const levels = new Map(
+  [...new Set(ranked.map(domainOf))].flatMap((domain) => [
+    ...levelsOf(
+      ranked
+        .filter((f) => !namedCore.has(key(f.name)) && domainOf(f) === domain)
+        .map((f) => {
+          const info = featureByKey.get(key(f.name))!;
+          return { name: f.name, share: f.share, order: info.tie_order, runs: info.runs };
+        }),
+      result.runs ?? 1,
+    ),
+  ]),
 );
 for (const f of ranked) if (namedCore.has(key(f.name))) levels.set(f.name, "core");
 const coreCount = ranked.filter((f) => levels.get(f.name) === "core").length;
@@ -207,7 +214,7 @@ for (const f of ranked)
       err(`filter features: "${f.name}" is core whatever its score, because the request names it or an entity it holds.`);
       continue;
     }
-    const at = (level: string) => ranked.filter((x) => levels.get(x.name) === level).map((x) => `${x.name} ${x.share}`).join(", ") || "none";
+    const at = (level: string) => ranked.filter((x) => levels.get(x.name) === level && domainOf(x) === domainOf(f)).map((x) => `${x.name} ${x.share}`).join(", ") || "none";
     err(
       `filter features: "${f.name}" with a score of ${f.share} is ${levels.get(f.name)}. Core: ${CORE_SHARE} or more (${at("core")}). ` +
         `Common: the highest from ${COMMON_SHARE}, up to ${MAX_LIST} (${at("common")}). Also available: the next highest, up to ${MAX_LIST} more, without those only one of several runs found ` +
