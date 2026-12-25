@@ -1,5 +1,5 @@
-// Synthetic checks for scenario classification and modeling
-// choices in aggregate.ts.
+// Synthetic checks for scenario classification, features and their
+// entities in aggregate.ts.
 // Run: bun scripts/test-aggregate-scenarios.ts
 
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -8,23 +8,6 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
 type Obj = Record<string, unknown>;
-
-const CHOICE_TYPES = [
-  "direct_or_through",
-  "one_or_split",
-  "child_or_separate",
-  "defined_where",
-];
-const noneChecks = (features: string[]): Obj[] =>
-  features.flatMap((feature) =>
-    CHOICE_TYPES.map((type) => ({
-      feature,
-      type,
-      result: "none",
-      reason: `No genuine ${type} choice in ${feature}.`,
-      candidates: [],
-    })),
-  );
 
 const entity = (name: string, feature: string): Obj => ({
   name,
@@ -102,7 +85,7 @@ const base = (scenario: Obj): Obj => ({
     boundary_facts: [
       {
         candidate: "Core feature",
-        classification: "core_feature",
+        classification: "feature",
         process_steps: ["Start", "Finish"],
         same_team: true,
         same_records: true,
@@ -115,7 +98,7 @@ const base = (scenario: Obj): Obj => ({
       },
       {
         candidate: "Wider feature",
-        classification: "optional_feature",
+        classification: "feature",
         process_steps: ["Finish"],
         same_team: true,
         same_records: true,
@@ -163,14 +146,12 @@ const base = (scenario: Obj): Obj => ({
   memory_features: [
     {
       name: "Core feature",
-      optional: false,
       job: "Do the core job",
       leave_out: "The domain does not exist without it.",
       defining_entities: ["Core Thing"],
     },
     {
       name: "Wider feature",
-      optional: true,
       job: "Do wider work",
       leave_out: "Core work continues without wider work.",
       defining_entities: ["Wider Thing"],
@@ -181,7 +162,6 @@ const base = (scenario: Obj): Obj => ({
     entity("Core Thing", "Core feature"),
     entity("Wider Thing", "Wider feature"),
   ],
-  modeling_choice_checks: noneChecks(["Core feature", "Wider feature"]),
   memory_vendors: [{ name: "Product A" }, { name: "Product B" }],
   vendor_verification: [
     { name: "Product A", exists: true, url: "https://example.com/a" },
@@ -196,7 +176,6 @@ const base = (scenario: Obj): Obj => ({
     ],
   })),
   optional_verification: [],
-  ways: [],
   reconciliation: {
     additions: { features: [], entities: [], neighboring_domains: [] },
     classifications: [
@@ -336,9 +315,6 @@ const subsetBase = (
   features[0].subset_scope = "narrow";
   data.memory_features = [features[0]];
   data.memory_entities = [(data.memory_entities as Obj[])[0]];
-  data.modeling_choice_checks = (
-    data.modeling_choice_checks as Obj[]
-  ).filter((check) => check.feature === "Core feature");
   const process = data.process as Obj;
   const steps = process.steps as Obj[];
   steps[1].records = ["Core Thing"];
@@ -364,19 +340,13 @@ const withUsage = (data: Obj): Obj => {
   const list = (v: unknown) => (Array.isArray(v) ? (v as Obj[]) : []);
   const added = ((data.reconciliation as Obj | undefined)?.additions ?? {}) as Obj;
   const unique = (names: unknown[]) => [...new Map(names.map((n) => [String(n).toLowerCase(), n])).values()];
-  const of = (names: unknown[]) => unique(names).map((name) => ({ name, used: 60, reason: "Fixture." }));
-  const candidates = list(data.modeling_choice_checks).flatMap((c) => list(c.candidates));
-  const byId = [...new Map(candidates.map((c) => [c.id, c])).values()];
+  const of = (names: unknown[], used: (name: string) => number) =>
+    unique(names).map((name) => ({ name, used: used(String(name)), reason: "Fixture." }));
+  const everyone = String(list(data.memory_features)[0]?.name);
   return {
     ...data,
     usage: {
-      features: of([...list(data.memory_features), ...list(added.features)].filter((f) => f.optional !== false).map((f) => f.name)),
-      things: of([...list(data.memory_entities), ...list(added.entities)].map((e) => e.name)),
-      answers: byId.map((c) => ({
-        question: c.id,
-        used: Object.fromEntries(list(c.answers).map((a, i, all) => [a.is, i === 0 ? 100 - 10 * (all.length - 1) : 10])),
-        reason: "Fixture.",
-      })),
+      features: of([...list(data.memory_features), ...list(added.features)].map((f) => f.name), (n) => (n === everyone ? 90 : 60)),
     },
   };
 };
@@ -509,17 +479,6 @@ expect(
   "a genuine narrow optional feature may be asked separately.",
 );
 
-const namedOptionalData = subsetBase("unresolved", "not_started", {
-  narrowOptional: true,
-});
-(namedOptionalData.request as Obj).text =
-  "Build the core job, and add the wider feature too";
-const namedOptional = run("subset-narrow-named-optional", namedOptionalData);
-expect(namedOptional.status !== 0, "request-named narrow work as an optional feature must fail.");
-expect(
-  namedOptional.stderr.includes("matches work the request names"),
-  "named optional error must name the rule.",
-);
 
 const modeledTooEarly = run(
   "subset-modeled-too-early",
@@ -607,413 +566,28 @@ expect(
   "unlabeled JTBD vendor error must name the rule.",
 );
 
-// Modeling-choice expansion: one candidate of each type in the
-// core feature, explicit none checks in the optional feature,
-// vendor answers by candidate id, and consistency keeping every
-// type even when defining, shared or list-sorted things are
-// involved.
-const candidate = (
-  id: string,
-  topic: string,
-  type: string,
-  entities: string[],
-  materiality: number,
-  answers: Obj[],
-): Obj => ({
-  id,
-  topic,
-  type,
-  feature: "Core feature",
-  entities,
-  materiality,
-  materiality_reason: `Materiality ${materiality} by structure and reversal cost.`,
-  origin: "memory",
-  answers,
-});
-const answer = (
-  is: string,
-  label: string,
-  entities: string[],
-  relationships: string[],
-  conditionalEntities: string[] = [],
-): Obj => ({
-  is,
-  label,
-  changes: `${label} changes the entities and relationships as listed.`,
-  entities,
-  relationships,
-  conditional_entities: conditionalEntities,
-});
-const modelingBase = (): Obj => {
-  const data = base(scenarios.saas_domain);
-  const entities = data.memory_entities as Obj[];
-  entities[1].shared_reference = true;
-  entities[1].owner_domain = "Other domain";
-  entities[1].also_used_by = ["Other domain"];
-  entities.push({
-    name: "Core Stage",
-    feature: "Core feature",
-    size: "up_to_20",
-    fields: "name_only",
-    common_fields: [],
-    added_by: "admin",
-    shared_reference: false,
-    owner_domain: null,
-    also_used_by: [],
-  });
-  const candidates: Record<string, Obj> = {
-    direct_or_through: candidate(
-      "core-link",
-      "Core link",
-      "direct_or_through",
-      ["Core Thing", "Wider Thing"],
-      3,
-      [
-        answer(
-          "direct",
-          "Core Thing links directly to Wider Thing",
-          ["Core Thing", "Wider Thing"],
-          ["Core Thing links directly to Wider Thing"],
-        ),
-        answer(
-          "through",
-          "Core Thing links through Core Link",
-          ["Core Thing", "Wider Thing", "Core Link"],
-          [
-            "Core Thing links to Core Link",
-            "Core Link links to Wider Thing",
-          ],
-          ["Core Link"],
-        ),
-      ],
-    ),
-    one_or_split: candidate(
-      "core-split",
-      "Core split",
-      "one_or_split",
-      ["Core Thing"],
-      2,
-      [
-        answer(
-          "one",
-          "One Core Thing holds every part",
-          ["Core Thing"],
-          ["Core Thing holds every part"],
-        ),
-        answer(
-          "split",
-          "Core Part is split out of Core Thing",
-          ["Core Thing", "Core Part"],
-          ["Core Thing has many Core Parts"],
-          ["Core Part"],
-        ),
-      ],
-    ),
-    child_or_separate: candidate(
-      "wider-placement",
-      "Wider placement",
-      "child_or_separate",
-      ["Wider Thing", "Core Thing"],
-      3,
-      [
-        answer(
-          "child",
-          "Wider Thing is a child of Core Thing",
-          ["Wider Thing", "Core Thing"],
-          ["Core Thing has many Wider Things"],
-        ),
-        answer(
-          "separate",
-          "Wider Thing stands separate",
-          ["Wider Thing", "Core Thing"],
-          ["Wider Thing links to Core Thing and stands separate"],
-        ),
-      ],
-    ),
-    defined_where: candidate(
-      "core-stages",
-      "Core stages",
-      "defined_where",
-      ["Core Stage", "Core Thing"],
-      1,
-      [
-        answer(
-          "once",
-          "Core stages defined once for everyone",
-          ["Core Stage", "Core Thing"],
-          ["Every Core Thing uses the same Core Stages"],
-        ),
-        answer(
-          "template",
-          "Core stages defined in a template",
-          ["Core Stage", "Core Thing", "Core Stage Template"],
-          ["Core Thing picks a Core Stage Template"],
-          ["Core Stage Template"],
-        ),
-        answer(
-          "each",
-          "Core stages defined for each Core Thing",
-          ["Core Stage", "Core Thing"],
-          ["Each Core Thing defines its own Core Stages"],
-        ),
-      ],
-    ),
-  };
-  data.modeling_choice_checks = (data.modeling_choice_checks as Obj[]).map(
-    (check) =>
-      check.feature === "Core feature"
-        ? {
-            feature: check.feature,
-            type: check.type,
-            result: "candidate_found",
-            candidates: [candidates[check.type as string]],
-          }
-        : check,
+// There are no modeling questions: every entity is in a feature, and
+// the sections and fields they had are refused.
+for (const section of ["modeling_choice_checks", "ways"]) {
+  const old = run(`old-${section}`, { ...base(scenarios.saas_domain), [section]: [] });
+  expect(
+    old.status !== 0 && old.stderr.includes(`"${section}" is no section`) && old.stderr.includes("is a feature of its own"),
+    `"${section}" must be refused with what to write instead: ${old.stderr}`,
   );
-  (data.memory_vendors as Obj[]).push({ name: "Product C" });
-  (data.vendor_verification as Obj[]).push({
-    name: "Product C",
-    exists: true,
-    url: "https://example.com/c",
-  });
-  (data.vendor_entities as Obj[]).push({
-    vendor: "Product C",
-    url: "https://example.com/c",
-    objects: [
-      { object: "Core Thing", thing: "Core Thing", kind: "entity" },
-      { object: "Wider Thing", thing: "Wider Thing", kind: "entity" },
-    ],
-  });
-  const vendorAnswers = (ways: Record<string, string>): Obj => ({
-    answers: Object.fromEntries(
-      Object.entries(ways).map(([vendor, way]) => [
-        vendor,
-        { way, url: `https://example.com/${vendor.slice(-1).toLowerCase()}` },
-      ]),
-    ),
-  });
-  data.ways = [
-    {
-      candidate: "core-link",
-      ...vendorAnswers({
-        "Product A": "direct",
-        "Product B": "direct",
-        "Product C": "direct",
-      }),
-    },
-    {
-      candidate: "core-split",
-      ...vendorAnswers({ "Product A": "split", "Product B": "one" }),
-    },
-    {
-      candidate: "wider-placement",
-      ...vendorAnswers({ "Product A": "child", "Product B": "none" }),
-    },
-    {
-      candidate: "core-stages",
-      ...vendorAnswers({ "Product A": "template" }),
-    },
-  ];
-  return data;
-};
-
-const modeling = run("modeling-choices", modelingBase());
-expect(modeling.status === 0, `modeling choices failed: ${modeling.stderr}`);
-const modelingParsed = JSON.parse(modeling.stdout) as Obj;
-const modelingQuestions = modelingParsed.questions as Obj[];
-expect(
-  modelingQuestions.map((q) => q.type).sort().join(",") ===
-    "child_or_separate,defined_where,direct_or_through,one_or_split",
-  "consistency must not delete a candidate, and agreeing vendors settle nothing: every candidate is a question.",
-);
-const coreLink = modelingQuestions.find((q) => q.candidate === "core-link")!;
-expect(
-  (coreLink.answers as Obj[])[0].is === "direct" &&
-    ((coreLink.answers as Obj[])[0].vendors as string[]).length === 3 &&
-    !("recommended" in coreLink) &&
-    !("settled" in coreLink),
-  "vendor answers are evidence on each answer, in memory's order, with no recommended or settled mark.",
-);
-const modelingCompleteness = modelingParsed.completeness as Obj;
-const modelingSummary = modelingCompleteness.modeling_choice_checks as Obj;
-expect(
-  modelingSummary.checks_expected === 8 &&
-    modelingSummary.checks_total === 8 &&
-    modelingSummary.features_checked === 2 &&
-    (modelingSummary.types_found as string[]).join(",") ===
-      CHOICE_TYPES.join(",") &&
-    modelingSummary.candidates_total === 4,
-  "completeness must report every feature check and every choice type found.",
-);
-expect(
-  (modelingSummary.candidates_by_type as Obj).direct_or_through === 1 &&
-    (modelingSummary.candidates_by_materiality as Obj)["3"] === 2 &&
-    (modelingSummary.none_checks as Obj[]).length === 4,
-  "completeness must report candidates by type and materiality and the none checks.",
-);
-const splitQuestion = modelingQuestions.find(
-  (q) => q.candidate === "core-split",
-)!;
-expect(
-  splitQuestion.materiality === 2 &&
-    (splitQuestion.answers as Obj[]).some(
-      (a) =>
-        a.is === "split" &&
-        (a.conditional_entities as string[]).join(",") === "Core Part" &&
-        (a.entities_added as string[]).join(",") === "Core Part",
-    ),
-  "question answers must carry materiality and conditional entities.",
-);
-expect(
-  !("entities_when_recommended" in modelingParsed) &&
-    !("settled_facts" in modelingParsed) &&
-    (modelingParsed.features as Obj[]).every((f) => !("recommended" in f)),
-  "research decides nothing: no recommended features, entities or settled facts.",
-);
-const widerQuestion = modelingQuestions.find(
-  (q) => q.candidate === "wider-placement",
-)!;
-expect(
-  (widerQuestion.vendors_without_this_shape as string[]).join(",") ===
-    "Product B",
-  "a vendor answering none is evidence, not a shape vote.",
-);
-
-const missingChecks = base(scenarios.saas_domain);
-delete missingChecks.modeling_choice_checks;
-const missingChecksResult = run("modeling-missing-section", missingChecks);
-expect(
-  missingChecksResult.status !== 0 &&
-    missingChecksResult.stderr.includes(
-      'Missing section "modeling_choice_checks"',
-    ),
-  "a file without modeling_choice_checks must fail naming the section.",
-);
-
-const missingOneCheck = base(scenarios.saas_domain);
-missingOneCheck.modeling_choice_checks = (
-  missingOneCheck.modeling_choice_checks as Obj[]
-).filter(
-  (check) =>
-    !(check.feature === "Wider feature" && check.type === "one_or_split"),
-);
-const missingOneCheckResult = run("modeling-missing-check", missingOneCheck);
-expect(
-  missingOneCheckResult.status !== 0 &&
-    missingOneCheckResult.stderr.includes(
-      'has no "one_or_split" check for feature "Wider feature"',
-    ),
-  "every final feature must record all four choice types.",
-);
-
-const noneWithoutReason = base(scenarios.saas_domain);
-delete (noneWithoutReason.modeling_choice_checks as Obj[])[0].reason;
-const noneWithoutReasonResult = run(
-  "modeling-none-without-reason",
-  noneWithoutReason,
-);
-expect(
-  noneWithoutReasonResult.status !== 0 &&
-    noneWithoutReasonResult.stderr.includes('result "none" requires a "reason"'),
-  "an explicit none check must carry a reason.",
-);
-
-const badVocabulary = modelingBase();
-const badCheck = (badVocabulary.modeling_choice_checks as Obj[]).find(
-  (check) => check.type === "direct_or_through",
-)!;
-((badCheck.candidates as Obj[])[0].answers as Obj[])[0].is = "field";
-const badVocabularyResult = run("modeling-bad-vocabulary", badVocabulary);
-expect(
-  badVocabularyResult.status !== 0 &&
-    badVocabularyResult.stderr.includes(
-      '"is" must be one of direct, through for type "direct_or_through"',
-    ),
-  "a field answer is not in the type vocabulary.",
-);
-
-const badMateriality = modelingBase();
-const materialityCheck = (
-  badMateriality.modeling_choice_checks as Obj[]
-).find((check) => check.type === "one_or_split")!;
-(materialityCheck.candidates as Obj[])[0].materiality = 4;
-const badMaterialityResult = run("modeling-bad-materiality", badMateriality);
-expect(
-  badMaterialityResult.status !== 0 &&
-    badMaterialityResult.stderr.includes('"materiality" must be 1, 2 or 3'),
-  "materiality outside 1 to 3 must fail.",
-);
-
-const unknownField = modelingBase();
-const unknownFieldCheck = (
-  unknownField.modeling_choice_checks as Obj[]
-).find((check) => check.type === "one_or_split")!;
-(unknownFieldCheck.candidates as Obj[])[0].materialityReason = "Typo field.";
-const unknownFieldResult = run("modeling-unknown-field", unknownField);
-expect(
-  unknownFieldResult.status !== 0 &&
-    unknownFieldResult.stderr.includes('unknown field "materialityReason"'),
-  "unknown candidate fields must fail so schema typos are named.",
-);
-
-const removesDefining = modelingBase();
-const splitCheck = (removesDefining.modeling_choice_checks as Obj[]).find(
-  (check) => check.type === "one_or_split",
-)!;
-const splitAnswers = (splitCheck.candidates as Obj[])[0].answers as Obj[];
-splitAnswers[1].entities = ["Core Part"];
-const removesDefiningResult = run(
-  "modeling-removes-defining",
-  removesDefining,
-);
-expect(
-  removesDefiningResult.status !== 0 &&
-    removesDefiningResult.stderr.includes(
-      "must stay in every answer",
-    ),
-  "an answer removing a defining entity must fail instead of reopening feature existence.",
-);
-
-const unmarkedConditional = modelingBase();
-const throughCheck = (
-  unmarkedConditional.modeling_choice_checks as Obj[]
-).find((check) => check.type === "direct_or_through")!;
-const throughAnswers = (throughCheck.candidates as Obj[])[0]
-  .answers as Obj[];
-throughAnswers[1].conditional_entities = [];
-const unmarkedConditionalResult = run(
-  "modeling-unmarked-conditional",
-  unmarkedConditional,
-);
-expect(
-  unmarkedConditionalResult.status !== 0 &&
-    unmarkedConditionalResult.stderr.includes("conditional_entities"),
-  "a new shape entity must be named conditional.",
-);
-
+}
 const entityChoices = base(scenarios.saas_domain);
 (entityChoices.memory_entities as Obj[])[0].choices = [
   { is: "own", label: "Own entity" },
   { is: "field", label: "A field" },
 ];
-const entityChoicesResult = run("modeling-entity-choices", entityChoices);
+const entityChoicesResult = run("entity-choices", entityChoices);
 expect(
   entityChoicesResult.status !== 0 &&
     entityChoicesResult.stderr.includes('"choices" is not a field of an entity'),
   "per-entity choices must fail.",
 );
 
-const thingWays = modelingBase();
-thingWays.ways = [{ thing: "Core Thing", answers: {} }];
-const thingWaysResult = run("modeling-ways-by-thing", thingWays);
-expect(
-  thingWaysResult.status !== 0 &&
-    thingWaysResult.stderr.includes('"thing" is not a field of a vendor answer'),
-  "vendor answers by thing must fail.",
-);
-
-// An added feature records the same four checks, and a candidate
-// involving its added entity carries reconciliation origin.
+// An added feature brings its entities.
 const addedFeatureBase = (): Obj => {
   const data = base(scenarios.saas_domain);
   const features = data.memory_features as Obj[];
@@ -1038,33 +612,11 @@ const addedFeatureBase = (): Obj => {
   };
   return data;
 };
-const addedFeature = run("modeling-added-feature", addedFeatureBase());
+const addedFeature = run("added-feature", addedFeatureBase());
 expect(
   addedFeature.status === 0,
-  `added feature with all four checks failed: ${addedFeature.stderr}`,
+  `added feature failed: ${addedFeature.stderr}`,
 );
-const addedMissingCheck = addedFeatureBase();
-addedMissingCheck.modeling_choice_checks = (
-  addedMissingCheck.modeling_choice_checks as Obj[]
-).filter(
-  (check) =>
-    !(
-      check.feature === "Wider feature" &&
-      check.type === "child_or_separate"
-    ),
-);
-const addedMissingCheckResult = run(
-  "modeling-added-missing-check",
-  addedMissingCheck,
-);
-expect(
-  addedMissingCheckResult.status !== 0 &&
-    addedMissingCheckResult.stderr.includes(
-      'has no "child_or_separate" check for feature "Wider feature"',
-    ),
-  "an added feature must record all four modeling-choice checks.",
-);
-
 // An addition names where it was found as one fixed value; the
 // detail goes in its reason.
 const freeSource = addedFeatureBase();
@@ -1140,9 +692,10 @@ expect(
 // The run's result: one fixed structure, written with --result.
 // Without --report the script prints one status line.
 const resultFile = join(dir, "result.json");
+writeFileSync(join(dir, "one-run.json"), JSON.stringify(withUsage(base(scenarios.saas_domain))));
 const resultRun = spawnSync(
   "bun",
-  ["scripts/aggregate.ts", join(dir, "modeling-choices.json"), "--result", resultFile],
+  ["scripts/aggregate.ts", join(dir, "one-run.json"), "--result", resultFile],
   { encoding: "utf8" },
 );
 expect(
@@ -1152,8 +705,22 @@ expect(
 const resultJson = JSON.parse(readFileSync(resultFile, "utf8")) as Obj;
 expect(
   Object.keys(resultJson).join(",") ===
-    "runs,request,scenario,segment,products,features,entities,lists,platform_labels,neighboring_domains,questions,obligations,boundary_decisions,completeness,variance",
+    "runs,request,scenario,segment,products,features,entities,lists,neighboring_domains,obligations,boundary_decisions,completeness,variance",
   `the result has the fixed top-level structure: ${Object.keys(resultJson).join(",")}`,
+);
+// More than 20 values make an entity, also with only a name.
+const tagged = withUsage(base(scenarios.saas_domain)) as { memory_entities: Obj[] };
+const coreFeature = tagged.memory_entities.find((e) => e.name === "Core Thing")!.feature as string;
+const nameOnly = { fields: "name_only", common_fields: [], added_by: "admin" };
+tagged.memory_entities.push({ ...entity("Tag", coreFeature), ...nameOnly }, { ...entity("Core Kind", coreFeature), ...nameOnly, size: "up_to_20" });
+writeFileSync(join(dir, "tagged.json"), JSON.stringify(tagged));
+const taggedFile = join(dir, "tagged-result.json");
+const taggedRun = spawnSync("bun", ["scripts/aggregate.ts", join(dir, "tagged.json"), "--result", taggedFile], { encoding: "utf8" });
+expect(taggedRun.status === 0, `the run with a tag is accepted: ${taggedRun.stdout}${taggedRun.stderr}`);
+const taggedJson = JSON.parse(readFileSync(taggedFile, "utf8")) as { entities: Obj[]; lists: Obj[] };
+expect(
+  taggedJson.entities.some((e) => e.name === "Tag") && taggedJson.lists.map((l) => l.name).join() === "Core Kind",
+  "a tag is an entity and a short fixed list is a list.",
 );
 const resultCore = (resultJson.entities as Obj[]).find((e) => e.name === "Core Thing")!;
 expect(
@@ -1163,16 +730,6 @@ expect(
     (resultCore.memory as Obj).list === 0 &&
     Array.isArray((resultCore.products as Obj).entity),
   "an entity carries runs and the memory and products parts.",
-);
-const resultLink = (resultJson.questions as Obj[]).find((q) => q.id === "core-link")!;
-const resultLinkAnswers = resultLink.answers as Obj[];
-expect(
-  resultLinkAnswers[0].is === "direct" &&
-    resultLinkAnswers[0].memory === 1 &&
-    resultLinkAnswers[1].memory === 0 &&
-    (resultLinkAnswers[0].products as Obj[]).map((p) => p.name).join(",") === "Product A,Product B,Product C" &&
-    (resultLinkAnswers[0].products as Obj[]).every((p) => p.runs === 1),
-  "an answer carries memory for the answer memory listed first, and the products using it, each with its run count.",
 );
 expect(
   (resultJson.obligations as Obj[])[0].name === "Record retention" &&
@@ -1185,16 +742,16 @@ expect(
 );
 
 // The two percentages: used from the estimate, provided from products.
-const resultWider = (resultJson.features as Obj[]).find((f) => !f.core)!;
+const resultWider = (resultJson.features as Obj[]).find((f) => f.name !== "Core feature")!;
 expect(
-  (resultJson.features as Obj[]).find((f) => f.core)!.used === 100 &&
+  (resultJson.features as Obj[])[0].used === 90 &&
+    (resultJson.features as Obj[]).every((f) => !("core" in f)) &&
     resultWider.used === 60 &&
     typeof resultWider.provided === "number" &&
     (resultWider.descriptions as Obj[]).length === 1 &&
-    resultCore.used === 60 &&
-    resultLinkAnswers.reduce((s, a) => s + (a.used as number), 0) === 100 &&
-    typeof resultLinkAnswers[0].provided === "number",
-  "features, entities and answers carry used and provided.",
+    !("used" in resultCore) &&
+    (resultCore.features as string[]).join() === "Core feature",
+  "features carry used and provided; an entity names its features and has no use of its own.",
 );
 const usageCase = (change: (u: Obj) => void) => {
   const data = withUsage(base(scenarios.saas_domain));
@@ -1209,15 +766,46 @@ expect(
   "a file without usage must fail.",
 );
 expect(
-  run("usage-feature-missing", usageCase((u) => (u.features = []))).stderr.includes('Feature "Wider feature" has no estimate of use'),
-  "every optional feature needs an estimate.",
+  run("usage-feature-missing", usageCase((u) => (u.features = (u.features as Obj[]).slice(0, 1)))).stderr.includes('Feature "Wider feature" has no estimate of use'),
+  "every feature needs an estimate.",
 );
 expect(
-  run("usage-entity-missing", usageCase((u) => (u.things = (u.things as Obj[]).slice(1)))).stderr.includes('Entity "Core Thing" has no estimate of use'),
-  "every entity needs an estimate.",
+  run("usage-entity", usageCase((u) => (u.things = [{ name: "Core Thing", used: 80, reason: "Fixture." }]))).stderr.includes("Only features have an estimate"),
+  "an entity has no estimate.",
 );
-const usageAdded = usageCase((u) => (u.features = []));
-usageAdded.usage_added = { features: [{ name: "Wider feature", used: 40, reason: "Found late." }] };
+expect(
+  run("usage-answers", usageCase((u) => (u.answers = []))).stderr.includes("Only features have an estimate"),
+  "an answer has no estimate: there are none.",
+);
+const inBoth = usageCase(() => {});
+const coreThing = (inBoth.memory_entities as Obj[]).find((e) => e.name === "Core Thing")!;
+const inBothWith = (value: unknown) => {
+  coreThing.also_in_features = value;
+  return run("entity-in-two", inBoth);
+};
+const shared = inBothWith(["Wider feature"]);
+const sharedFile = join(dir, "shared-result.json");
+spawnSync("bun", ["scripts/aggregate.ts", join(dir, "entity-in-two.json"), "--result", sharedFile], { encoding: "utf8" });
+expect(
+  shared.status === 0 &&
+    ((JSON.parse(readFileSync(sharedFile, "utf8")).features as Obj[]).every((f) => (f.entities as string[]).includes("Core Thing"))),
+  "an entity two features need is listed in both.",
+);
+expect(inBothWith(["Core feature"]).stderr.includes('names "Core feature" twice'), "an entity names each feature once.");
+expect(inBothWith(["Nowhere"]).stderr.includes("which no feature in the final model lists"), "an entity names features of the model.");
+expect(
+  run("usage-main-feature-missing", usageCase((u) => (u.features = (u.features as Obj[]).slice(1)))).stderr.includes('Feature "Core feature" has no estimate of use'),
+  "the main feature is scored like every other.",
+);
+expect(
+  run("usage-nothing-main", usageCase((u) => ((u.features as Obj[])[0].used = 70))).stderr.includes("no feature has an estimate of use of 75 or more"),
+  "a domain has main work nearly everyone uses.",
+);
+const marked = usageCase(() => {});
+(marked.memory_features as Obj[])[0] = { ...(marked.memory_features as Obj[])[0], optional: false };
+expect(run("feature-marked", marked).stderr.includes('has no "optional" or "core" mark'), "nobody marks a feature core.");
+const usageAdded = usageCase((u) => (u.features = (u.features as Obj[]).slice(0, 1)));
+usageAdded.usage_added = { features: [{ name: "Wider feature", used: 60, reason: "Found late." }] };
 expect(run("usage-added", usageAdded).status === 0, "usage_added covers what usage does not.");
 const usageTwice = usageCase(() => {});
 usageTwice.usage_added = { features: [{ name: "Wider feature", used: 40, reason: "Changed." }] };

@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tiesOf } from "./levels.ts";
 
 type Obj = Record<string, any>;
 const script = join(import.meta.dir, "filter.ts");
@@ -16,307 +17,224 @@ const expect = (condition: boolean, message: string) => {
   if (!condition) throw new Error(message);
 };
 
-const answer = (is: string, conditional: string[] = []) => ({
-  is,
-  label: `${is} answer`,
-  changes: conditional.length ? `Adds ${conditional.join(", ")}.` : "No entity is added.",
-  entities: ["Core Thing", ...conditional],
-  relationships: [`${is} relationship`],
-  conditional_entities: conditional,
-  runs: 1,
-  memory: 0,
-  products: [],
-});
-const result: Obj = {
+// A feature's score counts 100 organizations of the segment. An
+// entity has none.
+const feature = (name: string, used: number, entities: string[]) => ({ name, used, entities, lists: [] as string[] });
+const entity = (name: string, ...features: string[]) => ({ name, features });
+const base = (): Obj => ({
   runs: 1,
   features: [
-    { name: "Core feature", core: true, entities: ["Core Thing"], lists: [], platform_labels: [] },
-    { name: "Wider feature", core: false, entities: ["Wider Thing"], lists: [], platform_labels: [] },
-    { name: "Twin feature", core: false, entities: ["Twin Thing"], lists: [], platform_labels: [] },
-    // Enough features of a higher share that Twin feature is cut.
-    ...[1, 2, 3, 4, 5, 6].map((i) => ({ name: `Filler ${i}`, core: false, entities: [], lists: [], platform_labels: [] })),
+    feature("Records", 96, ["Record", "Record Note"]),
+    feature("Reviews", 80, ["Review"]),
+    feature("Plans", 64, ["Plan", "Plan Step"]),
+    feature("Surveys", 40, ["Survey", "Survey Reply"]),
+    feature("Twins", 34, ["Twin"]),
   ],
   entities: [
-    { name: "Core Thing", feature: "Core feature" },
-    { name: "Wider Thing", feature: "Wider feature" },
-    { name: "Twin Thing", feature: "Twin feature" },
+    entity("Record", "Records"),
+    entity("Record Note", "Records"),
+    entity("Review", "Reviews"),
+    entity("Plan", "Plans"),
+    entity("Plan Step", "Plans"),
+    entity("Survey", "Surveys"),
+    entity("Survey Reply", "Surveys"),
+    entity("Twin", "Twins"),
   ],
-  questions: [
-    { id: "core-link", topic: "Core link", feature: "Core feature", answers: [answer("direct"), answer("through", ["Core Link"])] },
-    { id: "core-split", topic: "Core split", feature: "Core feature", answers: [answer("one"), answer("split", ["Core Part"])] },
-    { id: "wider-placement", topic: "Wider placement", feature: "Wider feature", answers: [answer("child"), answer("separate")] },
-    { id: "core-stages", topic: "Core stages", feature: "Core feature", answers: [answer("once"), answer("template", ["Core Stage Template"]), answer("each")] },
-    { id: "twin-placement", topic: "Twin placement", feature: "Twin feature", answers: [answer("child"), answer("separate")] },
-  ],
-};
-const words = (ids: string[]) =>
-  Object.fromEntries(ids.map((is) => [is, { text: `Pick ${is}`, result: `${is} result` }]));
-const filterSection = (): Obj => ({
+  lists: [],
+});
+const decisions = (): Obj => ({
   features: [
-    {
-      name: "Core feature",
-      status: "core",
-      reason: "The main job.",
-      entities: [{ name: "Core Thing", share: 90, outcome: "core", reason: "Every organization keeps it." }],
-    },
-    { name: "Wider feature", status: "common", share: 80, reason: "Most organizations of the segment use this." },
-    { name: "Twin feature", status: "cut", share: 20, reason: "Few use it." },
-    ...[1, 2, 3, 4, 5, 6].map((i) => ({ name: `Filler ${i}`, status: "also_available", share: 40, reason: "Some use it." })),
-  ],
-  questions: [
-    { id: "core-link", outcome: "asked", default: "direct", shares: { direct: 60, through: 40 }, reason: "Organizations differ.", text: "Does it link directly?", hint: "Most link directly.", answers: words(["direct", "through"]) },
-    { id: "core-split", outcome: "note", default: "one", shares: { one: 90, split: 10 }, reason: "One sensible answer.", note: "Core Thing holds every part." },
-    { id: "wider-placement", outcome: "asked", default: "separate", shares: { child: 40, separate: 60 }, reason: "Organizations differ.", text: "Child or separate?", hint: "Most keep it separate.", answers: words(["child", "separate"]) },
-    { id: "core-stages", outcome: "asked", default: "template", shares: { once: 30, template: 50, each: 20 }, reason: "Most reuse a few templates.", text: "Where are stages defined?", hint: "Most use templates.", answers: words(["once", "template", "each"]) },
-  ],
-  notes: [{ text: "Core Thing holds every part.", reason: "From core-split." }],
+    ["Records", "core"], ["Reviews", "core"], ["Plans", "common"], ["Surveys", "also_available"], ["Twins", "also_available"],
+  ].map(([name, status]) => ({ name, status, reason: "By its score." })),
+  entities: [],
+  notes: [{ text: "Record holds every part.", reason: "From parts." }],
   limits: ["No source was checked."],
 });
-const resultFile = join(dir, "result.json");
-writeFileSync(resultFile, JSON.stringify(result));
-const run = (name: string, change?: (f: Obj) => void) => {
-  const section = filterSection();
-  if (change) change(section);
-  const filterFile = join(dir, `${name}.filter.json`);
-  const outFile = join(dir, `${name}.filtered.json`);
-  writeFileSync(filterFile, JSON.stringify(section));
-  const r = spawnSync("bun", [script, resultFile, filterFile, outFile], { encoding: "utf8" });
-  return { ...r, out: r.status === 0 ? (JSON.parse(readFileSync(outFile, "utf8")) as Obj) : null };
+type Change = (f: Obj, r: Obj) => void;
+const run = (name: string, change?: Change) => {
+  const [r, f] = [base(), decisions()];
+  change?.(f, r);
+  const file = (x: string) => join(dir, `${name}.${x}.json`);
+  writeFileSync(file("result"), JSON.stringify(r));
+  writeFileSync(file("filter"), JSON.stringify(f));
+  const done = spawnSync("bun", [script, file("result"), file("filter"), file("filtered")], { encoding: "utf8" });
+  return { ...done, out: done.status === 0 ? (JSON.parse(readFileSync(file("filtered"), "utf8")) as Obj) : null };
 };
-const fails = (name: string, change: (f: Obj) => void, text: string) => {
+const fails = (name: string, message: string, change: Change) => {
   const r = run(name, change);
-  expect(r.status !== 0 && r.stderr.includes(text), `${name}: expected an error containing "${text}", got: ${r.stderr}`);
+  expect(r.status !== 0 && r.stderr.includes(message), `${name}: expected an error containing "${message}", got: ${r.stderr}`);
 };
-const coreEntity = (f: Obj): Obj => f.features[0].entities[0];
+const passes = (name: string, change: Change, holds: (out: Obj) => boolean = () => true) => {
+  const r = run(name, change);
+  expect(r.status === 0 && holds(r.out!), `${name}: ${r.stderr || JSON.stringify(r.out)}`);
+};
+const byName = (list: Obj[], name: string): Obj => list.find((x) => x.name === name || x.id === name)!;
+const score = (r: Obj, name: string, used: number | null) => {
+  for (const x of r.features) if (x.name === name) x.used = used;
+};
 
 try {
-  const valid = run("valid");
-  expect(valid.status === 0, `valid failed: ${valid.stderr}`);
-  const entities = valid.out!.entities as string[];
-  expect(
-    entities.includes("Core Stage Template") && !entities.includes("Core Link") && !entities.includes("Core Part"),
-    "the filtered entities follow the defaults: template adds Core Stage Template, direct and one add nothing.",
-  );
-  expect(
-    valid.out!.questions.filter((q: Obj) => q.outcome === "asked").length === 3 &&
-      valid.out!.questions.find((q: Obj) => q.id === "core-link").answers.through.text === "Pick through",
-    "the filtered result keeps the asked questions with their words.",
+  passes("valid", () => {}, (o) =>
+    o.entities.join() === "Plan,Plan Step,Record,Record Note,Review,Survey,Survey Reply,Twin" &&
+    o.features.map((f: Obj) => `${f.status}:${f.share}`).join() === "core:96,core:80,common:64,also_available:40,also_available:34" && !("questions" in o),
   );
 
-  fails("unknown-feature", (f) => (f.features[1].name = "Missing feature"), 'unknown feature "Missing feature"');
-  fails("unknown-question", (f) => (f.questions[0].id = "missing-id"), 'unknown question "missing-id"');
-  fails("missing-reason", (f) => delete f.questions[0].reason, "reason");
-  fails("invalid-default", (f) => (f.questions[0].default = "sideways"), 'default "sideways" is not an answer');
-  fails("question-without-decision", (f) => (f.questions = f.questions.slice(1)), '"core-link" has no decision');
-  fails("feature-without-decision", (f) => (f.features = f.features.slice(0, 1)), '"Wider feature" has no decision');
-  fails("common-below-55", (f) => (f.features[1].share = 50), '"Wider feature" with a share of 50 is also_available');
-  expect(run("common-at-60", (f) => (f.features[1].share = 60)).status === 0, "60 is common.");
-  fails("default-not-highest", (f) => (f.questions[0].default = "through"), 'default "through" does not have the highest share');
-  fails("note-not-highest", (f) => (f.questions[1].default = "split"), 'say in "supports_others"');
-  const serves = "Separate parts also hold one part, at the cost of one small list.";
-  const supporting = run("note-supports-others", (f) => Object.assign(f.questions[1], { default: "split", supports_others: serves }));
-  expect(
-    supporting.status === 0 && supporting.out!.questions[1].supports_others === serves && supporting.out!.entities.includes("Core Part"),
-    `a note may take an answer that serves the other practices: ${supporting.stderr}`,
-  );
-  fails("asked-supports-others", (f) => Object.assign(f.questions[0], { default: "through", supports_others: serves }), "only for a question made a note");
-  fails("supports-others-highest", (f) => (f.questions[1].supports_others = serves), 'leave "supports_others" out');
-  fails("supports-others-empty", (f) => Object.assign(f.questions[1], { default: "split", supports_others: "" }), '"supports_others" must be a non-empty string');
-  fails("asked-at-note-share", (f) => Object.assign(f.questions[1], { outcome: "asked", text: "x", hint: "y", answers: words(["one", "split"]) }), "is a model note, not asked");
-  fails("note-without-text", (f) => delete f.questions[1].note, '"note" must be a non-empty string');
-  fails("share-not-step", (f) => (f.features[1].share = 55), "share must be 0 to 100 in steps of 10");
-  fails("bad-outcome", (f) => (f.questions[0].outcome = "dropped"), "outcome must be one of asked, note");
-  fails("question-cut-alone", (f) => (f.questions[0] = { id: "core-link", outcome: "cut", reason: "x" }), "cut only when an entity it is about is cut");
-  fails("kept-below-the-limit", (f) => (f.features[2].status = "also_available"), '"Twin feature" with a share of 20 is cut');
-  fails("cut-within-the-limit", (f) => (f.features[3].status = "cut"), '"Filler 1" with a share of 40 is also_available');
-  fails("twice", (f) => f.questions.push({ ...f.questions[0] }), "appears twice");
-  fails("asked-without-words", (f) => delete f.questions[0].text, '"text" must be a non-empty string');
-  fails("asked-answer-without-result", (f) => delete f.questions[0].answers.through.result, '"result" must be a non-empty string');
-  expect(run("core-at-60", (f) => (coreEntity(f).share = 60)).status === 0, "more than half keeps an entity in the core.");
-  fails("core-below-55", (f) => (coreEntity(f).share = 50), "stays in the core only with a share of 55 or more");
-  fails("core-cut-at-60", (f) => Object.assign(coreEntity(f), { share: 60, outcome: "cut" }), 'named in "held_by"');
-  fails("core-moved-to-cut-at-60", (f) => Object.assign(coreEntity(f), { share: 60, outcome: "moved", moved_to: "Twin feature" }), '"Twin feature" is cut');
-  expect(run("core-moved-at-60", (f) => Object.assign(coreEntity(f), { share: 60, outcome: "moved", moved_to: "Wider feature" })).status === 0, "an entity with no use without a kept feature moves there.");
-  fails("core-moved-at-85", (f) => Object.assign(coreEntity(f), { outcome: "moved", moved_to: "Wider feature" }), "with a share of 85 or more stays in the core");
-  fails("core-moved-unknown", (f) => Object.assign(coreEntity(f), { share: 50, outcome: "moved", moved_to: "Missing feature" }), "moved_to must name an optional feature");
-  fails("core-without-share", (f) => (f.features[0].entities = []), '"Core Thing" has no share');
-  fails("core-unknown-entity", (f) => (coreEntity(f).name = "Missing Thing"), '"Missing Thing" is not an entity of the core');
-  fails("core-bad-outcome", (f) => (coreEntity(f).outcome = "asked"), "outcome must be one of core, moved, cut");
-
-  const moved = run("core-moved", (f) => Object.assign(coreEntity(f), { share: 50, outcome: "moved", moved_to: "Wider feature" }));
-  expect(moved.status === 0, `core-moved failed: ${moved.stderr}`);
-  const movedCore = moved.out!.features[0].entities[0];
-  expect(
-    moved.out!.entities.includes("Core Thing") && movedCore.moved_to === "Wider feature" && movedCore.share === 50,
-    "a core entity moved to a kept feature stays in the filtered entities, with its share and target.",
-  );
-  const cut = run("core-cut", (f) => Object.assign(coreEntity(f), { share: 30, outcome: "cut" }));
-  expect(cut.status === 0, `core-cut failed: ${cut.stderr}`);
-  expect(!cut.out!.entities.includes("Core Thing"), "a cut core entity is not in the filtered entities.");
-
-  // The review merges what is the same.
-  const merging = (f: Obj) => {
-    f.features[2] = { name: "Twin feature", status: "merged", merged_into: "Wider feature", reason: "The same job as the wider feature." };
-    f.questions.push({ id: "twin-placement", outcome: "merged", merged_into: "wider-placement", reason: "Decides the same placement." });
-  };
-  const mergedRun = run("merge", merging);
-  expect(mergedRun.status === 0, `merge failed: ${mergedRun.stderr}`);
-  expect(
-    mergedRun.out!.entities.includes("Twin Thing") && mergedRun.out!.features[2].merged_into === "Wider feature",
-    "a merged feature's entities join the kept feature.",
-  );
-  const sameRun = run("same-as", (f) => {
-    merging(f);
-    f.entities = [{ name: "Twin Thing", change: "same_as", target: "Wider Thing", reason: "The same thing under another name." }];
+  // The score alone sets the level, of every feature.
+  for (const [used, status] of [[74.4, "common"], [74.5, "core"], [75, "core"], [100, "core"], [45, "common"], [44.5, "common"], [44.4, "also_available"], [0, "also_available"]] as const)
+    for (const said of ["core", "common", "also_available", "cut"]) {
+      const set: Change = (f, r) => {
+        score(r, "Reviews", used);
+        byName(f.features, "Reviews").status = said;
+      };
+      if (said === status) passes(`level-${used}-${said}`, set);
+      else fails(`level-${used}-${said}`, `"Reviews" with a score of ${Math.round(used)} is ${status}`, set);
+    }
+  passes("one-core", (f, r) => { score(r, "Reviews", 60); byName(f.features, "Reviews").status = "common"; });
+  fails("no-core", "no feature has a score of 75 or more", (f, r) => {
+    for (const x of r.features) x.used = Math.min(x.used, 70);
+    for (const n of ["Records", "Reviews"]) byName(f.features, n).status = "common";
   });
-  expect(sameRun.status === 0 && !sameRun.out!.entities.includes("Twin Thing"), `an entity that is the same as another leaves the result: ${sameRun.stderr}`);
-  const moveRun = run("move", (f) => {
-    f.entities = [{ name: "Twin Thing", change: "move", to: "Wider feature", reason: "It serves the wider job." }];
-  });
-  expect(moveRun.status === 0 && moveRun.out!.entities.includes("Twin Thing"), `an entity moved from a cut feature into a kept one stays: ${moveRun.stderr}`);
-  fails("merged-question-missing", (f) => {
-    f.features[2] = { name: "Twin feature", status: "merged", merged_into: "Wider feature", reason: "Same job." };
-  }, '"twin-placement" has no decision');
-  fails("merged-into-cut", (f) => {
-    merging(f);
-    f.features[1] = { ...f.features[1], status: "cut", share: 20 };
-    f.features[2].merged_into = "Wider feature";
-  }, 'which is not a kept feature');
-  fails("merged-into-unknown-question", (f) => {
-    merging(f);
-    f.questions[f.questions.length - 1].merged_into = "missing-id";
-  }, 'is merged into "missing-id", which is not asked or made a note');
-  fails("bad-change", (f) => {
-    f.entities = [{ name: "Twin Thing", change: "rename", reason: "x" }];
-  }, "change must be one of same_as, move, cut, keep");
-  fails("move-to-cut", (f) => {
-    f.entities = [{ name: "Wider Thing", change: "move", to: "Twin feature", reason: "x" }];
-  }, '"Twin feature" is not a kept feature');
+  // Nobody can say otherwise.
+  fails("share-given", 'leave "share" out', (f) => (f.features[0].share = 96));
+  fails("overrule-feature", 'leave "overrule" out', (f) => (f.features[2].overrule = "It feels bigger."));
+  fails("overrule-entity", 'leave "overrule" out', (f) => f.entities.push({ name: "Survey Reply", change: "cut", overrule: "x", reason: "x" }));
+  fails("entities-in-feature", '"entities" is not part of', (f) => (f.features[0].entities = []));
+  fails("feature-without-score", '"Reviews" has no score in the result', (_, r) => score(r, "Reviews", null));
 
-  // A question moves with the entities its answers create.
-  const movedQuestion = run("question-move", (f) => {
-    f.questions[3].feature = "Wider feature";
-  });
-  expect(
-    movedQuestion.status === 0 && movedQuestion.out!.questions[3].feature === "Wider feature" && movedQuestion.out!.entities.includes("Core Stage Template"),
-    `a question moved to a kept feature keeps its default's entities: ${movedQuestion.stderr}`,
-  );
-  fails("question-move-to-cut", (f) => {
-    f.questions[3].feature = "Twin feature";
-  }, '"Twin feature" is not a kept feature');
-  fails("answer-created-entity-move", (f) => {
-    f.entities = [{ name: "Core Stage Template", change: "move", to: "Wider feature", reason: "x" }];
-  }, "moves with its question");
-
-  // With estimates in the result, the filter decides from them.
-  const estimated: Obj = JSON.parse(JSON.stringify(result));
-  estimated.features[1].used = 72.5;
-  estimated.features[2].used = 80;
-  estimated.entities[0].used = 92;
-  Object.assign(estimated.questions[0].answers[0], { used: 64 });
-  Object.assign(estimated.questions[0].answers[1], { used: 36 });
-  writeFileSync(resultFile, JSON.stringify(estimated));
-  const fromResult = (f: Obj) => {
-    delete f.features[1].share;
-    delete coreEntity(f).share;
-    delete f.questions[0].shares;
-    f.features[2] = { name: "Twin feature", status: "cut", share: 20, overrule: "The runs counted another job.", reason: "Few use it." };
-  };
-  const used = run("used", fromResult);
-  expect(
-    used.status === 0 && used.out!.features[1].share === 73 && coreEntity(used.out!).share === 92 && used.out!.questions[0].shares.direct === 64 && used.out!.features[2].overrule,
-    `shares come from the result, and an overrule is kept: ${used.stderr}`,
-  );
-  fails("used-other-share", (f) => { fromResult(f); f.features[1].share = 90; }, "the result's estimate is 73");
-  fails("used-common", (f) => { fromResult(f); f.features[1].status = "also_available"; }, "with a share of 73 is common");
-  fails("used-other-shares", (f) => { fromResult(f); f.questions[0].shares = { direct: 40, through: 60 }; }, "the shares come from the result");
-  for (const [mean, status] of [[54.4, "also_available"], [55, "common"], [56.7, "common"]] as const) {
-    writeFileSync(resultFile, JSON.stringify({ ...estimated, features: estimated.features.map((f: Obj, i: number) => (i === 1 ? { ...f, used: mean } : f)) }));
-    expect(run(`line-${mean}`, (f) => { fromResult(f); f.features[1].status = status; }).status === 0, `${mean} is ${status}.`);
-  }
-  // The highest four are common, and a tie across that limit is not split.
-  const none = (x: Obj) => !String(x.name ?? "").startsWith("Filler") && x.name !== "Twin feature";
-  const extra = (i: number) => `Extra feature ${i}`;
-  const shares = (values: number[], common: number, name: string, keep = values.length) => {
-    const added = values.slice(1);
-    writeFileSync(
-      resultFile,
-      JSON.stringify({
-        ...estimated,
-        features: [
-          ...estimated.features.map((f: Obj, i: number) => (i === 1 ? { ...f, used: values[0] } : f)).filter(none),
-          ...added.map((used, i) => ({ ...estimated.features[2], name: extra(i), entities: [], lists: [], platform_labels: [], used })),
-        ],
-        entities: estimated.entities.filter((e: Obj) => e.feature !== "Twin feature"),
-        questions: estimated.questions.filter((q: Obj) => q.feature !== "Twin feature"),
-      }),
-    );
-    const decide = (count: number, last = keep) => (f: Obj) => {
-      fromResult(f);
-      f.features = f.features.filter(none);
-      f.features[1].status = count > 0 ? "common" : "also_available";
-      added.forEach((_, i) => f.features.push({ name: extra(i), status: i + 1 < count ? "common" : i + 1 < last ? "also_available" : "cut", reason: "x" }));
+  // The highest eight from 45 are common, the next eight also
+  // available, core has no limit, and a tie across either border is not split.
+  const levels = (name: string, scores: number[], common: number, keep = scores.length) => {
+    const set = (c: number, k: number): Change => (f, r) => {
+      const gone = ["Plans", "Surveys", "Twins"];
+      r.features = r.features.filter((x: Obj) => !gone.includes(x.name));
+      r.entities = r.entities.filter((x: Obj) => !gone.includes(x.features[0]));
+      f.features = f.features.filter((x: Obj) => !gone.includes(x.name));
+      scores.forEach((used, i) => {
+        r.features.push(feature(`F${i}`, used, [`E${i}`]));
+        r.entities.push(entity(`E${i}`, `F${i}`));
+        f.features.push({ name: `F${i}`, status: i < c ? "common" : i < k ? "also_available" : "cut", reason: "x" });
+      });
     };
-    const right = run(`common-${name}`, decide(common));
-    expect(right.status === 0, `${name}: ${common} common: ${right.stderr}`);
-    for (const wrong of [common - 1, common + 1].filter((n) => n >= 0 && n <= values.length))
-      expect(run(`common-${name}-${wrong}`, decide(wrong)).status !== 0, `${name}: ${wrong} common must fail.`);
-    for (const wrong of [keep - 1, keep + 1].filter((n) => n > common && n <= values.length))
-      expect(run(`kept-${name}-${wrong}`, decide(common, wrong)).status !== 0, `${name}: ${wrong} kept must fail.`);
+    passes(`${name}-right`, set(common, keep));
+    for (const c of [common - 1, common + 1]) if (c >= 0 && c <= keep) fails(`${name}-common-${c}`, "with a score of", set(c, keep));
+    for (const k of [keep - 1, keep + 1]) if (k >= common && k <= scores.length) fails(`${name}-kept-${k}`, "with a score of", set(common, k));
   };
-  shares([88, 88, 78, 76, 60, 58, 56], 4, "highest-four");
-  shares([80, 70, 60, 58], 4, "exactly-four");
-  shares([80, 70, 60, 54], 3, "below-the-line");
-  shares([54, 40], 0, "none");
-  shares([80, 70, 65, 60, 60, 50], 3, "tie-begins-at-four");
-  shares([80, 70, 60, 60, 60, 50], 5, "tie-begins-at-three");
-  shares([60, 60, 60, 60, 60, 60], 6, "all-tied");
-  shares([80, 70, 60.4, 59.6, 59.5, 58], 5, "tie-of-rounded-shares");
-  shares([80, 70, 65, 60, 60, 60, 50], 3, "tie-of-three-at-four");
-  // The same rule at the limit of seven optional features.
-  shares([88, 78, 70, 64, 52, 50, 44, 42, 34], 4, "highest-seven", 7);
-  shares([88, 78, 70, 64, 52, 50, 44, 44, 34], 4, "tie-begins-at-seven", 6);
-  shares([88, 78, 70, 64, 52, 44, 44, 44, 34], 4, "tie-begins-at-six", 8);
-  writeFileSync(resultFile, JSON.stringify(estimated));
-  const intoCore = (f: Obj) => {
-    fromResult(f);
-    f.features[2] = { name: "Twin feature", status: "merged", merged_into: "Core feature", reason: "Same job." };
-    f.questions.push({ id: "twin-placement", outcome: "merged", merged_into: "wider-placement", reason: "Same." });
+  levels("highest-eight", [74, 72, 70, 68, 66, 64, 62, 60, 58, 56], 8);
+  levels("below-the-line", [74, 70, 45, 44, 40], 3);
+  levels("nothing-common", [44, 40, 30], 0);
+  levels("tie-ends-at-eight", [74, 72, 70, 68, 66, 64, 60, 60, 58], 8);
+  levels("tie-begins-at-eight", [74, 72, 70, 68, 66, 64, 62, 60, 60], 7);
+  levels("tie-begins-at-five", [74, 72, 70, 68, 60, 60, 60, 60, 60, 55], 4);
+  levels("tie-begins-at-four", [74, 72, 70, 60, 60, 60, 60, 60, 60, 55], 9);
+  levels("all-tied", [60, 60, 60, 60, 60, 60, 60, 60, 60, 60], 10);
+  levels("tie-of-rounded-scores", [74, 72, 70, 68, 66, 64, 62, 60.4, 59.6, 58], 7);
+  levels("next-eight", [70, 44, 43, 42, 41, 40, 38, 36, 34, 32, 30], 1, 9);
+  levels("next-tie-at-eight", [70, 44, 43, 42, 41, 40, 38, 36, 30, 30, 20], 1, 8);
+  levels("next-tie-at-four", [70, 44, 43, 42, 30, 30, 30, 30, 30, 30, 20], 1, 10);
+  levels("both-full", [74, 72, 70, 68, 66, 64, 62, 60, 58, 56, 44, 43, 42, 41, 40, 38, 36], 8, 16);
+  // Scorers who compared the features of a tie decide it; those they
+  // put in the same place stay equal.
+  const tied = (orders: (number | null)[], statuses: string): Change => (f, r) => {
+    const gone = ["Plans", "Surveys", "Twins"];
+    r.features = r.features.filter((x: Obj) => !gone.includes(x.name));
+    r.entities = r.entities.filter((x: Obj) => !gone.includes(x.features[0]));
+    f.features = f.features.filter((x: Obj) => !gone.includes(x.name));
+    [44, 43, 42, 41, 40, 38, 36, 30, 30, 30].forEach((used, i) => {
+      r.features.push({ ...feature(`F${i}`, used, [`E${i}`]), ...(i > 6 && orders[i - 7] !== null ? { tie_order: orders[i - 7] } : {}) });
+      r.entities.push(entity(`E${i}`, `F${i}`));
+      f.features.push({ name: `F${i}`, status: i < 7 || statuses[i - 7] === "+" ? "also_available" : "cut", reason: "x" });
+    });
   };
-  fails("merged-into-core-below-85", intoCore, "merged into the core everyone gets it");
-  expect(run("merged-into-core-overrule", (f) => { intoCore(f); f.features[2].overrule = "It is the core job itself."; }).status === 0, "an overrule merges it into the core.");
+  passes("tie-open", tied([null, null, null], "---"));
+  passes("tie-decided", tied([2.4, 1.2, 2.4], "-+-"));
+  fails("tie-decided-other", '"F7" with a score of 30 is cut', tied([2.4, 1.2, 2.4], "+--"));
+  passes("tie-same-place", tied([1.5, 1.5, 3], "---"));
+  fails("tie-same-place-split", '"F7" with a score of 30 is cut', tied([1.5, 1.5, 3], "+--"));
+  const scored = (shares: number[]) => shares.map((share, i) => ({ name: `F${i}`, share, runs: 2 }));
+  const ties = (shares: number[]) => tiesOf(scored(shares), 5).map((x) => x.join("+")).join(" ");
+  expect(ties([90, 44, 43, 42, 41, 40, 38, 36, 30, 30, 30, 20]) === "F8+F9+F10", "the end of the second list falls into a tie.");
+  expect(ties([90, 44, 43, 42, 41, 40, 38, 30, 30, 20]) === "", "a tie that fits needs no comparison.");
+  expect(ties([74, 72, 70, 68, 66, 64, 62, 60, 60, 40, 40, 40, 40, 40, 40, 40, 40, 40]) === "F7+F8 F9+F10+F11+F12+F13+F14+F15+F16+F17", "both lists can end in a tie.");
+  expect(ties(Array(20).fill(60)).split("+").length === 20, "one tie over both ends is compared once.");
+  expect(tiesOf(scored([90, 44, 43, 42, 41, 40, 38, 36, 30, 30]).map((x, i) => ({ ...x, order: i })), 5).length === 0, "a tie that is decided is none.");
 
-  // Entities of kept features: one few use needs a decision.
-  const small: Obj = JSON.parse(JSON.stringify(result));
-  small.entities.push(
-    { name: "Rare Thing", feature: "Wider feature", used: 40 },
-    { name: "Frequent Thing", feature: "Wider feature", used: 70 },
-  );
-  small.features[1].entities.push("Rare Thing", "Frequent Thing");
-  small.features[1].lists.push("Rare Reason");
-  small.lists = [{ name: "Rare Reason", feature: "Wider feature", used: null }];
-  small.questions.push({ id: "rare-placement", topic: "Rare placement", feature: "Wider feature", entities: ["Wider Thing", "Rare Thing"], answers: [answer("child"), answer("separate")] });
-  writeFileSync(resultFile, JSON.stringify(small));
-  const cutRare = (f: Obj) => {
-    f.entities = [{ name: "Rare Thing", change: "cut", reason: "Few use it." }];
-    f.questions.push({ id: "rare-placement", outcome: "cut", reason: "It places an entity that is not built." });
+  // In a merge, what only one run found can be common but is not in
+  // the second list, and takes no place there.
+  const once = (used: number, status: string, runs = 1, of = 5): Change => (f, r) => {
+    r.runs = of;
+    for (const x of r.features) x.runs = 5;
+    byName(r.features, "Twins").runs = runs;
+    score(r, "Twins", used);
+    byName(f.features, "Twins").status = status;
   };
-  const rareNote = { id: "rare-placement", outcome: "note", default: "child", shares: { child: 80, separate: 20 }, reason: "x", note: "Fields on Wider Thing hold it." };
-  const rare = run("entity-cut", cutRare);
-  expect(rare.status === 0 && !rare.out!.entities.includes("Rare Thing") && rare.out!.entities.includes("Frequent Thing"), `a cut entity leaves the result: ${rare.stderr}`);
-  fails("entity-undecided", (f) => { cutRare(f); f.entities = []; }, '"Rare Thing" is used by 40 of 100 with "Wider feature" and has no decision');
-  const keepRare = run("entity-keep", (f) => { f.entities = [{ name: "Rare Thing", change: "keep", reason: "The law requires it." }]; f.questions.push(rareNote); });
-  expect(keepRare.status === 0 && keepRare.out!.entities.includes("Rare Thing"), `an entity few use stays with a reason: ${keepRare.stderr}`);
-  fails("entity-cut-frequent", (f) => { cutRare(f); f.entities.push({ name: "Frequent Thing", change: "cut", reason: "x" }); }, '70 of 100 use "Frequent Thing"');
-  expect(run("entity-cut-held", (f) => { cutRare(f); f.entities.push({ name: "Frequent Thing", change: "cut", held_by: "Wider Thing", reason: "x" }); }).status === 0, "a field of another entity holds it.");
-  fails("entity-held-by-cut", (f) => { cutRare(f); f.entities.push({ name: "Frequent Thing", change: "cut", held_by: "Rare Thing", reason: "x" }); }, "is not an entity that is built");
-  expect(run("entity-cut-overruled", (f) => { cutRare(f); f.entities.push({ name: "Frequent Thing", change: "cut", share: 30, overrule: "The runs counted products.", reason: "x" }); }).status === 0, "an overruled share decides.");
-  fails("note-about-cut", (f) => { cutRare(f); f.questions[4] = rareNote; }, "which is cut; cut the question too");
-  expect(run("note-about-held", (f) => { cutRare(f); f.entities[0].held_by = "Wider Thing"; f.questions[4] = rareNote; }).status === 0, "a note may say what holds a cut entity.");
-  fails("asked-about-held", (f) => { cutRare(f); f.entities[0].held_by = "Wider Thing"; f.questions[4] = { ...rareNote, outcome: "asked", shares: { child: 60, separate: 40 }, text: "x", answers: words(["child", "separate"]) }; }, "which is cut; cut the question too");
-  fails("core-entity-in-changes", (f) => { cutRare(f); f.entities.push({ name: "Core Thing", change: "cut", reason: "x" }); }, "is an entity of the core; decide it there");
-  fails("answer-created-cut", (f) => { cutRare(f); f.entities.push({ name: "Core Link", change: "cut", reason: "x" }); }, "follows its question");
-  expect(run("list-cut", (f) => { cutRare(f); f.entities.push({ name: "Rare Reason", change: "cut", reason: "Nothing uses it." }); }).status === 0, "a list nothing uses is cut.");
+  passes("found-once-cut", once(40, "cut"));
+  fails("found-once-offered", '"Twins" with a score of 40 is cut', once(40, "also_available"));
+  passes("found-once-common", once(60, "common"));
+  passes("found-twice-offered", once(40, "also_available", 2));
+  passes("one-run-offers-all", once(40, "also_available", 1, 1));
+
+  // Entities have no score: each is built with every feature that
+  // needs it, and only the review changes that.
+  const note = (f: Obj, change: Obj) => f.entities.push({ name: "Record Note", reason: "x", ...change });
+  const step = (f: Obj, change: Obj) => f.entities.push({ name: "Plan Step", reason: "x", ...change });
+  const featuresOf = (o: Obj, name: string) => byName(o.placement, name)?.features.join();
+  passes("entity-without-a-word", () => {}, (o) => featuresOf(o, "Plan Step") === "Plans" && !("share" in byName(o.placement, "Plan Step")));
+  passes("entity-in-two", (_, r) => { byName(r.entities, "Plan Step").features = ["Plans", "Surveys"]; }, (o) => featuresOf(o, "Plan Step") === "Plans,Surveys");
+  passes("entity-in-kept-and-cut", (f, r) => {
+    byName(r.entities, "Plan Step").features = ["Plans", "Rare"];
+    r.features.push(feature("Rare", 5, ["Rare Thing"]), ...[1, 2, 3, 4, 5, 6].map((i) => feature(`F${i}`, 30, [`E${i}`])));
+    r.entities.push(entity("Rare Thing", "Rare"), ...[1, 2, 3, 4, 5, 6].map((i) => entity(`E${i}`, `F${i}`)));
+    f.features.push({ name: "Rare", status: "cut", reason: "x" }, ...[1, 2, 3, 4, 5, 6].map((i) => ({ name: `F${i}`, status: "also_available", reason: "x" })));
+  }, (o) => featuresOf(o, "Plan Step") === "Plans" && !byName(o.placement, "Rare Thing") && o.entities.includes("Plan Step"));
+  fails("entity-in-none", '"Plan Step" names no feature', (_, r) => (byName(r.entities, "Plan Step").features = []));
+  passes("entity-cut", (f) => note(f, { change: "cut" }), (o) => !o.entities.includes("Record Note") && !byName(o.placement, "Record Note"));
+  passes("entity-moved", (f) => note(f, { change: "move", to: ["Plans"] }), (o) => featuresOf(o, "Record Note") === "Plans");
+  passes("entity-moved-to-two", (f) => step(f, { change: "move", to: ["Plans", "Reviews"] }), (o) => featuresOf(o, "Plan Step") === "Plans,Reviews");
+  passes("moved-to-one-name", (f) => note(f, { change: "move", to: "Plans" }), (o) => featuresOf(o, "Record Note") === "Plans");
+  fails("moved-to-none", '"to" must name every kept feature', (f) => note(f, { change: "move", to: [] }));
+  fails("moved-to-unknown", '"Missing" is not a kept feature', (f) => note(f, { change: "move", to: ["Plans", "Missing"] }));
+  passes("cut-held", (f) => note(f, { change: "cut", held_by: "Record" }));
+  passes("cut-held-in-other-core", (f) => note(f, { change: "cut", held_by: "Review" }));
+  fails("cut-held-in-optional", 'is in "Plans", which is not built whenever "Records" is', (f) => note(f, { change: "cut", held_by: "Plan" }));
+  fails("cut-held-in-one-of-two", 'which is not built whenever "Surveys" is', (f, r) => { byName(r.entities, "Plan Step").features = ["Plans", "Surveys"]; step(f, { change: "cut", held_by: "Plan" }); });
+  fails("held-by-cut", "is not an entity that is built", (f) => { note(f, { change: "cut", held_by: "Plan Step" }); step(f, { change: "cut", held_by: "Plan" }); });
+  // The same thing takes over the features of the one it replaces.
+  passes("same-as", (f) => step(f, { change: "same_as", target: "Survey" }), (o) => !o.entities.includes("Plan Step") && featuresOf(o, "Survey") === "Surveys,Plans");
+  fails("same-as-cut", "which is not built itself", (f) => { step(f, { change: "same_as", target: "Record Note" }); note(f, { change: "cut" }); });
+  fails("same-as-itself", "cannot be the same as itself", (f) => step(f, { change: "same_as", target: "Plan Step" }));
+  fails("nothing-left", 'nothing is left of "Twins"', (f) => f.entities.push({ name: "Twin", change: "cut", reason: "x" }));
+  fails("nothing-left-moved", 'nothing is left of "Twins"', (f) => f.entities.push({ name: "Twin", change: "move", to: ["Surveys"], reason: "x" }));
+  fails("nothing-left-of-two", 'nothing is left of "Plans"', (f) => { for (const name of ["Plan", "Plan Step"]) f.entities.push({ name, change: "move", to: ["Surveys"], reason: "x" }); });
+  passes("same-as-leaves-the-other", (f) => f.entities.push({ name: "Twin", change: "same_as", target: "Survey", reason: "x" }), (o) => featuresOf(o, "Survey") === "Surveys,Twins");
+
+  // Merged features bring their entities along.
+  const merge = (into: string): Change => (f) => {
+    Object.assign(byName(f.features, "Twins"), { status: "merged", merged_into: into });
+  };
+  passes("merge", merge("Surveys"), (o) => o.entities.includes("Twin"));
+  fails("merge-into-core", '"Twins" (34) is not built for everyone, so it does not join "Records" (96)', merge("Records"));
+  fails("merge-into-core-cut", "It keeps the level of its own score", (f, r) => { merge("Records")(f, r); f.entities.push({ name: "Twin", change: "cut", reason: "x" }); });
+  passes("merge-into-core-adds-nothing", (f, r) => { merge("Records")(f, r); f.entities.push({ name: "Twin", change: "same_as", target: "Record", reason: "A twin is a record under a record." }); }, (o) => !o.entities.includes("Twin"));
+  passes("merge-into-core-all-there", (f, r) => { merge("Records")(f, r); byName(r.entities, "Twin").features = ["Twins", "Reviews"]; }, (o) => featuresOf(o, "Twin") === "Records,Reviews");
+  fails("merge-into-core-same-as-optional", "It keeps the level of its own score", (f, r) => { merge("Records")(f, r); f.entities.push({ name: "Twin", change: "same_as", target: "Survey", reason: "x" }); });
+  passes("merge-core-into-core", (f) => { Object.assign(byName(f.features, "Reviews"), { status: "merged", merged_into: "Records" }); }, (o) => o.entities.includes("Review"));
+  fails("merge-into-lower", "merge into the one with the higher score", (f, r) => { merge("Surveys")(f, r); score(r, "Twins", 50); });
+  fails("merge-into-unknown", "which is not a kept feature", merge("Missing"));
+
+  // There are no questions: every entity is in a feature.
+  fails("questions-in-filter", 'leave "questions" out', (f) => (f.questions = []));
+  fails("questions-in-result", "run the research again", (_, r) => (r.questions = []));
+
+  // Names and changes that are not there.
+  fails("unknown-feature", 'unknown feature "Missing"', (f) => (f.features[1].name = "Missing"));
+  fails("feature-without-decision", '"Plans" has no decision', (f) => f.features.splice(2, 1));
+  fails("missing-reason", '"reason" must be a non-empty string', (f) => delete f.features[0].reason);
+  fails("feature-twice", 'feature "Records" appears twice', (f) => f.features.push({ ...f.features[0] }));
+  fails("bad-change", "change must be one of same_as, move, cut.", (f) => note(f, { change: "rename" }));
+  fails("keep-is-gone", "change must be one of", (f) => note(f, { change: "keep" }));
+  fails("entity-twice", '"Record Note" appears twice', (f) => { note(f, { change: "cut" }); note(f, { change: "cut" }); });
+  fails("unknown-entity", '"Missing" is not an entity or list of the result', (f) => f.entities.push({ name: "Missing", change: "cut", reason: "x" }));
+  passes("list-cut", (f, r) => { r.lists.push({ name: "Rare Reason", features: ["Surveys"] }); f.entities.push({ name: "Rare Reason", change: "cut", reason: "Nothing uses it." }); });
 
   console.log(`Filter checks passed: ${checks}`);
 } finally {

@@ -5,7 +5,7 @@ description: >-
   domain. Use for requests to build a business application, internal
   tool or department system, in any wording. Classifies cross-domain,
   SaaS-domain, job-to-be-done and subset requests, researches the
-  right product evidence, asks the decisions where they diverge, then builds
+  right product evidence, asks which features to include, then builds
   the agent-first system of record: entities, relationships, roles,
   permissions, rules and business logic, from a data model driven by
   metadata.
@@ -21,8 +21,9 @@ This skill does the work a business analyst does before a system is
 bought: classify whether the request crosses SaaS domains, mirrors
 a known SaaS domain, names a job with no known domain, or names a
 narrow subset of a wider domain. Then find out what the right
-products or adjacent evidence show, separate agreement from
-divergence, ask the user only the diverging decisions, then build.
+products or adjacent evidence show, separate what most
+organizations use from what only some do, ask the user only which
+of the optional features to include, then build.
 Whether the module already exists on your
 instance is unknown until the module-exists check below. If it
 exists, extend it; if not, build it new.
@@ -106,7 +107,7 @@ against `tests/transcript-check.md`.
      answer is not settled in intake, name wider work as
      unmodeled expansion groups and ask the aggregate scope
      question first. Model only the narrow job until answered.
-     Never model the wider domain as optional features to explain
+     Never model the wider domain as features to explain
      the question. Default: a request that does not name the
      full system starts narrow, as a subset, until the scope
      question widens it. Only the request text naming the
@@ -216,30 +217,28 @@ against `tests/transcript-check.md`.
    write the decisions as `filter.json` and run
    `bun scripts/filter.ts`, which checks them and writes the
    filtered result.
-   It decides which features are kept, common or also available,
-   which questions are asked or fixed as model notes, and each
-   default, within at most 8 features and 6 questions. The
+   The scores decide which features are core, common, also
+   available or cut; the filter decides what is the same thing,
+   which entities a feature needs, and the model notes. The
    overview, the decisions and the build come from the filtered
    result.
 6. **Show the short result.** One message with the model the
    filtered result holds, as section 3 of `references/filter.md`
    drafts it: scenario and vendor role in one line, the process
    domain and lifecycles in one line, each feature with its
-   entities, lists and platform labels (core feature first), the
+   entities and lists (core features first), the
    neighboring domains one line each, and the completeness result
    in one line. Name additions, boundary decisions, the bundled
    intake question, the subset scope question, and the
-   completeness and variance lines the way section 9 names them,
+   completeness and variance lines the way that section names them,
    one line each when there are any, in plain words. Then products
-   with their scenario role, the decision count and the decision
-   topics only, never the questions or their hints: those come
-   one at a time in step 8, each with its own context. List the
-   model notes the filter fixed from questions under "Fixed", one
+   with their scenario role. List the
+   model notes under "Fixed", one
    short line each with its reason. Name what the research could
    not verify plainly, as limits, not as flaws. Offer the full
    table with sources in one line for anyone who wants to check
-   the research; do not force it on users who only want the
-   decisions. A user who wants to decide a fixed note or a limit
+   the research; do not force it on users who only want to choose.
+   A user who wants to decide a fixed note or a limit
    gets it as a decision.
 7. **Module-exists check.** Tell the user "Checking your instance
    for an existing module…". Then, from this skill's directory,
@@ -253,25 +252,17 @@ against `tests/transcript-check.md`.
    use-semantius deduplication.
 8. **Decisions.** The decisions are the filtered result's
    decisions, in the order and with the meaning
-   `references/filter.md` gives them, unchanged. Which questions
-   exist at all, and what each one decides, is defined there, not
-   here. The candidate type and materiality stay in the research
-   record; the user hears the question, the hint and the answer
-   texts. What an answer builds is for the build, never shown. The filter's kept
-   questions are the count before any answer. The optional-features
-   question is asked first and is not counted or numbered.
-   Once it is answered, count the decisions that remain open,
-   with decisions inside features the user did not choose
-   already out, and number those in the order they are asked:
-   Decision 1 of N, Decision 2 of N, up to Decision N of N.
-   The total N is fixed from that point and numbers are never
-   reused.
+   `references/filter.md` gives them, unchanged: the scope
+   question, the bundled intake question and the boundary
+   decisions when there are any, each in its own message, then the
+   optional features in two short lists. Nothing else is asked.
+   Every entity is in a feature, so choosing the features decides
+   which entities are built.
    The researched entities decide the scope;
    fields, lifecycle states, who takes each step, lists and the
    instance comparison are left to use-semantius. Ask only the
    decisions. Do not present relationships, states,
-   cardinalities or roles, except where a decision is about them;
-   state names stay with use-semantius. Do not re-present the entity list
+   cardinalities or roles; they stay with use-semantius. Do not re-present the entity list
    from step 6; use-semantius shows it once more, adjusted by
    the answers, before anything is created. The decisions are
    the scope: after them, no second scope question. In
@@ -280,35 +271,19 @@ against `tests/transcript-check.md`.
    request and the intake answers against the decisions: a
    decision already answered, in either direction, is taken as
    answered and is not asked again. If the request answered all of
-   them, ask nothing. Otherwise ask upfront, counting only the
-   decisions still open and naming the ones taken from the
-   request, in this shape:
+   them, ask nothing.
 
-   ```
-   There are 5 decisions where implementations diverge: <topics>.
-
-   A. Decide each one yourself, one question at a time. We
-   recommend this: the tailored model fits better.
-
-   B. Take the recommended answer for all 5.
-
-   How do you want to proceed? Reply A or B.
-   ```
-
-   A reply of B, or no reply at all, applies every recommended
-   answer to the open decisions. On A, ask one decision per
-   message, in order, then wait for the answer before the next.
-   Never present all decisions at once and never ask for reply
-   codes like 1a 2b; each message carries its own context, because
+   Ask one decision per message, in order, then wait for the answer
+   before the next; each message carries its own context, because
    what was shown earlier is lost by the time the question is read.
-   Shape: the topic, the hint when there is one, the options with
-   the recommended one first, and the question last, yes or no
-   with two options. Nothing in it shows a share, what other
-   organizations do, the research, a product or what an option
-   builds:
+   No reply takes the recommended answer. A scope or boundary
+   decision has this shape: the topic, a hint when one helps, the
+   options with the recommended one first, and the question last.
+   Nothing in it shows a share, what other organizations do, the
+   research or a product:
 
    ```
-   **Decision 1 of 5: <the topic, in the user's words>**
+   **<The topic, in the user's words>**
 
    <When to pick which, in the user's terms, when that helps.>
 
@@ -319,63 +294,52 @@ against `tests/transcript-check.md`.
    <The question about the user's practice>? Reply A or B.
    ```
 
-   In both shapes the blank lines are required: every option
+   The blank lines are required: every option
    starts its own paragraph. Without a blank line before it, chat
    runs the options together into one block nobody can read.
    When a recommended answer holds only unless the request asks
    otherwise, say so in the mark: "(recommended, unless the
    prompt asks for ...)".
 
-   Optional features are one yes or no decision, asked first,
-   all in one message. Each feature names its job and the
-   entities it holds, so the user chooses a capability with
-   its entities, never a label. A feature the research
-   recommends, because most organizations like the user's do
-   that work, is marked as common; the user still picks the
-   work they need. Work the request names is never an optional
-   feature: named work is inside the module. The reply options
-   are all, none, common when at least one feature is marked
-   common, or a selection. Match the grammar to the count: with
-   one feature, ask in the singular.
+   Optional features are yes or no, in two short
+   lists, each in its own message: the common features, with the
+   advice to include them all, then the ones also available. A list
+   with nothing in it is not asked. Each feature names its job and
+   the entities it holds, so the user chooses a capability with
+   its entities, never a label. The core features are built for
+   everyone and are not listed. Work the request names is never an
+   optional feature: named work is inside the module. The reply
+   options are all, none, or a selection. Match the grammar to the
+   count: with one feature, ask in the singular.
 
    ```
-   **Optional features**
+   **Common features**
 
-   Which of these features do you need in the module?
+   We recommend including all of these. Do you want them all?
 
-   - <Feature A> (common): <its job>. Holds <Entity X> and
-   <Entity Y>.
+   - <Feature A>: <its job>. Holds <Entity X> and <Entity Y>.
 
    - <Feature B>: <its job>. Holds <Entity Z>.
 
-   Reply "all", "none", "common", or the ones you want.
+   Reply "all", "none", or the ones you want.
    ```
 
-   Without a common feature, the reply line has no "common".
-
-   With one feature only:
+   Then, after the answer:
 
    ```
-   **Optional features**
+   **Additional features**
 
-   Do you need this feature in the module?
+   Do you want any of these too?
 
-   - <Feature A>: <its job>. Holds <Entity X>.
+   - <Feature C>: <its job>. Holds <Entity W>.
 
-   Reply "all" for this feature, "none", or name what you want
-   changed.
+   Reply "none", "all", or the ones you want.
    ```
-
-   A later modeling decision that belongs to a feature
-   the user did not choose is not counted after this answer:
-   it is already out when the remaining decisions are counted
-   and numbered, so the total does not change later.
 9. **Build** per use-semantius, as the module name and slug
    confirmed in step 2, exactly that name and slug. Hand over the
    decided scope from the filtered result, adjusted by the
-   answers: the chosen features with their entities, lists and
-   platform labels, the shared reference entities, the chosen
-   modeling-choice answers, the model notes, each
+   answers: the chosen features with their entities and lists,
+   the shared reference entities, the model notes, each
    entity's bands and the products line, as the filtered result
    holds them. Entities of a
    feature the user did not choose are not built.
@@ -388,8 +352,8 @@ against `tests/transcript-check.md`.
    recommended ones: the user just chose them, and "not
    recommended" second-guesses the choice. They are also not a
    difference from the products to point out. Before sending the
-   list, check it against every answer: what an answer removed or
-   merged is not in it, what an answer added is.
+   list, check it against every answer: the entities of every chosen
+   feature are in it, and nothing else is.
    Verify: module verification ends "Nothing created or changed".
 10. **Report the counts first.** The final response opens with the
    verification run's `first line:` unchanged: entities, fields,

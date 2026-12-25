@@ -13,12 +13,10 @@
 // Memory is written before search and never rewritten. Once a search
 // section exists, the script refuses a change to a memory section,
 // except what the process allows after search:
-// - modeling_choice_checks: candidates found in reconciliation are
-//   added; every memory candidate stays exactly as it was;
 // - process: boundary_facts covers added features and neighboring
 //   domains;
 // - with --expansion-pass, the expansion pass of a subset adds
-//   features, entities and checks and records the scope answer;
+//   features and entities and records the scope answer;
 //   memory entries already written stay exactly as they were.
 //
 // The estimate of use (usage) is written before the first search
@@ -41,7 +39,6 @@ const MEMORY = [
   "memory_features",
   "neighboring_domains",
   "memory_entities",
-  "modeling_choice_checks",
   "usage",
   "memory_vendors",
 ];
@@ -53,7 +50,6 @@ const SEARCH = [
   "boundary_checks",
   "reconciliation",
   "optional_verification",
-  "ways",
   "usage_added",
 ];
 
@@ -103,22 +99,7 @@ if (SEARCH.includes(section) && !("usage" in data))
 
 if (searchStarted && MEMORY.includes(section) && section in data) {
   const before = data[section];
-  if (section === "modeling_choice_checks") {
-    const memoryCandidates = (checks: unknown) =>
-      (Array.isArray(checks) ? checks : []).flatMap((c) =>
-        ((c as Obj).candidates as Obj[] | undefined ?? []).filter((x) => x.origin === "memory"),
-      );
-    const now = memoryCandidates(value);
-    for (const candidate of memoryCandidates(before))
-      if (!now.some((n) => same(n, candidate)))
-        fail(`modeling_choice_checks: memory candidate "${candidate.id}" cannot change; add reconciliation candidates instead.`);
-    if (!expansionPass) {
-      const known = new Set(memoryCandidates(before).map((c) => c.id));
-      for (const candidate of now)
-        if (!known.has(candidate.id))
-          fail(`modeling_choice_checks: "${candidate.id}" is new after search, so its origin is "reconciliation".`);
-    }
-  } else if (section === "process") {
+  if (section === "process") {
     if (!isObj(value)) fail("process must be an object");
     for (const k of new Set([...Object.keys(before as Obj), ...Object.keys(value as Obj)]))
       if (k !== "boundary_facts" && !same((before as Obj)[k], (value as Obj)[k]))
@@ -141,46 +122,35 @@ if (section === "main" && "memory_entities" in data) checkMain(value);
 if ("main" in data && (section === "usage" || (SEARCH.includes(section) && !searchStarted))) checkMain(data.main);
 
 // usage cannot change after search, so it is checked when written:
-// its shape, and one estimate for every optional feature, every
-// entity with fields of its own and every question of memory.
+// its shape, one estimate for every feature of memory, and that every
+// feature has an entity. An entity has no estimate: it is built with
+// the features that need it.
 if (section === "usage" || section === "usage_added") {
   const problems: string[] = [];
-  const usage = isObj(value) ? value : fail(`${section} must be an object with "features", "things" and "answers"`);
+  const usage = isObj(value) ? value : fail(`${section} must be an object with "features"`);
   const items = (v: unknown): Obj[] => (Array.isArray(v) ? v.filter(isObj) : []);
   const low = (v: unknown) => String(v ?? "").trim().toLowerCase();
   const step = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 100 && v % 10 === 0;
   const reasoned = (e: Obj) => typeof e.reason === "string" && e.reason.trim() !== "";
   for (const part of Object.keys(usage))
-    if (!["features", "things", "answers"].includes(part)) problems.push(`unknown part "${part}"`);
-  for (const part of ["features", "things"])
-    for (const e of items(usage[part]))
-      if (!low(e.name) || !step(e.used) || !reasoned(e))
-        problems.push(`${part} "${e.name}" needs "name", "used" as 0 to 100 in steps of 10, and "reason"`);
-  const candidates = items(data.modeling_choice_checks).flatMap((c) => items(c.candidates));
-  for (const e of items(usage.answers)) {
-    const candidate = candidates.find((c) => c.id === e.question);
-    if (!candidate) {
-      problems.push(`answers: "${e.question}" is not a modeling-choice candidate`);
-      continue;
-    }
-    const is = items(candidate.answers).map((a) => String(a.is));
-    const used = isObj(e.used) ? e.used : {};
-    const sum = is.reduce((s, k) => s + (typeof used[k] === "number" ? (used[k] as number) : 0), 0);
-    if (!is.every((k) => step(used[k])) || Object.keys(used).length !== is.length || sum !== 100 || !reasoned(e))
-      problems.push(`answers "${e.question}" needs "reason" and "used" with ${is.join(", ")} in steps of 10, together 100`);
-  }
+    if (part !== "features")
+      problems.push(`unknown part "${part}"; only features have an estimate, an entity is built with the features that need it`);
+  for (const e of items(usage.features))
+    if (!low(e.name) || !step(e.used) || !reasoned(e))
+      problems.push(`features "${e.name}" needs "name", "used" as 0 to 100 in steps of 10, and "reason"`);
   if (section === "usage") {
-    const has = (part: string, field: string) => new Set(items(usage[part]).map((e) => low(e[field])));
-    const [features, things, answers] = [has("features", "name"), has("things", "name"), has("answers", "question")];
-    const conditional = new Set(
-      candidates.flatMap((c) => items(c.answers).flatMap((a) => (Array.isArray(a.conditional_entities) ? a.conditional_entities : []).map(low))),
+    const features = new Set(items(usage.features).map((e) => low(e.name)));
+    for (const f of items(data.memory_features))
+      if (!features.has(low(f.name))) problems.push(`feature "${f.name}" has no estimate`);
+    const holding = new Set(
+      items(data.memory_entities).flatMap((e) => [e.feature, ...(Array.isArray(e.also_in_features) ? e.also_in_features : [])].map(nameKey)),
     );
     for (const f of items(data.memory_features))
-      if (f.optional === true && !features.has(low(f.name))) problems.push(`feature "${f.name}" has no estimate`);
-    for (const e of items(data.memory_entities))
-      if (e.fields === "own_fields" && !conditional.has(low(e.name)) && !things.has(low(e.name)))
-        problems.push(`entity "${e.name}" has no estimate`);
-    for (const c of candidates) if (!answers.has(low(c.id))) problems.push(`question "${c.id}" has no estimate`);
+      if (!holding.has(nameKey(f.name)))
+        problems.push(`feature "${f.name}" has no entity of its own work; name what it needs, also an entity another feature has, or drop the feature`);
+    const CORE_SHARE = 75;
+    if (features.size && !items(usage.features).some((e) => Number(e.used) >= CORE_SHARE))
+      problems.push(`no feature is used by ${CORE_SHARE} or more; the domain's main work is missing, or an estimate is wrong`);
   }
   if (problems.length) fail(`${section}: ${problems.length} problem(s):\n- ${problems.join("\n- ")}`);
 }

@@ -22,9 +22,9 @@
 // must stay together, and handoffs. Candidate features are then
 // classified by that process. The domain model is two levels,
 // written from memory before search: features hold entities and
-// lists. Exactly one feature is the core feature, the main job.
-// Optional features are optional capabilities inside this
-// domain. Neighboring domains are separate domains with a
+// lists. A feature is the smallest job an organization could leave
+// out or use alone. Its estimate of use decides whether it is
+// built for everyone. Neighboring domains are separate domains with a
 // boundary and handoff, not optional features. The build creates
 // one Semantius module from the chosen features; the word for
 // that build target is the only place the domain model uses it.
@@ -58,16 +58,11 @@
 //   memory_entities       entities and lists inside those features,
 //                         with fixed bands and the shared-use and
 //                         ownership check
-//   modeling_choice_checks
-//                         after features and entities, before
-//                         vendor answers: one check for every
-//                         final feature and each of the four
-//                         modeling-choice types, candidate found
-//                         or explicitly none with a reason
 //   usage                 the estimate of use, before any search: of
 //                         100 organizations of the segment, how
-//                         many use each optional feature, entity
-//                         and answer
+//                         many use each feature; an
+//                         entity has no estimate, it is built with
+//                         the features that need it
 //   usage_added           the same estimate for what was added after
 //                         search
 //   memory_vendors        vendors from model memory, before search
@@ -76,9 +71,6 @@
 //                         own object list or data model page
 //   optional_verification search check of packaging claims, per
 //                         feature or neighboring domain
-//   ways                  vendor answers only, by candidate id,
-//                         for the modeling-choice candidates the
-//                         final model already wrote
 //   reconciliation        closure: additions with source and
 //                         reason, and one classification for every
 //                         input, flow, vendor-only thing and vendor
@@ -93,8 +85,8 @@
 // instead of being blended away.
 //
 // Boundary step before entities and questions: every candidate
-// job from domain knowledge is a core feature, an optional
-// feature inside this domain, or a neighboring domain. The
+// job from domain knowledge is a feature inside this domain or
+// a neighboring domain. The
 // user's process decides. Work done by the same team around the
 // same records stays a feature, even when SaaS products sell it
 // separately and even when it has its own lifecycle. A
@@ -103,8 +95,8 @@
 // handoff from this domain. Sold separately is product
 // evidence, never the verdict. Neighboring domains are not
 // optional features and carry no entities here. Boundary
-// entities and results this domain stores belong to the core or
-// optional feature that uses them. Vendor research compares
+// entities and results this domain stores belong to the
+// feature that uses them. Vendor research compares
 // product boundaries and entities with the process. Known
 // user process evidence settles a crossing and packaging is
 // noted. Assumed evidence crossing a product boundary, or
@@ -113,25 +105,22 @@
 // domain with separate process evidence, scope expands to a
 // separate domain model for it.
 //
-// No boxes and no optional mark per entity. Optional means the
-// feature is optional. The core feature is always built with its
-// entities and lists. An optional feature is yes or no, with its
-// entities and lists inside. Every entity and list belongs to
-// exactly one feature.
+// No boxes and no optional mark per entity. A feature with an
+// estimate of use of 75 or more is always built with its entities
+// and lists; every other feature is yes or no, with its entities
+// and lists inside. Every entity and list belongs to
+// every feature that needs it, at least one, and is built once.
 // Closure reconciliation before questions: nothing that entered
 // the process may disappear unclassified. An input, a
 // vendor object, a flow or a request name that memory missed is
 // a leftover until reconciliation classifies it: existing
 // feature or thing, synonym, added feature, thing or
 // neighboring domain, shared reference, neighboring internal,
-// boundary record, detail, platform label, list, existing
+// boundary record, detail, list, existing
 // vendor, or rejected with a reason. Unclassified leftovers
-// are errors naming each one. Added features are always
-// optional, so the core invariant holds. Added entities carry
-// the same bands and shared check as memory entities. An added
-// feature records the same four modeling-choice checks, and a
-// candidate involving an added entity carries origin
-// "reconciliation".
+// are errors naming each one. Added features are
+// scored like all others. Added entities carry
+// the same bands and shared check as memory entities.
 // An added neighboring domain carries job, boundary, handoff
 // and provenance, and no entities modeled inside it.
 // Neighboring internal, rejected, synonym, detail and boundary
@@ -159,14 +148,14 @@
 //   fields   name_only or own_fields, with common field names
 //   added_by never, admin, or users during daily work
 //   list     up_to_20, name_only, added_by never or admin
-//   platform more_than_20, name_only: the tag case
 //   entity   everything else. Anything users add during work is
-//            an entity even when small, never a list.
+//            an entity even when small, never a list. So is a
+//            name with more_than_20 values, such as Tag.
 // Vendor kinds confirm or contradict the band rule; they never
 // sort final things. Feature membership and the band rule
 // decide, and a vendor contradiction is only noted, unless the
 // request names the thing: then the request wins over the band
-// sort and a list or label is built as an entity in its
+// sort and a list is built as an entity in its
 // feature.
 //
 // Shared-use and ownership check, before search, for every
@@ -181,33 +170,27 @@
 // lifecycle. A successor entity in another domain is its own
 // entity, linked at the handoff. A shared person would be a
 // separate identity if modeled. Shared identity forces
-// entity even when bands sort list or platform. Feature placement stays
-// exactly one feature for scope; ownership is separate. The
+// entity even when bands sort list. Its features decide
+// when it is built; ownership is separate. The
 // build reuses the existing entity in the instance when present,
 // creates the shared entity when absent, links to it, and never
-// copies list values into this module. Consistency step before
-// questions: feature membership, defining entities, bands,
-// shared identity and the request decide which entities exist.
-// The four modeling-choice types decide shape inside that
-// model and are not deleted by consistency. Validation refuses
-// an answer that turns a defining or shared entity into a
-// field, mark or source value, or removes an entity without
-// naming it conditional in another answer, because that would
-// duplicate the feature yes or no question. Vendor kind
+// copies list values into this module. Feature membership,
+// defining entities, bands, shared identity and the request
+// decide which entities exist. Nothing else does: every entity
+// is in a feature, and only a feature is chosen or left out.
+// Work some organizations do in a fuller way, with an entity the
+// others do not have, is a feature of its own. Vendor kind
 // contradiction is noted; the shared rule decides. Packaging evidence checks classification claims: an
-// optional feature or neighboring domain is expected sold apart
-// or left out, the core feature is expected included. It never
+// feature not built for everyone or a neighboring domain is expected
+// sold apart or left out, a feature built for everyone included. It never
 // moves a thing, a feature, or a neighboring domain.
 // Research decides nothing about what to build: memory and the
 // verified products are evidence, and the filter
-// (references/filter.md) decides what is built, common or asked.
+// (references/filter.md) decides what is core, common or offered.
 // While a subset is unresolved or narrow only, only narrow
 // features are modeled; wider work stays in expansion groups,
 // outside the feature, entity, thing and question counts.
 // Coverage counts verified vendors only.
-//
-// There is no question cap. Every modeling-choice candidate is a
-// question. Completeness comes first.
 //
 // Usage: bun scripts/aggregate.ts <research.json> [--result <result.json>] [--report]
 // Prints the errors, or one status line when the file is clean.
@@ -217,22 +200,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 const CANDIDATE_COVERAGE = 0.2;
-// The four modeling-choice types checked for every final
-// feature. Answer vocabulary is fixed per type. Defined-where
-// keeps once, template and each.
-const CHOICE_TYPES = [
-  "direct_or_through",
-  "one_or_split",
-  "child_or_separate",
-  "defined_where",
-] as const;
-type ChoiceType = (typeof CHOICE_TYPES)[number];
-const CHOICE_ANSWERS: Record<ChoiceType, string[]> = {
-  direct_or_through: ["direct", "through"],
-  one_or_split: ["one", "split"],
-  child_or_separate: ["child", "separate"],
-  defined_where: ["once", "template", "each"],
-};
 const KINDS = ["entity", "list", "platform", "detail"];
 const SIZES = ["up_to_20", "more_than_20"];
 const FIELDS_KINDS = ["name_only", "own_fields"];
@@ -258,7 +225,6 @@ const OUTCOMES = [
   "neighboring_internal",
   "boundary_record",
   "detail",
-  "platform_label",
   "list",
   "existing_vendor",
   "rejected",
@@ -275,8 +241,7 @@ const PROCESS_SOURCES = [
   "typical_assumption",
 ];
 const BOUNDARY_CLASSIFICATIONS = [
-  "core_feature",
-  "optional_feature",
+  "feature",
   "neighboring_domain",
 ];
 const EVIDENCE_STATUSES = ["known", "assumed", "unknown"];
@@ -358,7 +323,7 @@ const errors: string[] = [];
 const warnings: string[] = [];
 const err = (m: string) => errors.push(m);
 
-// Sections. ways and optional_verification may be empty or absent;
+// Sections. optional_verification may be empty or absent;
 // every other section must be present, so a path that never ran is
 // an error, not a silent gap.
 if (!("scenario" in data))
@@ -366,13 +331,13 @@ if (!("scenario" in data))
     `Missing section "scenario": classify the request first as ` +
       `${SCENARIOS.join(", ")} and add the scenario evidence.`,
   );
-if (!("modeling_choice_checks" in data))
-  err(
-    `Missing section "modeling_choice_checks": add one check for every final ` +
-      `feature and each choice type (${CHOICE_TYPES.join(", ")}), ` +
-      `with result "candidate_found" and candidates, or result ` +
-      `"none" with a reason and no candidates.`,
-  );
+for (const section of ["modeling_choice_checks", "ways"])
+  if (section in data)
+    err(
+      `"${section}" is no section: there are no modeling questions. What some ` +
+        `organizations do in a fuller way, with an entity the others do not ` +
+        `have, is a feature of its own.`,
+    );
 for (const section of [
   "request",
   "inputs",
@@ -1088,7 +1053,7 @@ const boundaryFacts: BoundaryFact[] = arrFrom(
 if (boundaryFacts.length === 0)
   err(
     `process: "boundary_facts" must carry process evidence for every ` +
-      `core feature, optional feature and neighboring domain.`,
+      `feature and neighboring domain.`,
   );
 dupCheckProcess(
   boundaryFacts.map((f) => f.candidate),
@@ -1276,11 +1241,12 @@ for (const kind of BOUNDARY_KINDS) {
 
 // Memory paths. Features first, then the entities and lists
 // inside them: the two-level domain model with fixed bands,
-// then the four modeling-choice type checks per feature, all
 // written from domain knowledge before search. Research checks
 // it later.
 type FeatureDef = {
   name: string;
+  // From the feature's estimate of use, never written by hand: below
+  // CORE_SHARE it is optional.
   optional: boolean;
   subsetScope?: string;
   expansionGroup?: string;
@@ -1291,6 +1257,18 @@ type FeatureDef = {
   origin: string;
   source?: string;
   reason?: string;
+};
+// Every feature is scored the same way. The score alone says what is
+// built for everyone, so no feature is marked core or optional.
+const CORE_SHARE = 75;
+const featureScore = (name: string): number | undefined => {
+  for (const section of ["usage", "usage_added"]) {
+    const usage = data[section];
+    const entries = isObj(usage) && Array.isArray(usage.features) ? usage.features : [];
+    const found = entries.find((e: unknown) => isObj(e) && key(String(e.name ?? "")) === key(name)) as Obj | undefined;
+    if (typeof found?.used === "number") return found.used;
+  }
+  return undefined;
 };
 const parseFeature = (
   o: Obj,
@@ -1314,13 +1292,12 @@ const parseFeature = (
         err(`${namedAt}: every "defining_entities" entry must be a non-empty string.`);
     }
   }
-  const optional = bool(o, "optional", namedAt);
-  if (origin === "reconciliation" && !optional)
+  if ("optional" in o || "core" in o)
     err(
-      `${namedAt}: an added feature must be optional true. The ` +
-        `core feature comes from memory; closure adds optional ` +
-        `features only, so the core invariant holds.`,
+      `${namedAt}: a feature has no "optional" or "core" mark. Its ` +
+        `estimate in "usage" decides what is built for everyone.`,
     );
+  const optional = (featureScore(name) ?? 0) < CORE_SHARE;
   let featureSubsetScope: string | undefined;
   let expansionGroup: string | undefined;
   if (subsetScope) {
@@ -1339,38 +1316,7 @@ const parseFeature = (
           `Wider work belongs in scenario subset expansion_groups ` +
           `until the expansion pass models it.`,
       );
-    if (featureSubsetScope === "narrow" && optional) {
-      const namedTokens = new Set<string>();
-      const addTokens = (text: string) => {
-        for (const token of text.toLowerCase().split(/[^a-z]+/))
-          if (token.length >= 4) namedTokens.add(token);
-      };
-      for (const entry of named) addTokens(entry);
-      addTokens(requestText);
-      const featureTokens = name
-        .toLowerCase()
-        .split(/[^a-z]+/)
-        .filter((token) => token.length >= 4);
-      const matchesNamed = featureTokens.some((token) =>
-        [...namedTokens].some(
-          (namedToken) =>
-            namedToken.startsWith(token) || token.startsWith(namedToken),
-        ),
-      );
-      if (matchesNamed)
-        err(
-          `${namedAt}: optional feature "${name}" matches work the ` +
-            `request names. Request-named work inside the narrow job ` +
-            `is inside the module, not an optional feature. Make it ` +
-            `a non-optional narrow feature.`,
-        );
-    }
     if (featureSubsetScope === "expansion") {
-      if (!optional)
-        err(
-          `${namedAt}: an expansion feature must be optional true. ` +
-            `The narrow core feature stays the core.`,
-        );
       if (!expansionGroup)
         err(
           `${namedAt}: an expansion feature must name its ` +
@@ -1396,8 +1342,7 @@ const parseFeature = (
             `(scope_answer "${subsetScope.scopeAnswer}", ` +
             `expansion_pass "${subsetScope.expansionPass}"). Keep it ` +
             `in scenario subset expansion_groups only. It must not ` +
-            `enter memory_features, entities, things, optional ` +
-            `features or modeling questions yet.`,
+            `enter memory_features, entities or things yet.`,
         );
       if (
         subsetScope.scopeAnswer === "selected_parts" &&
@@ -1438,13 +1383,7 @@ const parseFeature = (
 const memoryFeatures = arr("memory_features").map((o, i) =>
   parseFeature(o, `memory_features entry ${i + 1}`, "memory"),
 );
-const coreFeatures = memoryFeatures.filter((f) => !f.optional);
 if (memoryFeatures.length === 0) err(`"memory_features" is empty.`);
-if (coreFeatures.length !== 1)
-  err(
-    `"memory_features" must hold exactly one core feature ` +
-      `(optional false); it holds ${coreFeatures.length}.`,
-  );
 // Boundary step: candidate jobs that are neighboring domains sit
 // in their own section, never in memory_features as optional
 // features. Each one names its job, where this domain ends, and
@@ -1472,7 +1411,7 @@ const parseNeighbor = (
     err(
       `${namedAt}: neighboring domains carry no entities or lists ` +
         `in this domain model. Boundary entities belong to the ` +
-        `core or optional feature that uses them.`,
+        `feature that uses them.`,
     );
   if ("optional" in o)
     err(
@@ -1516,6 +1455,8 @@ type Bands = {
 type EntityDef = {
   name: string;
   feature: string;
+  // Every feature that needs it: "feature" and the ones in "also_in_features".
+  features: string[];
   bands: Bands;
   sharedReference: boolean;
   ownerDomain: string | null;
@@ -1524,6 +1465,8 @@ type EntityDef = {
   source?: string;
   reason?: string;
 };
+const inFeature = (entity: EntityDef | undefined, feature: string): boolean =>
+  (entity?.features ?? []).some((f) => key(f) === key(feature));
 const parseEntity = (
   o: Obj,
   at: string,
@@ -1539,10 +1482,8 @@ const parseEntity = (
   // does not exist.
   if ("optional" in o)
     err(
-      `${namedAt}: "optional" is not a field of an entity. Optional ` +
-        `means the feature is optional; put the thing in an ` +
-        `optional feature, or in the core feature where it is ` +
-        `always built.`,
+      `${namedAt}: "optional" is not a field of an entity. What only ` +
+        `some organizations use is a feature of its own.`,
     );
   if ("scope" in o)
     err(
@@ -1557,7 +1498,7 @@ const parseEntity = (
       `${namedAt}: "feature" names neighboring domain ` +
         `"${featureRaw}". Entities are not modeled inside a ` +
         `neighboring domain; a boundary entity belongs to the ` +
-        `core or optional feature that uses it.`,
+        `feature that uses it.`,
     );
   else if (featureRaw && !feature)
     err(
@@ -1565,6 +1506,17 @@ const parseEntity = (
         `feature in the final model lists. An added entity names ` +
         `a memory feature or an added feature.`,
     );
+  const needing = feature ? [feature.name] : [];
+  if (o.also_in_features !== undefined) {
+    if (!Array.isArray(o.also_in_features)) err(`${namedAt}: "also_in_features" must be an array of feature names.`);
+    else
+      for (const other of o.also_in_features) {
+        const found = featureLookup.get(key(String(other ?? "")));
+        if (!found) err(`${namedAt}: "also_in_features" names "${other}", which no feature in the final model lists.`);
+        else if (needing.includes(found.name)) err(`${namedAt}: "also_in_features" names "${found.name}" twice; "feature" is the first of them.`);
+        else needing.push(found.name);
+      }
+  }
   // Fixed bands are required. A file written with free estimates,
   // or before bands existed, is an error naming what is missing,
   // never silently sorted by vendor kinds again.
@@ -1672,19 +1624,17 @@ const parseEntity = (
           `must be empty.`,
       );
   }
-  // Modeling choices are candidates in modeling_choice_checks,
-  // after features and entities. A candidate can involve several
-  // entities, so it does not live on one entity.
+  // Nothing about an entity is left open: it is in its features.
   if ("choices" in o)
     err(
-      `${namedAt}: "choices" is not a field of an entity. Record the ` +
-        `candidate in "modeling_choice_checks" under its feature ` +
-        `and one of ${CHOICE_TYPES.join(", ")}. Entity-versus-field ` +
-        `and same-entity answers are not modeling choices.`,
+      `${namedAt}: "choices" is not a field of an entity. What some ` +
+        `organizations do in a fuller way, with an entity the others do ` +
+        `not have, is a feature of its own.`,
     );
   return {
     name,
     feature: feature?.name ?? featureRaw,
+    features: needing.length ? needing : [featureRaw],
     bands: { size, fields: fieldsKind, commonFields, addedBy } as Bands,
     sharedReference,
     ownerDomain,
@@ -1715,9 +1665,7 @@ const memoryEntities = arr("memory_entities").map((o, i) =>
 // with that provenance showing. Added features are optional
 // only. Added entities carry the same bands and shared check
 // as memory entities, and may sit in a memory feature or an
-// added feature. Modeling-choice candidates involving them are
-// recorded in modeling_choice_checks with origin
-// "reconciliation" before vendor answers.
+// added feature.
 const reconciliation = isObj(data.reconciliation)
   ? data.reconciliation
   : {};
@@ -1793,479 +1741,6 @@ const addedNeighborByKey = new Map(
   addedNeighbors.map((d) => [key(d.name), d]),
 );
 
-// Modeling-choice checks. This expands the existing modeling
-// choices step in section 1, after features and entities and
-// before vendor answers. It is not a new process step. Every
-// final feature, core and optional, memory and added, records
-// one check for each of the four types: candidates found, or
-// explicitly none with a reason. A candidate is a shape choice
-// inside the feature model. It never reopens whether a feature
-// or a defining or shared entity exists: those entities stay in
-// every answer, and a final-model entity an answer removes must
-// be marked conditional in another answer, so its existence is
-// the shape choice itself and is named as such.
-type ModelingChoiceAnswer = {
-  is: string;
-  label: string;
-  changes: string;
-  entities: string[];
-  relationships: string[];
-  conditionalEntities: string[];
-};
-type ModelingChoiceCandidate = {
-  id: string;
-  topic: string;
-  type: string;
-  feature: string;
-  entities: string[];
-  materiality: number;
-  materialityReason: string;
-  origin: string;
-  answers: ModelingChoiceAnswer[];
-};
-type ModelingChoiceCheck = {
-  feature: string;
-  type: string;
-  result: string;
-  reason?: string;
-  candidates: ModelingChoiceCandidate[];
-};
-const definingEntityKeySet = new Set(
-  allFeatures.flatMap((f) => f.definingEntities.map((name) => key(name))),
-);
-const rejectExtraFields = (o: Obj, allowed: string[], at: string) => {
-  for (const field of Object.keys(o)) {
-    if (!allowed.includes(field))
-      err(
-        `${at}: unknown field "${field}". Allowed fields are ` +
-          `${allowed.join(", ")}.`,
-      );
-  }
-};
-const modelingChoiceChecks: ModelingChoiceCheck[] = arr(
-  "modeling_choice_checks",
-).map((o, i) => {
-  const at = `modeling_choice_checks entry ${i + 1}`;
-  rejectExtraFields(
-    o,
-    ["feature", "type", "result", "reason", "candidates"],
-    at,
-  );
-  const featureRaw = str(o, "feature", at);
-  const feature = featureByKey.get(key(featureRaw));
-  if (featureRaw && !feature && neighboringByKey.has(key(featureRaw)))
-    err(
-      `${at}: "feature" names neighboring domain "${featureRaw}". ` +
-        `Neighboring domains model no entities here, so they take ` +
-        `no modeling-choice check. Boundary entities belong to ` +
-        `the feature that uses them.`,
-    );
-  else if (featureRaw && !feature)
-    err(
-      `${at}: "feature" names "${featureRaw}", which no final ` +
-        `feature lists.`,
-    );
-  const featureName = feature?.name ?? featureRaw;
-  const type = low(o.type);
-  if (!CHOICE_TYPES.includes(type as ChoiceType))
-    err(`${at}: "type" must be one of ${CHOICE_TYPES.join(", ")}.`);
-  const namedAt = `${at} ("${featureName}", "${type}")`;
-  const result = low(o.result);
-  if (result !== "candidate_found" && result !== "none")
-    err(`${namedAt}: "result" must be "candidate_found" or "none".`);
-  const reason = str(o, "reason", namedAt, false) || undefined;
-  if (result === "none" && !reason)
-    err(
-      `${namedAt}: result "none" requires a "reason" in plain ` +
-        `words saying why this feature has no genuine choice of ` +
-        `this type.`,
-    );
-  if (result === "candidate_found" && reason)
-    err(
-      `${namedAt}: "reason" belongs only to result "none". A ` +
-        `found candidate carries its own topic, answers and ` +
-        `materiality reason.`,
-    );
-  const candidateRaw = arrFrom(o.candidates, `${namedAt} "candidates"`);
-  if (result === "none" && candidateRaw.length > 0)
-    err(`${namedAt}: result "none" must carry an empty "candidates" array.`);
-  if (result === "candidate_found" && candidateRaw.length === 0)
-    err(
-      `${namedAt}: result "candidate_found" must list at least ` +
-        `one candidate. Use result "none" with a reason when ` +
-        `the check found no genuine choice.`,
-    );
-  const candidates = candidateRaw.map((raw, j) => {
-    const cat = `${namedAt} candidate ${j + 1}`;
-    rejectExtraFields(
-      raw,
-      [
-        "id",
-        "topic",
-        "type",
-        "feature",
-        "entities",
-        "materiality",
-        "materiality_reason",
-        "origin",
-        "answers",
-      ],
-      cat,
-    );
-    const id = str(raw, "id", cat);
-    if (id && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id))
-      err(
-        `${cat}: "id" must be a lowercase slug with hyphens, ` +
-          `such as "application-link". Vendor answers reference it.`,
-      );
-    const candidateAt = id ? `${cat} ("${id}")` : cat;
-    const candidateType = low(raw.type);
-    if (candidateType !== type)
-      err(
-        `${candidateAt}: "type" is "${candidateType}" but the ` +
-          `check type is "${type}". They must match.`,
-      );
-    const candidateFeatureRaw = str(raw, "feature", candidateAt);
-    if (key(candidateFeatureRaw) !== key(featureName))
-      err(
-        `${candidateAt}: "feature" is "${candidateFeatureRaw}" ` +
-          `but the check feature is "${featureName}". They must match.`,
-      );
-    const minEntities =
-      type === "direct_or_through" || type === "child_or_separate" ? 2 : 1;
-    const entities = stringList(
-      raw.entities,
-      `${candidateAt} "entities"`,
-      minEntities,
-    ).map((name) => entityByKey.get(key(name))?.name ?? name);
-    for (const name of entities) {
-      if (!entityByKey.has(key(name)))
-        err(
-          `${candidateAt}: "entities" names "${name}", which is ` +
-            `not in the final model. Entities involved are final ` +
-            `model entities; a shape entity that exists only ` +
-            `under one answer belongs in that answer's ` +
-            `"conditional_entities".`,
-        );
-    }
-    if (
-      feature &&
-      entities.length > 0 &&
-      !entities.some(
-        (name) =>
-          key(entityByKey.get(key(name))?.feature ?? "") ===
-          key(feature.name),
-      )
-    )
-      err(
-        `${candidateAt}: at least one entity in "entities" must ` +
-          `belong to feature "${feature.name}". Other entities ` +
-          `may be endpoints in other features.`,
-      );
-    const materiality =
-      typeof raw.materiality === "number" ? raw.materiality : 0;
-    if (![1, 2, 3].includes(materiality))
-      err(
-        `${candidateAt}: "materiality" must be 1, 2 or 3. ` +
-          `3 changes core entities or relationships, is hard to ` +
-          `reverse, or changes permissions or reporting. ` +
-          `2 adds or removes a conditional entity in one feature ` +
-          `and can be reversed with a migration. 1 changes a ` +
-          `field, list or default and is easy to reverse.`,
-      );
-    const origin = low(raw.origin);
-    if (origin !== "memory" && origin !== "reconciliation")
-      err(`${candidateAt}: "origin" must be "memory" or "reconciliation".`);
-    if (origin === "memory") {
-      if (feature && feature.origin !== "memory")
-        err(
-          `${candidateAt}: a candidate in added feature ` +
-            `"${feature.name}" has origin "reconciliation", not "memory".`,
-        );
-      for (const name of entities) {
-        if (entityByKey.get(key(name))?.origin === "reconciliation")
-          err(
-            `${candidateAt}: "entities" names added entity ` +
-              `"${name}", so origin must be "reconciliation", ` +
-              `not "memory".`,
-          );
-      }
-    }
-    const allowedAnswers =
-      CHOICE_ANSWERS[type as ChoiceType] ?? [];
-    const answersRaw = arrFrom(raw.answers, `${candidateAt} "answers"`);
-    const answers: ModelingChoiceAnswer[] = answersRaw.map((answerRaw, k) => {
-      const aat = `${candidateAt} answer ${k + 1}`;
-      rejectExtraFields(
-        answerRaw,
-        [
-          "is",
-          "label",
-          "changes",
-          "entities",
-          "relationships",
-          "conditional_entities",
-        ],
-        aat,
-      );
-      const is = low(answerRaw.is);
-      if (!allowedAnswers.includes(is))
-        err(
-          `${aat}: "is" must be one of ${allowedAnswers.join(", ")} ` +
-            `for type "${type}".`,
-        );
-      const answerAt = is ? `${aat} ("${is}")` : aat;
-      const answerEntities = stringList(
-        answerRaw.entities,
-        `${answerAt} "entities"`,
-        1,
-      ).map((name) => entityByKey.get(key(name))?.name ?? name);
-      const conditionalEntities = stringList(
-        answerRaw.conditional_entities,
-        `${answerAt} "conditional_entities"`,
-      ).map((name) => entityByKey.get(key(name))?.name ?? name);
-      for (const name of conditionalEntities) {
-        if (!answerEntities.some((entity) => key(entity) === key(name)))
-          err(
-            `${answerAt}: "conditional_entities" names "${name}", ` +
-              `which this answer's "entities" does not list.`,
-          );
-        const conditional = entityByKey.get(key(name));
-        if (conditional && feature && key(conditional.feature) !== key(feature.name))
-          err(
-            `${answerAt}: conditional entity "${name}" belongs ` +
-              `to feature "${conditional.feature}", not candidate ` +
-              `feature "${feature.name}". A choice in one feature ` +
-              `must not switch an entity in another feature on or off.`,
-          );
-        if (definingEntityKeySet.has(key(name)))
-          err(
-            `${answerAt}: "${name}" is a defining entity, so it ` +
-              `cannot be conditional. A modeling choice must not ` +
-              `reopen feature existence.`,
-          );
-        if (conditional?.sharedReference)
-          err(
-            `${answerAt}: "${name}" is a shared reference entity, ` +
-              `so it cannot be conditional. Shared identity ` +
-              `already settled that it is an entity.`,
-          );
-      }
-      for (const name of answerEntities) {
-        const existing = entityByKey.get(key(name));
-        const conditional = conditionalEntities.some(
-          (entity) => key(entity) === key(name),
-        );
-        if (!existing && !conditional)
-          err(
-            `${answerAt}: "entities" names "${name}", which is ` +
-              `not in the final model and is not listed in ` +
-              `"conditional_entities". A new shape entity exists ` +
-              `only under this answer, so name it conditional.`,
-          );
-        if (
-          existing &&
-          !entities.some((entity) => key(entity) === key(name)) &&
-          !conditional
-        )
-          err(
-            `${answerAt}: "entities" names final model entity ` +
-              `"${name}", which is not in the candidate's ` +
-              `"entities" and is not conditional. Add it to the ` +
-              `candidate entities, or mark it conditional.`,
-          );
-      }
-      if (
-        entities.length > 0 &&
-        !answerEntities.some((name) =>
-          entities.some((entity) => key(entity) === key(name)),
-        )
-      )
-        err(
-          `${answerAt}: "entities" keeps none of the candidate ` +
-            `entities. An answer changes shape; it does not ` +
-            `replace the whole choice with other entities.`,
-        );
-      for (const name of entities) {
-        const existing = entityByKey.get(key(name));
-        const mustStay =
-          definingEntityKeySet.has(key(name)) || existing?.sharedReference;
-        if (
-          mustStay &&
-          !answerEntities.some((entity) => key(entity) === key(name))
-        )
-          err(
-            `${answerAt}: "${name}" is a defining or shared ` +
-              `reference entity and must stay in every answer's ` +
-              `"entities". A modeling choice must not reopen ` +
-              `feature or entity existence.`,
-          );
-      }
-      if (is === "template" && conditionalEntities.length === 0)
-        err(
-          `${answerAt}: a "template" answer must name its ` +
-            `template entity in "conditional_entities".`,
-        );
-      return {
-        is,
-        label: str(answerRaw, "label", answerAt),
-        changes: str(answerRaw, "changes", answerAt),
-        entities: answerEntities,
-        relationships: stringList(
-          answerRaw.relationships,
-          `${answerAt} "relationships"`,
-          1,
-        ),
-        conditionalEntities,
-      };
-    });
-    const answerValues = answers.map((answer) => answer.is);
-    if (new Set(answerValues).size !== answerValues.length)
-      err(`${candidateAt}: two answers have the same "is".`);
-    if (type === "defined_where") {
-      if (answers.length < 2 || answers.length > 3)
-        err(
-          `${candidateAt}: a "defined_where" candidate lists two ` +
-            `or three answers from once, template and each.`,
-        );
-    } else if (
-      allowedAnswers.length === 2 &&
-      !allowedAnswers.every((value) => answerValues.includes(value))
-    ) {
-      err(
-        `${candidateAt}: a "${type}" candidate lists both ` +
-          `answers, ${allowedAnswers.join(" and ")}. A candidate ` +
-          `exists only when both shapes are genuine.`,
-      );
-    }
-    if (
-      new Set(answers.map((answer) => key(answer.label))).size !==
-      answers.length
-    )
-      err(`${candidateAt}: two answers have the same label.`);
-    const signatures = answers.map((answer) =>
-      [
-        [...answer.entities].map(key).sort().join("|"),
-        [...answer.relationships].map(key).sort().join("|"),
-      ].join("::"),
-    );
-    if (new Set(signatures).size !== signatures.length)
-      err(
-        `${candidateAt}: two answers give the same entities and ` +
-          `relationships. That is a naming choice, not a decision.`,
-      );
-    for (const name of entities) {
-      const removedBy = answers.filter(
-        (answer) =>
-          !answer.entities.some((entity) => key(entity) === key(name)),
-      );
-      if (
-        removedBy.length > 0 &&
-        !answers.some((answer) =>
-          answer.conditionalEntities.some(
-            (entity) => key(entity) === key(name),
-          ),
-        )
-      )
-        err(
-          `${candidateAt}: answer "${removedBy[0].is}" removes ` +
-            `"${name}", but no answer marks it in ` +
-            `"conditional_entities". An answer may remove only a ` +
-            `named conditional shape entity, never silently ` +
-            `reopen entity existence.`,
-        );
-    }
-    for (const answer of answers) {
-      for (const name of answer.conditionalEntities) {
-        if (
-          answers.every((other) =>
-            other.entities.some((entity) => key(entity) === key(name)),
-          )
-        )
-          err(
-            `${candidateAt}: "${name}" is marked conditional but ` +
-              `every answer keeps it. Conditional means it exists ` +
-              `only under the answers that list it as conditional.`,
-          );
-      }
-    }
-    if (type === "one_or_split") {
-      const one = answers.find((answer) => answer.is === "one");
-      const split = answers.find((answer) => answer.is === "split");
-      if (one && split && split.entities.length <= one.entities.length)
-        err(
-          `${candidateAt}: the "split" answer must list more ` +
-            `entities than the "one" answer. Split across several ` +
-            `entities, or it is not a one-or-split choice.`,
-        );
-    }
-    return {
-      id,
-      topic: str(raw, "topic", candidateAt),
-      type,
-      feature: featureName,
-      entities,
-      materiality,
-      materialityReason: str(raw, "materiality_reason", candidateAt),
-      origin,
-      answers,
-    };
-  });
-  return {
-    feature: featureName,
-    type,
-    result,
-    ...(reason ? { reason } : {}),
-    candidates,
-  };
-});
-{
-  const seenChecks = new Set<string>();
-  for (const check of modelingChoiceChecks) {
-    const id = `${key(check.feature)}|${check.type}`;
-    if (seenChecks.has(id))
-      err(
-        `modeling_choice_checks lists feature "${check.feature}" ` +
-          `type "${check.type}" twice. One check per feature and type.`,
-      );
-    seenChecks.add(id);
-  }
-  for (const feature of allFeatures) {
-    for (const type of CHOICE_TYPES) {
-      if (
-        !modelingChoiceChecks.some(
-          (check) =>
-            key(check.feature) === key(feature.name) && check.type === type,
-        )
-      )
-        err(
-          `modeling_choice_checks has no "${type}" check for ` +
-            `feature "${feature.name}". Every final feature records ` +
-            `all four modeling-choice types: result ` +
-            `"candidate_found" with candidates, or result "none" ` +
-            `with a reason.`,
-        );
-    }
-  }
-  const seenCandidates = new Set<string>();
-  for (const candidate of modelingChoiceChecks.flatMap(
-    (check) => check.candidates,
-  )) {
-    if (seenCandidates.has(candidate.id))
-      err(
-        `modeling_choice_checks lists candidate id ` +
-          `"${candidate.id}" twice. Candidate ids are unique; ` +
-          `vendor answers reference them.`,
-      );
-    seenCandidates.add(candidate.id);
-  }
-}
-const modelingChoiceCandidates = modelingChoiceChecks.flatMap(
-  (check) => check.candidates,
-);
-const modelingCandidateById = new Map(
-  modelingChoiceCandidates.map((candidate) => [candidate.id, candidate]),
-);
 // Process boundary cross-check. Every final candidate carries
 // process evidence matching its classification. Same team and
 // same records cannot be filed as neighboring only because a
@@ -2276,7 +1751,7 @@ const modelingCandidateById = new Map(
   const candidates = [
     ...allFeatures.map((f) => ({
       name: f.name,
-      classification: f.optional ? "optional_feature" : "core_feature",
+      classification: "feature",
     })),
     ...neighboringDomains.map((d) => ({
       name: d.name,
@@ -2347,7 +1822,7 @@ const modelingCandidateById = new Map(
         );
     }
     for (const entity of allEntities) {
-      const feature = featureByKey.get(key(entity.feature));
+      const feature = entity.features.map((name) => featureByKey.get(key(name))).find((f) => f?.subsetScope === "narrow");
       if (
         feature?.subsetScope === "narrow" &&
         subsetScope.expansionGroups.some(
@@ -2460,10 +1935,10 @@ for (const d of neighboringDomains) {
         `domain in the final model. Classify each candidate job once.`,
     );
 }
-if (allFeatures.filter((f) => !f.optional).length !== 1)
+if (allFeatures.length > 0 && allFeatures.every((f) => f.optional && featureScore(f.name) !== undefined))
   err(
-    `the final model must hold exactly one core feature ` +
-      `(optional false); it holds ${allFeatures.filter((f) => !f.optional).length}.`,
+    `no feature has an estimate of use of ${CORE_SHARE} or more. The ` +
+      `domain's main work is missing, or an estimate is wrong.`,
   );
 // Defining entities must exist in the final model and belong to
 // their feature. Whether they sort as entities is checked after
@@ -2479,32 +1954,32 @@ for (const f of allFeatures) {
           `additions entities. An added feature without defining ` +
           `entities does not exist.`,
       );
-    else if (key(entity.feature) !== key(f.name))
+    else if (!inFeature(entity, f.name))
       err(
         `feature ("${f.name}"): defining entity "${defining}" ` +
-          `belongs to feature "${entity.feature}", not this feature.`,
+          `belongs to feature "${entity.features.join('", "')}", not this feature.`,
       );
   }
 }
-// A feature without entities does not exist. Lists and platform
-// labels inside it do not save it: at least one thing must sort
+// A feature without entities does not exist. Lists
+// inside it do not save it: at least one thing must sort
 // as an entity by the band rule, be a shared reference entity,
 // or be named by the request, which wins over the band sort.
 const sortedAsForEntity = (
   e: EntityDef,
   requestNamedThingKeys: Set<string>,
-): "entity" | "list" | "platform" => {
+): "entity" | "list" => {
   if (e.sharedReference) return "entity";
   if (requestNamedThingKeys.has(key(e.name))) return "entity";
   if (e.bands.fields === "own_fields") return "entity";
-  if (e.bands.size === "more_than_20") return "platform";
+  if (e.bands.size === "more_than_20") return "entity";
   if (e.bands.addedBy === "users") return "entity";
   return "list";
 };
 const validateFeatureEntities = (requestNamedThingKeys: Set<string>) => {
   for (const f of allFeatures) {
     const inside = allEntities.filter(
-      (e) => key(e.feature) === key(f.name),
+      (e) => inFeature(e, f.name),
     );
     const entities = inside.filter(
       (e) => sortedAsForEntity(e, requestNamedThingKeys) === "entity",
@@ -2520,7 +1995,7 @@ const validateFeatureEntities = (requestNamedThingKeys: Set<string>) => {
       const entity = entityByKey.get(key(defining));
       if (
         entity &&
-        key(entity.feature) === key(f.name) &&
+        inFeature(entity, f.name) &&
         sortedAsForEntity(entity, requestNamedThingKeys) !== "entity"
       )
         err(
@@ -3224,7 +2699,7 @@ for (const classification of classifications) {
               `"feature" naming "${entity.feature}", the feature that ` +
               `holds "${entity.name}".`,
           );
-        else if (key(classification.featureRaw) !== key(entity.feature))
+        else if (!inFeature(entity, classification.featureRaw))
           err(
             `${at} (${subjectsLabel}): "feature" names ` +
               `"${classification.featureRaw}" but boundary record ` +
@@ -3233,8 +2708,7 @@ for (const classification of classifications) {
       }
       break;
     }
-    case "detail":
-    case "platform_label": {
+    case "detail": {
       if (target) {
         const entity = entityByKey.get(key(target));
         if (!entity)
@@ -3304,7 +2778,7 @@ for (const classification of classifications) {
       classification.targetName
     ) {
       const entity = entityByKey.get(key(classification.targetName));
-      if (entity && key(entity.feature) !== key(feature.name))
+      if (entity && !inFeature(entity, feature.name))
         err(
           `${at} (${subjectsLabel}): "feature" names "${feature.name}" ` +
             `but target "${entity.name}" belongs to feature ` +
@@ -3816,7 +3290,7 @@ const vendorOnlyClassified = [...vendorOnlyByKey.values()]
 // classified as an added or existing thing, a synonym, a shared
 // reference, a list or a boundary record, the vendors that have
 // it count as present for the target thing. Neighboring
-// internal, rejected, detail and platform label classifications
+// internal, rejected and detail classifications
 // do not make the target present as an entity.
 const vendorPresenceTransfers: {
   vendor: string;
@@ -3868,8 +3342,9 @@ const classificationByVendorThingKey = new Map(
 
 // Optional verification path: packaging claims, per feature or
 // neighboring domain. This checks the boundary classification:
-// optional features and neighboring domains are expected sold
-// apart or left out, the core feature is expected included.
+// features not built for everyone and neighboring domains are
+// expected sold apart or left out, features built for everyone
+// are expected included.
 // Evidence notes contradictions; it never moves a classification
 // by itself. There is no packaging claim per thing.
 const optionalVerification: {
@@ -3965,82 +3440,6 @@ for (const [i, o] of arr("optional_verification").entries()) {
     });
 }
 
-// Ways path: vendor answers only, one entry per modeling-choice
-// candidate, referenced by candidate id. The candidates live in
-// modeling_choice_checks, written after features and entities
-// and before vendor answers. Each vendor answer names the
-// candidate answer that product uses, with a page, or "none"
-// when the product has no such shape. An answer naming a shape
-// the candidate never wrote is an error: research checks the
-// model, it does not extend the choice set here.
-const waysSection: {
-  candidate: string;
-  answers: { vendor: string; way: string; url: string }[];
-}[] = [];
-for (const [i, o] of arr("ways").entries()) {
-  const at = `ways entry ${i + 1}`;
-  rejectExtraFields(o, ["candidate", "answers"], at);
-  if ("thing" in o)
-    err(
-      `${at}: "thing" is not a field of a vendor answer. Name the ` +
-        `modeling-choice candidate in "candidate" by its id ` +
-        `from modeling_choice_checks.`,
-    );
-  if ("ways" in o || "choices" in o || "candidates" in o)
-    err(
-      `${at}: candidates belong in modeling_choice_checks. ` +
-        `This section holds vendor answers only.`,
-    );
-  const candidateId = str(o, "candidate", at);
-  const candidate = modelingCandidateById.get(candidateId);
-  if (candidateId && !candidate)
-    err(
-      `${at}: "candidate" names "${candidateId}", which no ` +
-        `modeling_choice_checks candidate lists.`,
-    );
-  const answers: { vendor: string; way: string; url: string }[] = [];
-  if (!isObj(o.answers)) {
-    err(`${at}: "answers" must be an object keyed by vendor.`);
-  } else {
-    for (const [rawVendor, raw] of Object.entries(o.answers)) {
-      const aat = `${at} answer for "${rawVendor}"`;
-      if (!isObj(raw)) {
-        err(`${aat} must be an object.`);
-        continue;
-      }
-      rejectExtraFields(raw, ["way", "url"], aat);
-      const way = low(raw.way);
-      if (
-        way !== "none" &&
-        candidate &&
-        !candidate.answers.some((answer) => answer.is === way)
-      )
-        err(
-          `${aat}: "way" "${way}" is not an answer candidate ` +
-            `"${candidateId}" wrote, and not "none".`,
-        );
-      const url = str(raw, "url", aat);
-      const vendor = resolveVendor(rawVendor);
-      if (!vendor) {
-        if (isDroppedVendor(rawVendor)) {
-          warnings.push(
-            `ways answer for candidate "${candidateId}" by ` +
-              `"${rawVendor}" ignored: vendor dropped.`,
-          );
-          continue;
-        }
-        err(`${aat}: vendor "${rawVendor}" is not a verified vendor.`);
-        continue;
-      }
-      if (answers.some((a) => a.vendor === vendor))
-        err(`${aat}: two answers for vendor "${vendor}".`);
-      answers.push({ vendor, way, url });
-    }
-  }
-  waysSection.push({ candidate: candidateId, answers });
-}
-dupCheck(waysSection.map((w) => w.candidate), "ways");
-
 if (errors.length > 0)
   fail(`${errors.length} error(s):\n- ${errors.join("\n- ")}`);
 
@@ -4060,6 +3459,7 @@ type Thing = {
   source?: string;
   reason?: string;
   feature: string | null;
+  features: string[];
   featureOptional: boolean | null;
   requestNamed: boolean;
   requestOrder: number;
@@ -4084,6 +3484,7 @@ const thingFor = (name: string, priority: number): Thing => {
       inModel: false,
       origin: null,
       feature: null,
+      features: [],
       featureOptional: null,
       requestNamed: false,
       requestOrder: Number.MAX_SAFE_INTEGER,
@@ -4180,7 +3581,8 @@ for (const e of allEntities) {
   t.source = e.source;
   t.reason = e.reason;
   t.feature = feature.name;
-  t.featureOptional = feature.optional;
+  t.features = e.features;
+  t.featureOptional = e.features.every((f) => featureByKey.get(key(f))?.optional ?? true);
   t.bands = e.bands;
   t.sharedReference = e.sharedReference;
   t.ownerDomain = e.ownerDomain;
@@ -4239,28 +3641,28 @@ const kindOf = (t: Thing): string =>
   t.kinds.has("entity") ? "entity" : t.kinds.has("list") ? "list" : "entity";
 // The band rule. Memory things only; vendor-only and
 // request-only things have no bands and keep kind sorting.
-const bandSortedAsOf = (t: Thing): "entity" | "list" | "platform" => {
+const bandSortedAsOf = (t: Thing): "entity" | "list" => {
   const b = t.bands;
   if (!b) return kindOf(t) === "list" ? "list" : "entity";
   if (b.fields === "own_fields") return "entity";
   // name_only from here. Users adding values during work can
-  // never be a fixed list: small is an entity, large is a label
-  // built as a small entity with only a name.
-  if (b.size === "more_than_20") return "platform";
+  // never be a fixed list, and neither can more than 20 values,
+  // such as tags: both are entities.
+  if (b.size === "more_than_20") return "entity";
   if (b.addedBy === "users") return "entity";
   return "list";
 };
 // Shared identity and request both win over the sort. A shared
 // reference thing is an entity even when bands sort it as a
-// list or platform label, because other domains link to the
+// list, because other domains link to the
 // same identity. A thing the request names is built as an
 // entity in its feature. The band sort is still reported.
-const sortedAsOf = (t: Thing): "entity" | "list" | "platform" =>
+const sortedAsOf = (t: Thing): "entity" | "list" =>
   t.sharedReference || t.requestNamed ? "entity" : bandSortedAsOf(t);
 type Classified = Thing & {
   kind: string;
-  sortedAs: "entity" | "list" | "platform";
-  bandSortedAs: "entity" | "list" | "platform";
+  sortedAs: "entity" | "list";
+  bandSortedAs: "entity" | "list";
   coverage: number;
 };
 const classified: Classified[] = [...things.values()].map((t) => {
@@ -4300,13 +3702,12 @@ type FeatureInfo = {
   leaveOut: string;
   definingEntities: string[];
   lists: Classified[];
-  platform: Classified[];
   packagingChecked: number;
   packagingSoldApart: number;
 };
 const featureInfos: FeatureInfo[] = allFeatures.map((f) => {
   const inside = classified
-    .filter((t) => t.inModel && key(t.feature ?? "") === key(f.name))
+    .filter((t) => t.inModel && t.features.some((x) => key(x) === key(f.name)))
     .sort(byName);
   const entities = inside.filter((t) => t.sortedAs === "entity");
   const cov = Math.max(0, ...entities.map((t) => t.coverage));
@@ -4337,13 +3738,11 @@ const featureInfos: FeatureInfo[] = allFeatures.map((f) => {
     leaveOut: f.leaveOut,
     definingEntities: f.definingEntities,
     lists: inside.filter((t) => t.sortedAs === "list"),
-    platform: inside.filter((t) => t.sortedAs === "platform"),
     packagingChecked: checks.length,
     packagingSoldApart: checks.filter((v) => v.soldApart).length,
   };
 });
 const featureInfoByKey = new Map(featureInfos.map((f) => [key(f.name), f]));
-const coreFeature = featureInfos.find((f) => !f.optional)!;
 const optionalFeatureInfos = featureInfos.filter((f) => f.optional);
 
 // Guided subset scope question. The requester may not know the
@@ -4428,9 +3827,6 @@ const scopeQuestionCount = scopeQuestion ? 1 : 0;
 const lists = classified
   .filter((t) => t.inModel && t.sortedAs === "list")
   .sort(byName);
-const platform = classified
-  .filter((t) => t.inModel && t.sortedAs === "platform")
-  .sort(byName);
 // Vendor-only singletons left unclassified cannot occur in a
 // result: closure names each one as an error. Classified
 // vendor-only things are reported in completeness, not dropped.
@@ -4446,206 +3842,14 @@ const droppedSingletons = classified
   .sort(byName);
 
 
-// Consistency step before questions. The feature model and the
-// band and shared rules already decide which entities exist:
-// core entities always, optional feature entities when that
-// feature is chosen, defining entities whenever their feature
-// exists, shared entities by identity, lists and platform
-// labels by sorting. The four modeling-choice types decide
-// shape inside that model: direct or through another entity,
-// one entity or split across several, child entity or separate
-// entity, and defined where. Validation already refused an
-// answer that removes a defining or shared entity, or removes
-// any entity without naming it conditional in another answer.
-// The consistency step therefore does not delete a candidate of
-// any of the four types, including one involving a defining,
-// shared, request-named, list-sorted or platform-sorted thing.
-// Vendor answers are evidence: each answer counts the products
-// using it. Vendors answering "none" have no such shape; they are
-// named as evidence. Nothing is settled or recommended here; the
-// filter decides. No cap: the order is presentation only, main
-// thing first, then materiality, disagreement and coverage.
 const thingByKey = new Map(classified.map((t) => [key(t.name), t]));
-const answersByCandidate = new Map(
-  waysSection.map((w) => [w.candidate, w.answers]),
-);
-type Question = {
-  candidate: ModelingChoiceCandidate;
-  featureOptional: boolean;
-  coverage: number;
-  votes: Map<string, string[]>;
-  noneVendors: string[];
-  checked: number;
-  disagreement: number;
-};
-const questionsAll: Question[] = modelingChoiceCandidates.map(
-  (candidate) => {
-    const answers = answersByCandidate.get(candidate.id) ?? [];
-    const votes = new Map<string, string[]>(
-      candidate.answers.map((answer) => [answer.is, []]),
-    );
-    const noneVendors: string[] = [];
-    for (const answer of answers) {
-      if (answer.way === "none") noneVendors.push(answer.vendor);
-      else votes.get(answer.way)?.push(answer.vendor);
-    }
-    const checked = candidate.answers.reduce(
-      (sum, answer) => sum + votes.get(answer.is)!.length,
-      0,
-    );
-    const counts = candidate.answers.map(
-      (answer) => votes.get(answer.is)!.length,
-    );
-    const top = Math.max(0, ...counts);
-    return {
-      candidate,
-      featureOptional:
-        featureByKey.get(key(candidate.feature))?.optional ?? false,
-      coverage: Math.max(
-        0,
-        ...candidate.entities.map(
-          (name) => thingByKey.get(key(name))?.coverage ?? 0,
-        ),
-      ),
-      votes,
-      noneVendors,
-      checked,
-      disagreement: checked === 0 ? 0 : checked - top,
-    };
-  },
-);
-const questionOrder = (a: Question, b: Question): number => {
-  const aMain =
-    mainName &&
-    a.candidate.entities.some((name) => key(name) === key(mainName))
-      ? 0
-      : 1;
-  const bMain =
-    mainName &&
-    b.candidate.entities.some((name) => key(name) === key(mainName))
-      ? 0
-      : 1;
-  return (
-    aMain - bMain ||
-    b.candidate.materiality - a.candidate.materiality ||
-    b.disagreement - a.disagreement ||
-    b.coverage - a.coverage ||
-    Number(a.featureOptional) - Number(b.featureOptional) ||
-    a.candidate.topic.localeCompare(b.candidate.topic) ||
-    a.candidate.id.localeCompare(b.candidate.id)
-  );
-};
-questionsAll.sort(questionOrder);
-const asked = questionsAll;
-
-const candidateAnswerOut = (q: Question, answer: ModelingChoiceAnswer) => ({
-  answer: answer.label,
-  is: answer.is,
-  changes: answer.changes,
-  entities: answer.entities,
-  relationships: answer.relationships,
-  conditional_entities: answer.conditionalEntities,
-  entities_added: answer.conditionalEntities,
-  entities_removed: q.candidate.entities.filter(
-    (name) =>
-      !answer.entities.some((entity) => key(entity) === key(name)),
-  ),
-  vendors: q.votes.get(answer.is)!,
-});
-const questionOut = (q: Question) => ({
-  candidate: q.candidate.id,
-  about: q.candidate.topic,
-  topic: q.candidate.topic,
-  type: q.candidate.type,
-  feature: q.candidate.feature,
-  feature_optional: q.featureOptional,
-  entities: q.candidate.entities,
-  materiality: q.candidate.materiality,
-  materiality_reason: q.candidate.materialityReason,
-  origin: q.candidate.origin,
-  vendors_checked: q.checked,
-  answers: q.candidate.answers.map((answer) => candidateAnswerOut(q, answer)),
-  ...(q.noneVendors.length
-    ? {
-        vendors_without_this_shape: q.noneVendors,
-      }
-    : {}),
-});
-const modelingChoiceCheckOut = (check: ModelingChoiceCheck) => ({
-  feature: check.feature,
-  type: check.type,
-  result: check.result,
-  ...(check.reason ? { reason: check.reason } : {}),
-  candidates: check.candidates.map((candidate) => candidate.id),
-});
-const modelingChoiceSummary = {
-  checks_expected: allFeatures.length * CHOICE_TYPES.length,
-  checks_total: modelingChoiceChecks.length,
-  features_checked: allFeatures.filter((feature) =>
-    CHOICE_TYPES.every((type) =>
-      modelingChoiceChecks.some(
-        (check) =>
-          key(check.feature) === key(feature.name) && check.type === type,
-      ),
-    ),
-  ).length,
-  types: [...CHOICE_TYPES],
-  types_found: CHOICE_TYPES.filter((type) =>
-    modelingChoiceCandidates.some((candidate) => candidate.type === type),
-  ),
-  candidates_total: modelingChoiceCandidates.length,
-  candidates_by_type: Object.fromEntries(
-    CHOICE_TYPES.map((type) => [
-      type,
-      modelingChoiceCandidates.filter(
-        (candidate) => candidate.type === type,
-      ).length,
-    ]),
-  ),
-  candidates_by_materiality: Object.fromEntries(
-    [1, 2, 3].map((materiality) => [
-      String(materiality),
-      modelingChoiceCandidates.filter(
-        (candidate) => candidate.materiality === materiality,
-      ).length,
-    ]),
-  ),
-  checks_by_type: Object.fromEntries(
-    CHOICE_TYPES.map((type) => {
-      const checks = modelingChoiceChecks.filter(
-        (check) => check.type === type,
-      );
-      return [
-        type,
-        {
-          candidate_found: checks.filter(
-            (check) => check.result === "candidate_found",
-          ).length,
-          none: checks.filter((check) => check.result === "none").length,
-          candidates: checks.reduce(
-            (sum, check) => sum + check.candidates.length,
-            0,
-          ),
-        },
-      ];
-    }),
-  ),
-  none_checks: modelingChoiceChecks
-    .filter((check) => check.result === "none")
-    .map((check) => ({
-      feature: check.feature,
-      type: check.type,
-      reason: check.reason,
-    })),
-};
-
 
 
 // Variance: disagreement per source, named, never blended away.
 // Classification check: packaging evidence against memory
-// features and neighboring domains. An optional feature or
-// neighboring domain is expected sold apart or left out. The
-// core feature is expected included. Majority decides confirmed
+// features and neighboring domains. A feature not built for
+// everyone or a neighboring domain is expected sold apart or left
+// out. A feature built for everyone is expected included. Majority decides confirmed
 // or contradicted; an even split is mixed and no check is
 // unverified. The evidence never moves a classification:
 // boundary classification decides, and a contradiction is
@@ -4667,7 +3871,6 @@ const featureClaims = featureInfos.map((f) => {
   return {
     feature: f.name,
     optional: f.optional,
-    core_feature: !f.optional,
     request_named: f.namedDirectly,
     contains_request_named_thing: f.inside.some((t) => t.requestNamed),
     decided_by: "process_boundary",
@@ -4813,7 +4016,7 @@ const unknownBoundaryNotAsked: { candidate: string; reason: string }[] = [];
   const candidates = [
     ...featureInfos.map((f) => ({
       name: f.name,
-      classification: f.optional ? "optional_feature" : "core_feature",
+      classification: "feature",
       targetKind: "feature" as const,
       entities: f.entities.map((t) => t.name),
       requestNamed: f.requestNamed,
@@ -5105,7 +4308,7 @@ const featureOut = (f: FeatureInfo) => ({
   optional: f.optional,
   ...(f.subsetScope ? { subset_scope: f.subsetScope } : {}),
   ...(f.expansionGroup ? { expansion_group: f.expansionGroup } : {}),
-  core_feature: !f.optional,
+  used: usageFeatures.get(key(f.name)) ?? null,
   job: f.job,
   leave_out: f.leaveOut,
   defining_entities: f.definingEntities,
@@ -5121,20 +4324,12 @@ const featureOut = (f: FeatureInfo) => ({
     .filter((t) => t.sharedReference)
     .map((t) => t.name),
   lists: f.lists.map((t) => t.name),
-  platform_labels: f.platform.map((t) => t.name),
-  modeling_choice_checks: modelingChoiceChecks
-    .filter((check) => key(check.feature) === key(f.name))
-    .map(modelingChoiceCheckOut),
-  modeling_choice_candidates: modelingChoiceCandidates
-    .filter((candidate) => key(candidate.feature) === key(f.name))
-    .map((candidate) => candidate.id),
   counts: {
     things: f.inside.length,
     entities: f.entities.length,
     shared_reference_entities: f.entities.filter((t) => t.sharedReference)
       .length,
     lists: f.lists.length,
-    platform_labels: f.platform.length,
   },
   boundary_decision: boundaryDecisionKeys.has(key(f.name)),
   boundary_intake_question: boundaryIntakeCandidateKeys.has(key(f.name)),
@@ -5151,12 +4346,9 @@ const bandOut = (t: Classified) => ({
   added_by: t.bands?.addedBy ?? null,
 });
 
-// Question counts, no cap. One optional features yes or no
-// decision when optional features exist, and every open modeling
-// choice. No optional entities questions: optional means the
-// feature is optional. That count is before any answer; modeling
-// choices inside a feature the user does not choose are skipped
-// and the count drops.
+// Question counts. One yes or no decision about the optional
+// features when there are any. No optional entities questions:
+// optional means the feature is optional.
 const optionalFeaturesDecision = optionalFeatureInfos.length > 0 ? 1 : 0;
 const boundaryDecisionCount = boundaryDecisions.length;
 const boundaryIntakeQuestionCount = boundaryIntakeQuestion ? 1 : 0;
@@ -5164,12 +4356,10 @@ const questionCount =
   scopeQuestionCount +
   boundaryIntakeQuestionCount +
   boundaryDecisionCount +
-  optionalFeaturesDecision +
-  asked.length;
+  optionalFeaturesDecision;
 
 // Completeness, the headline. Every candidate job is accounted
-// for as a core feature, an optional feature, or a neighboring
-// domain. Every final thing is in exactly one feature, and
+// for as a feature or a neighboring domain. Every final thing is in at least one feature, and
 // every feature holds at least one entity, which validation
 // already enforced. Neighboring domains hold no entities here.
 // Closure counts come first among the gaps: inputs, vendor
@@ -5189,7 +4379,7 @@ const sharedReferenceEntities = modelClassified
   .sort(byName)
   .map((t) => ({
     name: t.name,
-    feature: t.feature,
+    features: t.features,
     owner_domain: t.ownerDomain,
     also_used_by: t.alsoUsedBy,
     sorted_as: t.sortedAs,
@@ -5346,7 +4536,7 @@ const completeness = {
   final_features: featureInfos.length,
   added_features: addedFeatures.map((f) => f.name),
   added_neighboring_domains: addedNeighbors.map((d) => d.name),
-  core_feature: coreFeature.name,
+  features_for_everyone: featureInfos.filter((f) => !f.optional).map((f) => f.name),
   optional_features: optionalFeatureInfos.map((f) => f.name),
   neighboring_domains: neighboringDomains.map((d) => d.name),
   neighboring_domains_accounted: neighboringDomains.length,
@@ -5387,20 +4577,6 @@ const completeness = {
     .filter((t) => t.present.size === 0)
     .sort(byName)
     .map((t) => t.name),
-  modeling_choice_checks: modelingChoiceSummary,
-  modeling_choice_types_found: modelingChoiceSummary.types_found,
-  modeling_choice_candidates_total:
-    modelingChoiceSummary.candidates_total,
-  modeling_choice_candidates_by_type:
-    modelingChoiceSummary.candidates_by_type,
-  modeling_choice_candidates_by_materiality:
-    modelingChoiceSummary.candidates_by_materiality,
-  choices_total: questionsAll.length,
-  choices_open: asked.length,
-  choices_zero_vendor_answers: questionsAll
-    .filter((q) => q.checked === 0)
-    .map((q) => q.candidate.id)
-    .sort(),
   packaging_claims_unchecked: featureClaims
     .filter((c) => c.checked === 0)
     .map((c) => c.feature),
@@ -5414,63 +4590,37 @@ const completeness = {
 // it; usage_added holds the same for what was added after search,
 // and never repeats or replaces an estimate written before.
 const usageFeatures = new Map<string, number>();
-const usageThings = new Map<string, number>();
-const usageAnswers = new Map<string, Record<string, number>>();
 const isUsage = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 100 && v % 10 === 0;
 for (const section of ["usage", "usage_added"]) {
   if (!(section in data)) continue;
   const usage = data[section];
   if (!isObj(usage)) {
-    err(`"${section}" must be an object with "features", "things" and "answers".`);
+    err(`"${section}" must be an object with "features".`);
     continue;
   }
+  for (const part of Object.keys(usage))
+    if (part !== "features")
+      err(`${section}: "${part}" is not a part of it. Only features have an estimate; an entity is built with the features that need it.`);
   const entries = (part: string): Obj[] => {
     const v = usage[part] ?? [];
     if (Array.isArray(v) && v.every(isObj)) return v as Obj[];
     err(`${section} ${part} must be an array of objects.`);
     return [];
   };
-  for (const [part, into] of [["features", usageFeatures], ["things", usageThings]] as const)
-    for (const [i, entry] of entries(part).entries()) {
-      const at = `${section} ${part} entry ${i + 1}`;
-      const name = str(entry, "name", at);
-      str(entry, "reason", at);
-      if (!isUsage(entry.used)) err(`${at}: "used" must be 0 to 100 in steps of 10.`);
-      else if (into.has(key(name))) err(`${at}: "${name}" already has an estimate.`);
-      else into.set(key(name), entry.used);
-    }
-  for (const [i, entry] of entries("answers").entries()) {
-    const at = `${section} answers entry ${i + 1}`;
-    const id = str(entry, "question", at);
+  for (const [i, entry] of entries("features").entries()) {
+    const at = `${section} features entry ${i + 1}`;
+    const name = str(entry, "name", at);
     str(entry, "reason", at);
-    const q = modelingChoiceCandidates.find((c) => c.id === id);
-    if (!q) {
-      err(`${at}: "${id}" is not a modeling-choice candidate.`);
-      continue;
-    }
-    if (usageAnswers.has(id)) err(`${at}: "${id}" already has an estimate.`);
-    const used = isObj(entry.used) ? entry.used : {};
-    const values = q.answers.map((a) => used[a.is]);
-    if (Object.keys(used).length !== q.answers.length || !values.every(isUsage))
-      err(`${at}: "used" needs ${q.answers.map((a) => a.is).join(", ")}, each 0 to 100 in steps of 10.`);
-    else if ((values as number[]).reduce((a, b) => a + b, 0) !== 100)
-      err(`${at}: the answers of "${id}" must add up to 100.`);
-    else usageAnswers.set(id, used as Record<string, number>);
+    if (!isUsage(entry.used)) err(`${at}: "used" must be 0 to 100 in steps of 10.`);
+    else if (usageFeatures.has(key(name))) err(`${at}: "${name}" already has an estimate.`);
+    else usageFeatures.set(key(name), entry.used);
   }
 }
-const answerCreatedKeys = new Set(
-  modelingChoiceCandidates.flatMap((c) => c.answers.flatMap((a) => a.conditionalEntities.map((n) => key(n)))),
-);
 const missingUsage = (what: string) =>
   err(`${what} has no estimate of use. Add it to "usage_added", or to "usage" before any search.`);
 for (const f of featureInfos)
-  if (f.optional && !usageFeatures.has(key(f.name))) missingUsage(`Feature "${f.name}"`);
-for (const t of classified)
-  if (t.inModel && t.sortedAs === "entity" && !answerCreatedKeys.has(key(t.name)) && !usageThings.has(key(t.name)))
-    missingUsage(`Entity "${t.name}"`);
-for (const c of modelingChoiceCandidates)
-  if (!usageAnswers.has(c.id)) missingUsage(`Question "${c.id}"`);
+  if (!usageFeatures.has(key(f.name))) missingUsage(`Feature "${f.name}"`);
 
 if (errors.length > 0)
   fail(`${errors.length} error(s):\n- ${errors.join("\n- ")}`);
@@ -5553,7 +4703,7 @@ const report = {
           })),
           entities: addedEntities.map((e) => ({
             name: e.name,
-            feature: e.feature,
+            features: e.features,
             size: e.bands.size,
             fields: e.bands.fields,
             common_fields: e.bands.commonFields,
@@ -5561,13 +4711,6 @@ const report = {
             shared_reference: e.sharedReference,
             owner_domain: e.ownerDomain,
             also_used_by: e.alsoUsedBy,
-            modeling_choice_candidates: modelingChoiceCandidates
-              .filter((candidate) =>
-                candidate.entities.some(
-                  (name) => key(name) === key(e.name),
-                ),
-              )
-              .map((candidate) => candidate.id),
             origin: e.origin,
             source: e.source,
             reason: e.reason,
@@ -5615,16 +4758,9 @@ const report = {
         boundary_decisions: boundaryDecisionCount,
         optional_features: optionalFeaturesDecision,
         neighboring_domains: 0,
-        modeling: asked.length,
       },
       boundary_decision_count: boundaryDecisionCount,
-      modeling_question_count: asked.length,
       optional_features: optionalFeaturesOut,
-      modeling_choice_checks: modelingChoiceChecks.map(
-        modelingChoiceCheckOut,
-      ),
-      modeling_choices: questionsAll.map(questionOut),
-      questions: asked.map(questionOut),
       dropped_singletons: droppedSingletons.map((t) => ({
         name: t.name,
         coverage: round(t.coverage),
@@ -5639,11 +4775,6 @@ const report = {
         shared_reference: t.sharedReference,
         owner_domain: t.ownerDomain,
         also_used_by: t.alsoUsedBy,
-        modeling_choice_candidates: modelingChoiceCandidates
-          .filter((candidate) =>
-            candidate.entities.some((name) => key(name) === key(t.name)),
-          )
-          .map((candidate) => candidate.id),
         in_memory: t.inMemory,
         in_model: t.inModel,
         origin: t.origin,
@@ -5655,7 +4786,7 @@ const report = {
                 classificationByVendorThingKey.get(key(t.name)),
             }
           : {}),
-        feature: t.feature,
+        features: t.features,
         feature_optional: t.featureOptional,
         request_named: t.requestNamed,
         vendors_present: vendors.filter((v) => t.present.has(v)),
@@ -5716,7 +4847,7 @@ const report = {
       warnings,
 };
 
-// The run's result (references/research-process.md, section 7):
+// The run's result (references/research-process.md, section 6):
 // one fixed structure, the same for one run and for a merge of
 // runs. used and provided are the two percentages of an item: used
 // is the estimate of use, provided the share of the checked
@@ -5733,7 +4864,7 @@ const thingResult = (t: Classified) => {
   const kindsOf = (v: string) => t.vendorKinds.get(v) ?? new Set<string>();
   return {
     name: t.name,
-    feature: t.feature,
+    features: t.features,
     size: t.bands?.size ?? null,
     fields: t.bands?.fields ?? null,
     common_fields: t.bands?.commonFields ?? [],
@@ -5742,8 +4873,6 @@ const thingResult = (t: Classified) => {
     owner_domain: t.ownerDomain,
     also_used_by: t.alsoUsedBy,
     request_named: t.requestNamed,
-    used: usageThings.get(key(t.name)) ?? null,
-    used_each: [usageThings.get(key(t.name)) ?? null],
     provided: percent(t.present.size, vendors.length),
     runs: 1,
     memory: {
@@ -5780,30 +4909,27 @@ const result = {
   segment: { size: segment.size.value, country: segment.country.value },
   products: vendors.map(withRuns),
   features: [...featureInfos]
-    .sort((a, b) => Number(a.optional) - Number(b.optional) || a.name.localeCompare(b.name))
+    .sort((a, b) => (usageFeatures.get(key(b.name)) ?? 0) - (usageFeatures.get(key(a.name)) ?? 0) || a.name.localeCompare(b.name))
     .map((f) => ({
       name: f.name,
-      core: !f.optional,
       job: f.job,
       leave_out: f.leaveOut,
       defining_entities: f.definingEntities,
       subset_scope: f.subsetScope ?? null,
       expansion_group: f.expansionGroup ?? null,
       request_named: f.namedDirectly,
-      descriptions: [{ name: f.name, core: !f.optional, job: f.job, runs: 1 }],
-      used: f.optional ? usageFeatures.get(key(f.name)) ?? null : 100,
-      used_each: [f.optional ? usageFeatures.get(key(f.name)) ?? null : 100],
+      descriptions: [{ name: f.name, job: f.job, runs: 1 }],
+      used: usageFeatures.get(key(f.name)) ?? null,
+      used_each: [usageFeatures.get(key(f.name)) ?? null],
       provided: percent(featureProducts(f).length, vendors.length),
       runs: 1,
       memory: f.origin === "memory" ? 1 : 0,
       products: featureProducts(f),
       entities: f.entities.map((t) => t.name),
       lists: f.lists.map((t) => t.name),
-      platform_labels: f.platform.map((t) => t.name),
     })),
   entities: inModelSorted("entity"),
   lists: inModelSorted("list"),
-  platform_labels: inModelSorted("platform"),
   neighboring_domains: neighboringDomains.map((d) => ({
     name: d.name,
     job: d.job,
@@ -5811,30 +4937,6 @@ const result = {
     handoff: d.handoff,
     runs: 1,
     memory: d.origin === "memory" ? 1 : 0,
-  })),
-  questions: questionsAll.map((q) => ({
-    id: q.candidate.id,
-    topic: q.candidate.topic,
-    type: q.candidate.type,
-    feature: q.candidate.feature,
-    entities: q.candidate.entities,
-    materiality: q.candidate.materiality,
-    runs: 1,
-    products_without_shape: productNames(q.noneVendors),
-    answers: q.candidate.answers.map((a, i) => ({
-      is: a.is,
-      label: a.label,
-      changes: a.changes,
-      entities: a.entities,
-      relationships: a.relationships,
-      conditional_entities: a.conditionalEntities,
-      used: usageAnswers.get(q.candidate.id)?.[a.is] ?? null,
-      used_each: [usageAnswers.get(q.candidate.id)?.[a.is] ?? null],
-      provided: percent(q.votes.get(a.is)!.length, q.checked),
-      runs: 1,
-      memory: q.candidate.origin === "memory" && i === 0 ? 1 : 0,
-      products: productNames(q.votes.get(a.is)!),
-    })),
   })),
   obligations: obligations.map((o) => {
     const v = verificationByName.get(key(o.name)) ?? {};
@@ -5861,10 +4963,6 @@ const result = {
     closure_contradictions_unexplained: closureContradictions.filter(
       (c) => !c.explained,
     ).length,
-    questions_without_product_answers: questionsAll
-      .filter((q) => q.checked === 0)
-      .map((q) => q.candidate.id)
-      .sort(),
     packaging_unchecked: featureClaims
       .filter((c) => c.checked === 0)
       .map((c) => c.feature),
@@ -5889,7 +4987,7 @@ else
   console.log(
     `${isComplete ? "done" : "not_clean"}: ${featureInfos.length} features, ` +
       `${classified.filter((t) => t.inModel).length} things, ` +
-      `${questionsAll.length} questions, ${obligations.length} obligations` +
+      `${obligations.length} obligations` +
       (isComplete ? "" : "; completeness is not clean, run with --report") +
       (resultPath ? `; result in ${resultPath}` : ""),
   );
