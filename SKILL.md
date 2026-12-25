@@ -217,11 +217,20 @@ against `tests/transcript-check.md`.
    write the decisions as `filter.json` and run
    `bun scripts/filter.ts`, which checks them and writes the
    filtered result.
-   The scores decide which features are core, common, also
-   available or cut; the filter decides what is the same thing,
-   which entities a feature needs, and the model notes. The
-   overview, the decisions and the build come from the filtered
-   result.
+   What the user names beyond the system itself is core, whatever
+   its score; naming the system names no feature. So always pass
+   `--named named.json`, with one entry for everything the request
+   and the intake answer name, or an empty list when they name only
+   the system: `[{ "words": "visa register", "is": "Visa Register" }]`.
+   `is` is the feature it became, or else the entity or list. Work
+   named but not built here has `"not_built": "<where it is>"`
+   instead. The overview lists every item of the filtered result's
+   `named` as built or not built.
+   For the rest, the scores decide which features are core,
+   common, also available or cut; the filter decides what is the
+   same thing, which entities a feature needs, and the model
+   notes. The overview, the decisions and the build come from the
+   filtered result.
 6. **Show the short result.** One message with the model the
    filtered result holds, as section 3 of `references/filter.md`
    drafts it: scenario and vendor role in one line, the process

@@ -22,6 +22,11 @@ build and offer from it.
   run's wording.
 - Features: the score alone sets the level, for every feature the
   same way. No feature is core because it is the main job.
+  What the request names beyond the system itself is core whatever
+  its score: a named feature, and for a named entity that no core
+  feature has, the highest-scoring feature that has it. The caller
+  passes the names with `--named`; a request that names only the
+  system names nothing.
   - `core`: 75 or more. Built for everyone. There can be one or
     several; core has no limit.
   - `common`: from 45 to 74, about half or more, the eight highest. Built by default.
@@ -61,7 +66,8 @@ build and offer from it.
   entity the other does not have, is not the same thing and stays a
   feature of its own. Merge what is the same, a feature into the one
   with the higher score, and into a core feature only one that
-  reaches 75 itself: what fewer use keeps the level of its own score. The one exception adds nothing
+  is core itself, by its score or because of what the request names:
+  what fewer use keeps the level of its own score. The one exception adds nothing
   to the core: every entity of the feature is in a core feature
   already, or really one that is (`same_as`), such as a subtask
   when most organizations use a task under a task. A model note then
@@ -112,7 +118,8 @@ The filter writes its decisions as `filter.json`:
 - `limits`: what the review could not judge.
 
 Then run `bun scripts/filter.ts result.json filter.json
-filtered.json`, the script from the skill's directory. It checks
+filtered.json`, the script from the skill's directory, with
+`--named named.json` added when the caller gives the names. It checks
 the decisions: that every feature has a decision, that every name
 and merge target exists, that every decision has a reason, that
 every entity belongs to a feature and every kept feature has one,
@@ -180,7 +187,8 @@ result, with the features each entity is built with.
 - The same thing appears once: no two features with one job, no
   two entities that are one thing.
 - Nothing most organizations of the segment use is missing from
-  what is offered, and no feature few use is core or common.
+  what is offered, and no feature few use is core or common, unless
+  it is core because of what the request names.
 - Every feature can do its job when only it and the core are
   chosen, with the entities it has. Every entity has a job in each
   feature it is in.

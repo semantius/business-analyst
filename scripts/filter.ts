@@ -3,12 +3,15 @@
 // filtered result. The same script serves one run and a merge of
 // runs, because both results have the same structure.
 //
-// Usage: bun scripts/filter.ts <result.json> <filter.json> <filtered.json>
+// Usage: bun scripts/filter.ts <result.json> <filter.json> <filtered.json> [--named <named.json>]
+//
+// --named lists what the request names beyond the system itself, each
+// with the feature or entity it became: that is core whatever its score.
 //
 // Prints the errors, or one status line and writes <filtered.json>:
 // every feature with its status and share, the notes, the limits, the
 // features each entity is built with, and the entities of the kept
-// features.
+// features, and what the request names when --named lists something.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { COMMON_SHARE, CORE_SHARE, levelsOf, MAX_LIST } from "./levels.ts";
@@ -17,13 +20,17 @@ type Obj = Record<string, any>;
 
 // One scale decides the level of every feature: of 100 organizations
 // of the segment, how many use it (scripts/levels.ts). Nothing else
-// does, and nothing overrules it.
+// does, and nothing overrules it, except that what the request names is
+// core.
 const STATUSES = ["core", "common", "also_available", "cut", "merged"];
 const CHANGES = ["same_as", "move", "cut"];
 
-const [resultPath, filterPath, outPath, ...extra] = process.argv.slice(2);
-if (!resultPath || !filterPath || !outPath || extra.length) {
-  console.error("Usage: bun scripts/filter.ts <result.json> <filter.json> <filtered.json>");
+const argv = process.argv.slice(2);
+const namedAt = argv.indexOf("--named");
+const namedPath = namedAt >= 0 ? argv[namedAt + 1] : undefined;
+const [resultPath, filterPath, outPath, ...extra] = argv.filter((_, i) => namedAt < 0 || (i !== namedAt && i !== namedAt + 1));
+if (!resultPath || !filterPath || !outPath || extra.length || (namedAt >= 0 && !namedPath)) {
+  console.error("Usage: bun scripts/filter.ts <result.json> <filter.json> <filtered.json> [--named <named.json>]");
   process.exit(2);
 }
 const read = (path: string): Obj => {
@@ -36,6 +43,7 @@ const read = (path: string): Obj => {
 };
 const result = read(resultPath);
 const filter = read(filterPath);
+const namedRaw = namedPath ? read(namedPath) : [];
 
 const errors: string[] = [];
 const err = (m: string) => errors.push(m);
@@ -73,8 +81,45 @@ if (result.questions !== undefined)
 if (filter.questions !== undefined) err('filter: leave "questions" out; there are none. Only features are chosen, and every entity is in one.');
 const resultEntities = list(result.entities, "result entities");
 const featureByKey = new Map(resultFeatures.map((f) => [key(f.name), f]));
+const resultThings = [
+  ...resultEntities,
+  ...list(result.lists ?? [], "result lists"),
+  // Only in results from before tags were entities like any other.
+  ...list(result.platform_labels ?? [], "result platform_labels"),
+];
+const thingByKey = new Map(resultThings.map((t) => [key(t.name), t]));
 
-// Features. The score alone sets the status.
+// What the request names beyond the system itself. Each is a feature,
+// or else an entity or list, or it says where it is instead. A name
+// written exactly so goes before one that differs in a plural s.
+type Named = { words: string; is?: string; not_built?: string };
+const named: Named[] = [];
+const namedFeatures = new Set<string>();
+const namedThings = new Set<string>();
+for (const [i, raw] of list(namedRaw, "named").entries()) {
+  const at = `named[${i}]`;
+  const words = text(raw, "words", at);
+  if ((raw.is === undefined) === (raw.not_built === undefined)) {
+    err(`${at}: "${words}" needs either "is", the feature or entity it became, or "not_built", where it is instead.`);
+    continue;
+  }
+  if (raw.is === undefined) {
+    named.push({ words, not_built: text(raw, "not_built", at) });
+    continue;
+  }
+  const is = text(raw, "is", at);
+  const [feature, thing] = [featureByKey.get(key(is)), thingByKey.get(key(is))];
+  const isThing = thing && (!feature || (low(thing.name) === low(is) && low(feature.name) !== low(is)));
+  const found = isThing ? thing : feature;
+  if (!found) {
+    err(`${at}: "${is}" is not a feature, entity or list of the result.`);
+    continue;
+  }
+  (isThing ? namedThings : namedFeatures).add(found.name);
+  named.push({ words, is: found.name });
+}
+
+// Features. The score alone sets the status, except of what is named.
 type Feature = { name: string; status: string; share: number | null; reason: string; merged_into?: string };
 const features: Feature[] = [];
 const seenFeatures = new Set<string>();
@@ -104,17 +149,64 @@ const kept = features.filter((f) => f.status !== "cut" && f.status !== "merged")
 const ranked = features
   .filter((f): f is Feature & { share: number } => f.status !== "merged" && f.share !== null)
   .sort((a, b) => b.share - a.share);
-const coreCount = ranked.filter((f) => f.share >= CORE_SHARE).length;
+// Core because the request names it: a named feature, with the one it is
+// merged into, and for a named entity that no core feature holds, the
+// highest-scoring feature that does.
+const namedCore = new Set<string>();
+const nameCore = (feature: string) => {
+  namedCore.add(feature);
+  const merged = features.find((f) => f.status === "merged" && key(f.name) === feature);
+  if (merged) namedCore.add(key(merged.merged_into));
+};
+for (const name of namedFeatures) nameCore(key(name));
+const isCore = (feature: string) =>
+  namedCore.has(key(feature)) || features.some((f) => key(f.name) === key(feature) && (f.share ?? 0) >= CORE_SHARE);
+{
+  const changed = (Array.isArray(filter.entities) ? filter.entities : []).filter(isObj);
+  const targetOf = (c: Obj) => (c.change === "same_as" ? key(c.target) : null);
+  const holders = (name: string): string[] => {
+    const to = changed.find((c) => key(c.name) === name && c.change === "move")?.to;
+    return (to === undefined ? (thingByKey.get(name)?.features ?? []) : [to].flat()).map(key);
+  };
+  // A merged feature holds nothing itself; the one it joins does.
+  const joins = (feature: string) => key(features.find((f) => f.status === "merged" && key(f.name) === feature)?.merged_into ?? feature);
+  const open: { name: string; from: string[]; highest: string; score: number; ties: number }[] = [];
+  for (const name of [...namedThings].map(key)) {
+    const change = changed.find((c) => key(c.name) === name);
+    if (change?.change === "cut") err(`filter entities: "${change.name}" is named by the request, so it is built and cannot be cut.`);
+    // The same thing under another name brings its features along.
+    const built = (change && targetOf(change)) ?? name;
+    const from = [built, ...changed.filter((c) => targetOf(c) === built).map((c) => key(c.name))].flatMap(holders);
+    const holding = resultFeatures.filter((f) => from.map(joins).includes(key(f.name))).sort((a, b) => b.used - a.used);
+    if (holding[0]) open.push({ name, from, highest: key(holding[0].name), score: holding[0].used, ties: holding.filter((f) => f.used === holding[0].used).length });
+  }
+  // The lowest first, then the one with the fewest to choose from: what
+  // it makes core may hold the others already. So the order in which the
+  // request names them does not matter.
+  open.sort((a, b) => a.score - b.score || a.ties - b.ties || (a.name < b.name ? -1 : 1));
+  for (const x of open) if (!x.from.map(joins).some(isCore)) namedCore.add(x.highest);
+  // Where only a merged feature brings the entity into core, that feature
+  // is core too, so its merge is not refused below.
+  for (const f of open.filter((x) => !x.from.some(isCore)).flatMap((x) => x.from)) if (isCore(joins(f))) namedCore.add(f);
+}
 const levels = levelsOf(
-  ranked.map((f) => {
-    const info = featureByKey.get(key(f.name))!;
-    return { name: f.name, share: f.share, order: info.tie_order, runs: info.runs };
-  }),
+  ranked
+    .filter((f) => !namedCore.has(key(f.name)))
+    .map((f) => {
+      const info = featureByKey.get(key(f.name))!;
+      return { name: f.name, share: f.share, order: info.tie_order, runs: info.runs };
+    }),
   result.runs ?? 1,
 );
+for (const f of ranked) if (namedCore.has(key(f.name))) levels.set(f.name, "core");
+const coreCount = ranked.filter((f) => levels.get(f.name) === "core").length;
 if (!coreCount) err(`filter features: no feature has a score of ${CORE_SHARE} or more, so nothing would be built for everyone.`);
 for (const f of ranked)
   if (f.status !== levels.get(f.name) && STATUSES.includes(f.status)) {
+    if (namedCore.has(key(f.name))) {
+      err(`filter features: "${f.name}" is core whatever its score, because the request names it or an entity it holds.`);
+      continue;
+    }
     const at = (level: string) => ranked.filter((x) => levels.get(x.name) === level).map((x) => `${x.name} ${x.share}`).join(", ") || "none";
     err(
       `filter features: "${f.name}" with a score of ${f.share} is ${levels.get(f.name)}. Core: ${CORE_SHARE} or more (${at("core")}). ` +
@@ -135,9 +227,9 @@ for (const f of features.filter((x) => x.status === "merged")) {
       err(`filter features: "${f.name}" (${f.share}) is merged into "${target.name}" (${target.share}); merge into the one with the higher score.`);
     // Merged into a core feature it would be out of sight again, unless
     // nothing of it is new: each of its entities is one that is there.
-    else if ((target.share ?? 0) >= CORE_SHARE && (f.share ?? 0) < CORE_SHARE) {
+    else if (isCore(target.name) && !isCore(f.name)) {
       const same = new Map<string, string>((Array.isArray(filter.entities) ? filter.entities : []).filter((c: Obj) => c?.change === "same_as").map((c: Obj) => [key(c.name), key(c.target)]));
-      const inCore = (name: string) => (resultEntities.find((e) => key(e.name) === name)?.features ?? []).some((x: string) => kept.some((k) => key(k.name) === key(x) && (k.share ?? 0) >= CORE_SHARE));
+      const inCore = (name: string) => (resultEntities.find((e) => key(e.name) === name)?.features ?? []).some((x: string) => kept.some((k) => key(k.name) === key(x) && isCore(k.name)));
       if (resultEntities.some((e) => (e.features ?? []).some((x: string) => key(x) === key(f.name)) && !inCore(key(e.name)) && !inCore(same.get(key(e.name)) ?? "")))
         err(
           `filter features: "${f.name}" (${f.share}) is not built for everyone, so it does not join "${target.name}" (${target.share}), which is. It keeps the level of its own score. ` +
@@ -146,22 +238,13 @@ for (const f of features.filter((x) => x.status === "merged")) {
     }
   }
 }
-const shareOfFeature = new Map(kept.map((f) => [key(f.name), f.share ?? 0]));
-const isCore = (feature: string) => (shareOfFeature.get(key(feature)) ?? 0) >= CORE_SHARE;
 const featureOf = (name: string) => mergedInto.get(key(name)) ?? featureByKey.get(key(name))?.name ?? name;
 
 // Entities have no score. An entity is built with every kept feature
 // that needs it, once; the review corrects which features those are,
 // merges the same thing, and cuts what the features do without.
-const resultThings = [
-  ...resultEntities,
-  ...list(result.lists ?? [], "result lists"),
-  // Only in results from before tags were entities like any other.
-  ...list(result.platform_labels ?? [], "result platform_labels"),
-];
 for (const t of resultThings)
   if (!Array.isArray(t.features) || !t.features.length) err(`result: "${t.name}" names no feature in "features". Every entity belongs to at least one.`);
-const thingByKey = new Map(resultThings.map((t) => [key(t.name), t]));
 const unique = (names: string[]) => [...new Map(names.map((n) => [key(n), n])).values()];
 type Change = { name: string; change: string; target: string | null; to: string[] | null; held_by?: string; reason: string };
 const changes: Change[] = [];
@@ -249,10 +332,14 @@ for (const c of changes.filter((x) => x.change === "same_as" || x.change === "cu
 // Every entity and list that is always built with a
 // kept feature, with all of those features.
 const placement = resultThings.filter((t) => isBuilt(t.name)).map((t) => ({ name: t.name, features: homesOf(t.name) }));
+// What is named, under the name it is built with.
+const builtAs = (is: string) =>
+  namedFeatures.has(is) ? featureOf(is) : sameAs.has(key(is)) ? thingByKey.get(key(changeOf.get(key(is))!.target))!.name : is;
+const namedOut = named.map((n) => (n.is ? { ...n, is: builtAs(n.is) } : n));
 const levelCount = (level: string) => kept.filter((f) => f.status === level).length;
 writeFileSync(
   outPath,
-  JSON.stringify({ features, entity_changes: changes, placement, notes, limits, entities: [...scope].sort() }, null, 2) + "\n",
+  JSON.stringify({ features, entity_changes: changes, placement, notes, limits, entities: [...scope].sort(), ...(named.length ? { named: namedOut } : {}) }, null, 2) + "\n",
 );
 console.log(
   `filtered: ${kept.length} features kept (${levelCount("core")} core, ${levelCount("common")} common), ${scope.size} entities, ` +

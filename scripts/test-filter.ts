@@ -51,21 +51,22 @@ const decisions = (): Obj => ({
   limits: ["No source was checked."],
 });
 type Change = (f: Obj, r: Obj) => void;
-const run = (name: string, change?: Change) => {
+const run = (name: string, change?: Change, named?: unknown) => {
   const [r, f] = [base(), decisions()];
   change?.(f, r);
   const file = (x: string) => join(dir, `${name}.${x}.json`);
   writeFileSync(file("result"), JSON.stringify(r));
   writeFileSync(file("filter"), JSON.stringify(f));
-  const done = spawnSync("bun", [script, file("result"), file("filter"), file("filtered")], { encoding: "utf8" });
+  if (named !== undefined) writeFileSync(file("named"), JSON.stringify(named));
+  const done = spawnSync("bun", [script, file("result"), file("filter"), file("filtered"), ...(named === undefined ? [] : ["--named", file("named")])], { encoding: "utf8" });
   return { ...done, out: done.status === 0 ? (JSON.parse(readFileSync(file("filtered"), "utf8")) as Obj) : null };
 };
-const fails = (name: string, message: string, change: Change) => {
-  const r = run(name, change);
+const fails = (name: string, message: string, change: Change, named?: unknown) => {
+  const r = run(name, change, named);
   expect(r.status !== 0 && r.stderr.includes(message), `${name}: expected an error containing "${message}", got: ${r.stderr}`);
 };
-const passes = (name: string, change: Change, holds: (out: Obj) => boolean = () => true) => {
-  const r = run(name, change);
+const passes = (name: string, change: Change, holds: (out: Obj) => boolean = () => true, named?: unknown) => {
+  const r = run(name, change, named);
   expect(r.status === 0 && holds(r.out!), `${name}: ${r.stderr || JSON.stringify(r.out)}`);
 };
 const byName = (list: Obj[], name: string): Obj => list.find((x) => x.name === name || x.id === name)!;
@@ -220,6 +221,92 @@ try {
   passes("merge-core-into-core", (f) => { Object.assign(byName(f.features, "Reviews"), { status: "merged", merged_into: "Records" }); }, (o) => o.entities.includes("Review"));
   fails("merge-into-lower", "merge into the one with the higher score", (f, r) => { merge("Surveys")(f, r); score(r, "Twins", 50); });
   fails("merge-into-unknown", "which is not a kept feature", merge("Missing"));
+
+  // What the request names is core whatever its score: never offered,
+  // never cut. It takes no place in the lists.
+  const is = (...names: string[]) => names.map((name) => ({ words: name.toLowerCase(), is: name }));
+  const status = (name: string, to: string): Change => (f) => { byName(f.features, name).status = to; };
+  const statusOf = (o: Obj, name: string) => byName(o.features, name).status;
+  for (const used of [60, 20]) {
+    const set = (to: string): Change => (f, r) => { score(r, "Surveys", used); status("Surveys", to)(f, r); };
+    passes(`named-core-${used}`, set("core"), (o) => statusOf(o, "Surveys") === "core" && o.named[0].is === "Surveys", is("Surveys"));
+    for (const to of ["common", "also_available", "cut"])
+      fails(`named-${used}-${to}`, '"Surveys" is core whatever its score', set(to), is("Surveys"));
+  }
+  // Two core features and 18 others: the 18th place is cut.
+  const eighteen = (last: string): Change => (f, r) => {
+    const scores = [74, 72, 70, 68, 66, 64, 62, 60, 58, 56, 54, 52, 50, 48, 46, 30, 28, 26];
+    for (const list of [r.features, f.features]) list.splice(2);
+    r.entities.splice(3);
+    scores.forEach((used, i) => {
+      r.features.push(feature(`F${i + 1}`, used, [`E${i + 1}`]));
+      r.entities.push(entity(`E${i + 1}`, `F${i + 1}`));
+      f.features.push({ name: `F${i + 1}`, status: i === 17 ? last : i < 8 ? "common" : i < 16 ? "also_available" : "cut", reason: "x" });
+    });
+  };
+  passes("unnamed-18th-cut", eighteen("cut"), (o) => !o.entities.includes("E18"));
+  fails("unnamed-18th-core", '"F18" with a score of 26 is cut', eighteen("core"));
+  passes("named-18th-core", eighteen("core"), (o) => statusOf(o, "F18") === "core" && o.entities.includes("E18"), is("F18"));
+  passes("named-takes-no-place", (f, r) => { eighteen("cut")(f, r); status("F1", "core")(f, r); status("F9", "common")(f, r); status("F17", "also_available")(f, r); }, () => true, is("F1"));
+  passes("named-only-core", (f, r) => {
+    for (const x of r.features) x.used = Math.min(x.used, 70);
+    status("Records", "core")(f, r);
+    status("Reviews", "common")(f, r);
+  }, (o) => statusOf(o, "Records") === "core", is("Records"));
+  // A named entity is always built: a core feature holds it, or the
+  // highest-scoring one that does becomes core.
+  passes("named-entity-in-core", () => {}, (o) => statusOf(o, "Plans") === "common" && o.named[0].is === "Record Note", is("Record Note"));
+  passes("named-entity", status("Twins", "core"), (o) => o.entities.includes("Twin") && statusOf(o, "Surveys") === "also_available", is("Twin"));
+  fails("named-entity-offered", '"Twins" is core whatever its score', () => {}, is("Twin"));
+  passes("named-entity-highest", (f, r) => { byName(r.entities, "Twin").features = ["Twins", "Surveys"]; status("Surveys", "core")(f, r); }, (o) => statusOf(o, "Twins") === "also_available", is("Twin"));
+  passes("named-entity-moved", (f) => step(f, { change: "move", to: ["Reviews"] }), (o) => featuresOf(o, "Plan Step") === "Reviews", is("Plan Step"));
+  passes("named-list", (f, r) => { r.lists.push({ name: "Reply Kind", features: ["Surveys"] }); status("Surveys", "core")(f, r); }, (o) => featuresOf(o, "Reply Kind") === "Surveys", is("Reply Kind"));
+  fails("named-entity-cut", '"Record Note" is named by the request, so it is built and cannot be cut', (f) => note(f, { change: "cut", held_by: "Record" }), is("Record Note"));
+  passes("named-entity-same-as", (f) => step(f, { change: "same_as", target: "Record" }), (o) => o.entities.includes("Record") && o.named[0].is === "Record", is("Plan Step"));
+  passes("named-entity-same-as-optional", (f, r) => { step(f, { change: "same_as", target: "Survey" }); status("Plans", "core")(f, r); }, (o) => featuresOf(o, "Survey") === "Surveys,Plans", is("Plan Step"));
+  passes("named-entity-replaces-core", (f) => note(f, { change: "same_as", target: "Survey Reply" }), (o) => featuresOf(o, "Survey Reply") === "Surveys,Records", is("Survey Reply"));
+  fails("named-entity-same-as-cut", "which is not built itself", (f) => { step(f, { change: "same_as", target: "Record Note" }); note(f, { change: "cut" }); }, is("Plan Step"));
+  // Twin is in Twins and Plan; Survey Reply only in Surveys. Which is
+  // named first makes no difference: Surveys holds both.
+  const shared: Change = (f, r) => { byName(r.entities, "Twin").features = ["Plans", "Surveys"]; status("Surveys", "core")(f, r); f.features.splice(4, 1); r.features.splice(4, 1); };
+  for (const names of [["Twin", "Survey Reply"], ["Survey Reply", "Twin"]])
+    passes(`named-order-${names[0]}`, shared, (o) => statusOf(o, "Plans") === "common" && statusOf(o, "Surveys") === "core", is(...names));
+  // The same with equal scores: only Surveys holds both.
+  const evenly: Change = (f, r) => {
+    for (const name of ["Plans", "Surveys", "Twins"]) { score(r, name, 50); status(name, "common")(f, r); }
+    byName(r.entities, "Survey").features = ["Plans", "Surveys"];
+    status("Surveys", "core")(f, r);
+  };
+  for (const names of [["Survey", "Survey Reply"], ["Survey Reply", "Survey"]]) passes(`named-tie-${names[0]}`, evenly, () => true, is(...names));
+  for (const names of [["Survey", "Twin"], ["Twin", "Survey"]])
+    passes(`named-tie-chain-${names[0]}`, (f, r) => { evenly(f, r); byName(r.entities, "Twin").features = ["Surveys", "Twins"]; status("Plans", "core")(f, r); }, () => true, is(...names));
+  // Merged features count as the one they join.
+  // Twin is only in Twins, whatever made the one it joins core.
+  passes("named-entity-only-in-merged", merge("Records"), (o) => featuresOf(o, "Twin") === "Records", is("Twin"));
+  for (const names of [["Twin", "Survey"], ["Survey", "Twin"], ["Surveys", "Twin"]])
+    passes(`named-merged-order-${names[0]}`, (f, r) => { merge("Surveys")(f, r); status("Surveys", "core")(f, r); }, (o) => statusOf(o, "Surveys") === "core" && featuresOf(o, "Twin") === "Surveys", is(...names));
+  passes("named-entity-in-merged", (f, r) => {
+    byName(r.entities, "Twin").features = ["Twins", "Surveys"];
+    score(r, "Surveys", 50);
+    Object.assign(byName(f.features, "Twins"), { status: "merged", merged_into: "Plans" });
+    status("Plans", "core")(f, r);
+    status("Surveys", "common")(f, r);
+  }, (o) => featuresOf(o, "Twin") === "Plans,Surveys", is("Twin"));
+  passes("named-entity-merged-into-core", (f, r) => { merge("Records")(f, r); note(f, { change: "same_as", target: "Record" }); byName(r.entities, "Twin").features = ["Twins", "Records"]; }, (o) => statusOf(o, "Plans") === "common", is("Twin"));
+  // A named feature that is merged makes the other one core.
+  passes("named-merged", (f, r) => { merge("Surveys")(f, r); status("Surveys", "core")(f, r); }, (o) => statusOf(o, "Surveys") === "core" && o.entities.includes("Twin") && o.named[0].is === "Surveys", is("Twins"));
+  fails("named-merged-offered", '"Surveys" is core whatever its score', merge("Surveys"), is("Twins"));
+  passes("named-merged-into-core", merge("Records"), (o) => o.entities.includes("Twin"), is("Twins"));
+  fails("merge-into-named", "It keeps the level of its own score", (f, r) => { merge("Surveys")(f, r); status("Surveys", "core")(f, r); }, is("Surveys"));
+  // A feature goes before an entity with the same name, not before one
+  // that is written exactly so.
+  passes("named-entity-not-its-plural", (f, r) => { byName(r.entities, "Twin").features = ["Twins", "Records"]; }, (o) => statusOf(o, "Twins") === "also_available", is("Twin"));
+  passes("named-feature-first", (f, r) => { Object.assign(byName(r.entities, "Twin"), entity("Twins", "Twins", "Records")); status("Twins", "core")(f, r); }, (o) => statusOf(o, "Twins") === "core", is("Twins"));
+  // Work named but built elsewhere is listed, and an empty list changes nothing.
+  passes("named-not-built", () => {}, (o) => o.named[0].not_built === "Payroll" && o.named[0].words === "salaries", [{ words: "salaries", not_built: "Payroll" }]);
+  expect(JSON.stringify(run("named-nothing", undefined, []).out) === JSON.stringify(run("named-not-given").out), "an empty list gives the output of a run without one.");
+  fails("named-neither", 'needs either "is"', () => {}, [{ words: "visa register" }]);
+  fails("named-unknown", '"Visa Register" is not a feature, entity or list of the result', () => {}, is("Visa Register"));
 
   // There are no questions: every entity is in a feature.
   fails("questions-in-filter", 'leave "questions" out', (f) => (f.questions = []));
