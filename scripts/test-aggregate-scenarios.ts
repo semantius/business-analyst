@@ -148,12 +148,14 @@ const base = (scenario: Obj): Obj => ({
       name: "Core feature",
       job: "Do the core job",
       leave_out: "The domain does not exist without it.",
+      also_needs: { kind: "integration", what: "Keep in sync with the other tool." },
       defining_entities: ["Core Thing"],
     },
     {
       name: "Wider feature",
       job: "Do wider work",
       leave_out: "Core work continues without wider work.",
+      also_needs: { kind: "nothing" },
       defining_entities: ["Wider Thing"],
     },
   ],
@@ -825,6 +827,22 @@ expect(
 const marked = usageCase(() => {});
 (marked.memory_features as Obj[])[0] = { ...(marked.memory_features as Obj[])[0], optional: false };
 expect(run("feature-marked", marked).stderr.includes('has no "optional" or "core" mark'), "nobody marks a feature core.");
+const needsCase = (alsoNeeds: unknown) => {
+  const data = usageCase(() => {});
+  (data.memory_features as Obj[])[0] = { ...(data.memory_features as Obj[])[0], also_needs: alsoNeeds };
+  return data;
+};
+expect(run("needs-missing", needsCase(undefined)).stderr.includes('"also_needs" must have "kind"'), "every feature says what it needs besides people entering records.");
+expect(run("needs-kind", needsCase({ kind: "webhook", what: "x" })).stderr.includes('"also_needs" must have "kind"'), "the kind is one of four.");
+expect(run("needs-what", needsCase({ kind: "integration" })).stderr.includes('"what" must be a non-empty string'), "an integration says what has to happen.");
+expect(run("needs-nothing", needsCase({ kind: "nothing", what: "x" })).stderr.includes('it has no "what"'), "nothing has no sentence.");
+const needsFile = join(dir, "needs-result.json");
+run("needs-kept", needsCase({ kind: "requirement", what: "A player." }));
+spawnSync("bun", ["scripts/aggregate.ts", join(dir, "needs-kept.json"), "--result", needsFile], { encoding: "utf8" });
+expect(
+  (JSON.parse(readFileSync(needsFile, "utf8")).features as Obj[]).map((f) => (f.also_needs as Obj).kind).sort().join() === "nothing,requirement",
+  "the result keeps what each feature needs.",
+);
 const usageAdded = usageCase((u) => (u.features = (u.features as Obj[]).slice(0, 1)));
 usageAdded.usage_added = { features: [{ name: "Wider feature", used: 60, reason: "Found late." }] };
 expect(run("usage-added", usageAdded).status === 0, "usage_added covers what usage does not.");

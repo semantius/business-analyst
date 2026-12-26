@@ -1169,6 +1169,28 @@ for (const kind of BOUNDARY_KINDS) {
 // inside them: the two-level domain model with fixed bands,
 // written from domain knowledge before search. Research checks
 // it later.
+// What has to happen for a feature to work besides people entering
+// records. It is recorded for the build and decides nothing here.
+const ALSO_NEEDS = ["integration", "automation", "requirement", "nothing"];
+type AlsoNeeds = { kind: string; what?: string };
+const parseAlsoNeeds = (o: Obj, at: string): AlsoNeeds => {
+  const v = o.also_needs;
+  const kind = isObj(v) ? low(v.kind) : "";
+  if (!isObj(v) || !ALSO_NEEDS.includes(kind)) {
+    err(
+      `${at}: "also_needs" must have "kind" as one of ` +
+        `${ALSO_NEEDS.join(", ")}: what has to happen for the feature ` +
+        `to work besides people entering records.`,
+    );
+    return { kind: "nothing" };
+  }
+  if (kind === "nothing") {
+    if (typeof v.what === "string" && v.what.trim())
+      err(`${at}: "also_needs" is "nothing", so it has no "what".`);
+    return { kind };
+  }
+  return { kind, what: str(v, "what", `${at} also_needs`) };
+};
 type FeatureDef = {
   name: string;
   // From the feature's estimate of use, never written by hand: below
@@ -1178,6 +1200,7 @@ type FeatureDef = {
   expansionGroup?: string;
   job: string;
   leaveOut: string;
+  alsoNeeds: AlsoNeeds;
   definingEntities: string[];
   note?: string;
   origin: string;
@@ -1295,6 +1318,7 @@ const parseFeature = (
     ...(expansionGroup ? { expansionGroup } : {}),
     job: str(o, "job", namedAt),
     leaveOut: str(o, "leave_out", namedAt),
+    alsoNeeds: parseAlsoNeeds(o, namedAt),
     definingEntities,
     note: str(o, "note", namedAt, false) || undefined,
     origin,
@@ -3614,6 +3638,7 @@ type FeatureInfo = {
   entities: Classified[];
   job: string;
   leaveOut: string;
+  alsoNeeds: AlsoNeeds;
   definingEntities: string[];
   lists: Classified[];
   packagingChecked: number;
@@ -3650,6 +3675,7 @@ const featureInfos: FeatureInfo[] = allFeatures.map((f) => {
     entities,
     job: f.job,
     leaveOut: f.leaveOut,
+    alsoNeeds: f.alsoNeeds,
     definingEntities: f.definingEntities,
     lists: inside.filter((t) => t.sortedAs === "list"),
     packagingChecked: checks.length,
@@ -4225,6 +4251,7 @@ const featureOut = (f: FeatureInfo) => ({
   used: usageFeatures.get(key(f.name)) ?? null,
   job: f.job,
   leave_out: f.leaveOut,
+  also_needs: f.alsoNeeds,
   defining_entities: f.definingEntities,
   ...(f.note ? { note: f.note } : {}),
   origin: f.origin,
@@ -4605,6 +4632,7 @@ const report = {
               : {}),
             job: f.job,
             leave_out: f.leaveOut,
+            also_needs: f.alsoNeeds,
             defining_entities: f.definingEntities,
             origin: f.origin,
             source: f.source,
@@ -4823,6 +4851,7 @@ const result = {
       name: f.name,
       job: f.job,
       leave_out: f.leaveOut,
+      also_needs: f.alsoNeeds,
       defining_entities: f.definingEntities,
       subset_scope: f.subsetScope ?? null,
       expansion_group: f.expansionGroup ?? null,

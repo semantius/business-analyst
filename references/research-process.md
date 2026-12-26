@@ -449,15 +449,47 @@ expansion pass is still required, every modeled feature is
 narrow. Wider work stays in expansion groups.
 Each entry: `name`, `job` saying in plain words what work the
 feature does, `leave_out` saying what
-happens when it is left out whole, the leave-out test, and
+happens when it is left out whole, the leave-out test,
 `defining_entities`, the entities without which the feature
-does not exist. Every defining entity must belong
-to that feature and sort as an entity. There is no core or
+does not exist, and `also_needs`, below. Every defining entity
+must belong to that feature and sort as an entity. There is no core or
 optional mark: the feature's estimate in `usage` decides. A name with one entity and no own job is not a
 feature. Name features for the reader, in words users ask
 with. A feature is not an entity: it exists only through the
 entities and lists it holds, and the aggregate refuses a
 feature with no entities.
+
+`also_needs` answers one more question for every feature: what
+has to happen for it to work besides people entering records? It
+has `kind` and `what`, one short sentence:
+
+- `integration`: data comes from or goes to another system. "Keep
+  in sync with the device management tool."
+- `automation`: something repeats, or follows from a change in
+  another record. "When a work order is finished, create the
+  service record."
+- `requirement`: a tool or component the platform does not have,
+  and without it the feature does nothing. `what` starts with
+  that tool: "A SCORM player, which also returns the results."
+- `nothing`: people enter the records and that is all. `what` is
+  left out.
+
+Ask it feature by feature, the main work too: who or what fills
+each entity in daily work? Records people could enter by hand, but
+that such organizations normally get from another system, are an
+integration, not nothing. A feature that is useful with records
+entered by hand is never a requirement. When more than one is true,
+take the one the feature depends on most. Say what has to happen,
+not how or how often: whether it is a webhook, a schedule or an
+import, daily or monthly, depends on the user's tools. Name a time
+only when the work itself sets it, such as a legal deadline. A
+report, reminder or notification is none of them: the agent builds
+it from the records. It changes neither the entities nor the
+estimate of use.
+
+```json
+{ "kind": "integration", "what": "Keep in sync with the device management tool." }
+```
 
 **`neighboring_domains`** holds neighboring domains, separate
 from `memory_features`. Each entry: `name`, `job`, `boundary`
@@ -637,7 +669,8 @@ least one feature reaches 75: the domain's main work.
 
 The section cannot change once a search section exists, so
 `set-section.ts` checks it when it is written and names what is
-missing: an estimate, or a feature with no entity.
+missing: an estimate, a feature with no entity, or one without its
+`also_needs`.
 What search adds later gets the same estimate, by the
 same question, in `usage_added`, with the same part.
 
@@ -965,7 +998,7 @@ one run and for a merge of runs:
 
 - `runs`, `request`, `scenario`, `segment` (size and
   country), and `products`, each with `runs`.
-- `features`: each with `name`, `job`, `leave_out`,
+- `features`: each with `name`, `job`, `leave_out`, `also_needs`,
   `defining_entities`, `subset_scope`, `expansion_group`,
   `request_named`, `descriptions`, `used`, `used_each`,
   `provided`, `runs`, `memory`, `products`, and the names
@@ -1068,6 +1101,9 @@ build, which checks names against the instance.
   need: a link with facts of its own, a part with its own steps,
   a shared set or template. Each one is a feature, with its entity,
   or it is not in the model. No entity is there only sometimes.
+- Walk every feature for `also_needs`: with nobody but people
+  entering records, would its entities be filled and stay current
+  in daily work? If not, it is not `nothing`.
 - Plain words in anything a user will hear. Jargon that stops a
   reader gets replaced with what actually happens.
 - No em dashes in generated or published output; colon, comma,

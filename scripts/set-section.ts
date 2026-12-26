@@ -148,6 +148,13 @@ if (section === "usage" || section === "usage_added") {
     for (const f of items(data.memory_features))
       if (!holding.has(nameKey(f.name)))
         problems.push(`feature "${f.name}" has no entity of its own work; name what it needs, also an entity another feature has, or drop the feature`);
+    // It cannot change after search either, so what it needs is checked here.
+    for (const f of items(data.memory_features)) {
+      const needs = isObj(f.also_needs) ? f.also_needs : {};
+      const what = typeof needs.what === "string" && needs.what.trim() !== "";
+      if (!["integration", "automation", "requirement", "nothing"].includes(low(needs.kind)) || what === (low(needs.kind) === "nothing"))
+        problems.push(`feature "${f.name}" needs "also_needs" in memory_features, with "kind" as integration, automation or requirement and "what" as one sentence, or "kind" as nothing alone`);
+    }
     const CORE_SHARE = 75;
     if (features.size && !items(usage.features).some((e) => Number(e.used) >= CORE_SHARE))
       problems.push(`no feature is used by ${CORE_SHARE} or more; the domain's main work is missing, or an estimate is wrong`);

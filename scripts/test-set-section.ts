@@ -40,7 +40,7 @@ try {
 
   const early = set("vendor_verification", [{ name: "Vendor A", exists: true }]);
   expect(early.status !== 0 && early.stderr.includes('write "usage" first'), "no search before the estimate of use");
-  expect(set("memory_features", [{ name: "Core" }, { name: "Extra" }]).status === 0, "features are written before search");
+  expect(set("memory_features", [{ name: "Core", also_needs: { kind: "integration" } }, { name: "Extra" }]).status === 0, "features are written before search");
   expect(set("memory_entities", [{ ...entity, fields: "own_fields" }]).status === 0, "the entity gets fields");
   const usage = {
     features: [{ name: "Core", used: 100, reason: "The main work." }, { name: "Extra", used: 40, reason: "Few need it." }],
@@ -65,6 +65,9 @@ try {
   const stale = set("usage", usage);
   expect(stale.status !== 0 && stale.stderr.includes("main must be the name"), "usage is refused while main names no entity");
   expect(set("memory_entities", [{ ...entity, also_in_features: ["Extra"], fields: "own_fields" }]).status === 0, "the entity gets its name back");
+  usageFails({}, 'feature "Core" needs "also_needs"');
+  usageFails({}, 'feature "Extra" needs "also_needs"');
+  expect(set("memory_features", [{ name: "Core", also_needs: { kind: "integration", what: "Keep in sync." } }, { name: "Extra", also_needs: { kind: "nothing" } }]).status === 0, "features say what else they need");
   expect(set("usage", usage).status === 0, "a complete estimate is written");
   const written = readFileSync(file, "utf8");
   writeFileSync(file, JSON.stringify({ ...read(), main: "A sentence written before the entities" }));
