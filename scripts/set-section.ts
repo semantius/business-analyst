@@ -39,6 +39,7 @@ const MEMORY = [
   "memory_features",
   "neighboring_domains",
   "memory_entities",
+  "memory_side_effects",
   "usage",
   "memory_vendors",
 ];
@@ -50,6 +51,7 @@ const SEARCH = [
   "boundary_checks",
   "reconciliation",
   "optional_verification",
+  "side_effect_verification",
   "usage_added",
 ];
 
@@ -104,7 +106,7 @@ if (searchStarted && MEMORY.includes(section) && section in data) {
     for (const k of new Set([...Object.keys(before as Obj), ...Object.keys(value as Obj)]))
       if (k !== "boundary_facts" && !same((before as Obj)[k], (value as Obj)[k]))
         fail(`process.${k} was written before search and cannot change; only boundary_facts covers additions.`);
-  } else if (["memory_features", "memory_entities", "neighboring_domains", "memory_vendors"].includes(section)) {
+  } else if (["memory_features", "memory_entities", "memory_side_effects", "neighboring_domains", "memory_vendors"].includes(section)) {
     keepsEntries(before, value, section, expansionPass && section !== "memory_vendors");
   } else if (!(expansionPass && section === "scenario") && !same(before, value)) {
     fail(`${section} was written before search and cannot change.`);
@@ -122,22 +124,23 @@ if (section === "main" && "memory_entities" in data) checkMain(value);
 if ("main" in data && (section === "usage" || (SEARCH.includes(section) && !searchStarted))) checkMain(data.main);
 
 // usage cannot change after search, so it is checked when written:
-// its shape, one estimate for every feature of memory, and that every
-// feature has an entity. An entity has no estimate: it is built with
+// its shape, one estimate for every feature and side effect of memory,
+// and that every feature has an entity. An entity has no estimate: it is built with
 // the features that need it.
 if (section === "usage" || section === "usage_added") {
   const problems: string[] = [];
-  const usage = isObj(value) ? value : fail(`${section} must be an object with "features"`);
+  const usage = isObj(value) ? value : fail(`${section} must be an object with "features" and "side_effects"`);
   const items = (v: unknown): Obj[] => (Array.isArray(v) ? v.filter(isObj) : []);
   const low = (v: unknown) => String(v ?? "").trim().toLowerCase();
   const step = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 100 && v % 10 === 0;
   const reasoned = (e: Obj) => typeof e.reason === "string" && e.reason.trim() !== "";
   for (const part of Object.keys(usage))
-    if (part !== "features")
-      problems.push(`unknown part "${part}"; only features have an estimate, an entity is built with the features that need it`);
-  for (const e of items(usage.features))
-    if (!low(e.name) || !step(e.used) || !reasoned(e))
-      problems.push(`features "${e.name}" needs "name", "used" as 0 to 100 in steps of 10, and "reason"`);
+    if (part !== "features" && part !== "side_effects")
+      problems.push(`unknown part "${part}"; only features and side effects have an estimate, an entity is built with the features that need it`);
+  for (const part of ["features", "side_effects"])
+    for (const e of items(usage[part]))
+      if (!low(e.name) || !step(e.used) || !reasoned(e))
+        problems.push(`${part} "${e.name}" needs "name", "used" as 0 to 100 in steps of 10, and "reason"`);
   if (section === "usage") {
     const features = new Set(items(usage.features).map((e) => low(e.name)));
     for (const f of items(data.memory_features))
@@ -148,12 +151,15 @@ if (section === "usage" || section === "usage_added") {
     for (const f of items(data.memory_features))
       if (!holding.has(nameKey(f.name)))
         problems.push(`feature "${f.name}" has no entity of its own work; name what it needs, also an entity another feature has, or drop the feature`);
-    // It cannot change after search either, so what it needs is checked here.
-    for (const f of items(data.memory_features)) {
-      const needs = isObj(f.also_needs) ? f.also_needs : {};
-      const what = typeof needs.what === "string" && needs.what.trim() !== "";
-      if (!["integration", "automation", "requirement", "nothing"].includes(low(needs.kind)) || what === (low(needs.kind) === "nothing"))
-        problems.push(`feature "${f.name}" needs "also_needs" in memory_features, with "kind" as integration, automation or requirement and "what" as one sentence, or "kind" as nothing alone`);
+    // It cannot change after search either, so it is checked here.
+    if (!Array.isArray(data.memory_side_effects)) problems.push('write "memory_side_effects" first; it is an empty list when there is none');
+    const estimated = new Set(items(usage.side_effects).map((e) => nameKey(e.name)));
+    const entities = new Set(items(data.memory_entities).map((e) => nameKey(e.name)));
+    for (const x of items(data.memory_side_effects)) {
+      const works = Array.isArray(x.entities) ? x.entities : [];
+      if (!low(x.name) || !low(x.what) || !works.length || works.some((name) => !entities.has(nameKey(name))))
+        problems.push(`side effect "${x.name}" in memory_side_effects needs "name", "what" as one sentence, and "entities" from memory_entities, at least one`);
+      if (!estimated.has(nameKey(x.name))) problems.push(`side effect "${x.name}" has no estimate`);
     }
     const CORE_SHARE = 75;
     if (features.size && !items(usage.features).some((e) => Number(e.used) >= CORE_SHARE))

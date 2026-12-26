@@ -57,9 +57,12 @@
 //   memory_entities       entities and lists inside those features,
 //                         with fixed bands and the shared-use and
 //                         ownership check
+//   memory_side_effects   what a system of this domain does with an
+//                         entity beyond keeping its records, from
+//                         memory; no feature and no entity
 //   usage                 the estimate of use, before any search: of
 //                         100 organizations of the segment, how
-//                         many use each feature; an
+//                         many use each feature and side effect; an
 //                         entity has no estimate, it is built with
 //                         the features that need it
 //   usage_added           the same estimate for what was added after
@@ -70,6 +73,8 @@
 //                         own object list or data model page
 //   optional_verification search check of packaging claims, per
 //                         feature or neighboring domain
+//   side_effect_verification  whether each vendor includes each side
+//                         effect out of the box
 //   reconciliation        closure: additions with source and
 //                         reason, and one classification for every
 //                         input, flow, vendor-only thing and vendor
@@ -339,6 +344,7 @@ for (const section of [
   "memory_features",
   "neighboring_domains",
   "memory_entities",
+  "memory_side_effects",
   "usage",
   "memory_vendors",
   "vendor_verification",
@@ -1169,28 +1175,6 @@ for (const kind of BOUNDARY_KINDS) {
 // inside them: the two-level domain model with fixed bands,
 // written from domain knowledge before search. Research checks
 // it later.
-// What has to happen for a feature to work besides people entering
-// records. It is recorded for the build and decides nothing here.
-const ALSO_NEEDS = ["integration", "automation", "requirement", "nothing"];
-type AlsoNeeds = { kind: string; what?: string };
-const parseAlsoNeeds = (o: Obj, at: string): AlsoNeeds => {
-  const v = o.also_needs;
-  const kind = isObj(v) ? low(v.kind) : "";
-  if (!isObj(v) || !ALSO_NEEDS.includes(kind)) {
-    err(
-      `${at}: "also_needs" must have "kind" as one of ` +
-        `${ALSO_NEEDS.join(", ")}: what has to happen for the feature ` +
-        `to work besides people entering records.`,
-    );
-    return { kind: "nothing" };
-  }
-  if (kind === "nothing") {
-    if (typeof v.what === "string" && v.what.trim())
-      err(`${at}: "also_needs" is "nothing", so it has no "what".`);
-    return { kind };
-  }
-  return { kind, what: str(v, "what", `${at} also_needs`) };
-};
 type FeatureDef = {
   name: string;
   // From the feature's estimate of use, never written by hand: below
@@ -1200,7 +1184,6 @@ type FeatureDef = {
   expansionGroup?: string;
   job: string;
   leaveOut: string;
-  alsoNeeds: AlsoNeeds;
   definingEntities: string[];
   note?: string;
   origin: string;
@@ -1318,7 +1301,6 @@ const parseFeature = (
     ...(expansionGroup ? { expansionGroup } : {}),
     job: str(o, "job", namedAt),
     leaveOut: str(o, "leave_out", namedAt),
-    alsoNeeds: parseAlsoNeeds(o, namedAt),
     definingEntities,
     note: str(o, "note", namedAt, false) || undefined,
     origin,
@@ -1673,6 +1655,47 @@ const addedEntities = arrFrom(
   ),
 );
 const allEntities: EntityDef[] = [...memoryEntities, ...addedEntities];
+// What a system of this domain does with an entity beyond keeping its
+// records. It is no feature: it adds no entity and asks no question.
+type SideEffect = {
+  name: string;
+  what: string;
+  entities: string[];
+  origin: string;
+  source?: string;
+  reason?: string;
+};
+const parseSideEffect = (o: Obj, section: string, origin: string): SideEffect => {
+  const name = str(o, "name", section);
+  const at = name ? `${section} ("${name}")` : section;
+  const entities: string[] = [];
+  if (!Array.isArray(o.entities) || o.entities.length === 0)
+    err(`${at}: "entities" must name at least one entity it works with.`);
+  else
+    for (const entity of o.entities) {
+      const known = allEntities.find((e) => key(e.name) === key(String(entity)));
+      if (!known) err(`${at}: "entities" names "${entity}", which the final model does not list.`);
+      else if (entities.includes(known.name)) err(`${at}: "entities" lists "${entity}" twice.`);
+      else entities.push(known.name);
+    }
+  return {
+    name,
+    what: str(o, "what", at),
+    entities,
+    origin,
+    ...(origin === "reconciliation" ? { source: additionSource(o, at), reason: str(o, "reason", at) } : {}),
+  };
+};
+const addedSideEffects = arrFrom(
+  additionsRaw.side_effects ?? [],
+  "reconciliation additions side_effects",
+).map((o, i) => parseSideEffect(o, `reconciliation additions side_effects entry ${i + 1}`, "reconciliation"));
+const sideEffects: SideEffect[] = [
+  ...arr("memory_side_effects").map((o, i) => parseSideEffect(o, `memory_side_effects entry ${i + 1}`, "memory")),
+  ...addedSideEffects,
+];
+for (const [i, x] of sideEffects.entries())
+  if (sideEffects.findIndex((y) => key(y.name) === key(x.name)) !== i) err(`Side effect "${x.name}" is there twice.`);
 const featureByKey = new Map(allFeatures.map((f) => [key(f.name), f]));
 const neighboringByKey = new Map(
   neighboringDomains.map((d) => [key(d.name), d]),
@@ -3378,6 +3401,38 @@ for (const [i, o] of arr("optional_verification").entries()) {
     });
 }
 
+// Whether a product includes a side effect out of the box: one check for
+// every side effect and every verified vendor.
+const INCLUDED = ["yes", "no", "not_established"];
+const sideEffectChecks: { name: string; vendor: string; included: string; url: string }[] = [];
+for (const [i, o] of arr("side_effect_verification").entries()) {
+  const at = `side_effect_verification entry ${i + 1}`;
+  const name = str(o, "side_effect", at);
+  const rawVendor = str(o, "vendor", at);
+  const included = low(o.included);
+  if (!INCLUDED.includes(included)) err(`${at}: "included" must be one of ${INCLUDED.join(", ")}.`);
+  const url = str(o, "url", at, INCLUDED.includes(included) && included !== "not_established");
+  const found = sideEffects.find((x) => key(x.name) === key(name));
+  if (name && !found) err(`${at}: "${name}" is no side effect of the final model.`);
+  const vendor = resolveVendor(rawVendor);
+  if (!vendor) {
+    if (isDroppedVendor(rawVendor)) warnings.push(`side_effect_verification for "${name}" by "${rawVendor}" ignored: vendor dropped.`);
+    else err(`${at}: vendor "${rawVendor}" is not a verified vendor.`);
+    continue;
+  }
+  if (!found) continue;
+  if (sideEffectChecks.some((x) => x.name === found.name && x.vendor === vendor)) err(`${at}: two entries for "${found.name}" by "${vendor}".`);
+  sideEffectChecks.push({ name: found.name, vendor, included, url });
+}
+for (const x of sideEffects) {
+  const open = vendors.filter((v) => !sideEffectChecks.some((c) => c.name === x.name && c.vendor === v));
+  if (open.length)
+    err(
+      `Side effect "${x.name}" is not checked for ${open.join(", ")}. Add an entry for each to ` +
+        `"side_effect_verification"; what no official page shows is "not_established".`,
+    );
+}
+
 if (errors.length > 0)
   fail(`${errors.length} error(s):\n- ${errors.join("\n- ")}`);
 
@@ -3638,7 +3693,6 @@ type FeatureInfo = {
   entities: Classified[];
   job: string;
   leaveOut: string;
-  alsoNeeds: AlsoNeeds;
   definingEntities: string[];
   lists: Classified[];
   packagingChecked: number;
@@ -3675,7 +3729,6 @@ const featureInfos: FeatureInfo[] = allFeatures.map((f) => {
     entities,
     job: f.job,
     leaveOut: f.leaveOut,
-    alsoNeeds: f.alsoNeeds,
     definingEntities: f.definingEntities,
     lists: inside.filter((t) => t.sortedAs === "list"),
     packagingChecked: checks.length,
@@ -4251,7 +4304,6 @@ const featureOut = (f: FeatureInfo) => ({
   used: usageFeatures.get(key(f.name)) ?? null,
   job: f.job,
   leave_out: f.leaveOut,
-  also_needs: f.alsoNeeds,
   defining_entities: f.definingEntities,
   ...(f.note ? { note: f.note } : {}),
   origin: f.origin,
@@ -4427,8 +4479,9 @@ const completeness = {
     features: addedFeatures.length,
     entities: addedEntities.length,
     neighboring_domains: addedNeighbors.length,
+    side_effects: addedSideEffects.length,
     total:
-      addedFeatures.length + addedEntities.length + addedNeighbors.length,
+      addedFeatures.length + addedEntities.length + addedNeighbors.length + addedSideEffects.length,
   },
   additions_by_source: additionsBySource,
   rejected_count: classifications.filter((c) => c.outcome === "rejected")
@@ -4522,42 +4575,47 @@ const completeness = {
     .map((c) => c.neighboring_domain),
 };
 
-// Usage: of 100 organizations of the segment, how many use it. The
+// Usage: of 100 organizations of the segment, how many use it, for every
+// feature and every side effect. The
 // estimate is written before any search, so no product page moves
 // it; usage_added holds the same for what was added after search,
 // and never repeats or replaces an estimate written before.
 const usageFeatures = new Map<string, number>();
+const usageSideEffects = new Map<string, number>();
 const isUsage = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 100 && v % 10 === 0;
 for (const section of ["usage", "usage_added"]) {
   if (!(section in data)) continue;
   const usage = data[section];
   if (!isObj(usage)) {
-    err(`"${section}" must be an object with "features".`);
+    err(`"${section}" must be an object with "features" and "side_effects".`);
     continue;
   }
   for (const part of Object.keys(usage))
-    if (part !== "features")
-      err(`${section}: "${part}" is not a part of it. Only features have an estimate; an entity is built with the features that need it.`);
+    if (part !== "features" && part !== "side_effects")
+      err(`${section}: "${part}" is not a part of it. Only features and side effects have an estimate; an entity is built with the features that need it.`);
   const entries = (part: string): Obj[] => {
     const v = usage[part] ?? [];
     if (Array.isArray(v) && v.every(isObj)) return v as Obj[];
     err(`${section} ${part} must be an array of objects.`);
     return [];
   };
-  for (const [i, entry] of entries("features").entries()) {
-    const at = `${section} features entry ${i + 1}`;
-    const name = str(entry, "name", at);
-    str(entry, "reason", at);
-    if (!isUsage(entry.used)) err(`${at}: "used" must be 0 to 100 in steps of 10.`);
-    else if (usageFeatures.has(key(name))) err(`${at}: "${name}" already has an estimate.`);
-    else usageFeatures.set(key(name), entry.used);
-  }
+  for (const [part, estimates] of [["features", usageFeatures], ["side_effects", usageSideEffects]] as const)
+    for (const [i, entry] of entries(part).entries()) {
+      const at = `${section} ${part} entry ${i + 1}`;
+      const name = str(entry, "name", at);
+      str(entry, "reason", at);
+      if (!isUsage(entry.used)) err(`${at}: "used" must be 0 to 100 in steps of 10.`);
+      else if (estimates.has(key(name))) err(`${at}: "${name}" already has an estimate.`);
+      else estimates.set(key(name), entry.used);
+    }
 }
 const missingUsage = (what: string) =>
   err(`${what} has no estimate of use. Add it to "usage_added", or to "usage" before any search.`);
 for (const f of featureInfos)
   if (!usageFeatures.has(key(f.name))) missingUsage(`Feature "${f.name}"`);
+for (const x of sideEffects)
+  if (!usageSideEffects.has(key(x.name))) missingUsage(`Side effect "${x.name}"`);
 
 if (errors.length > 0)
   fail(`${errors.length} error(s):\n- ${errors.join("\n- ")}`);
@@ -4632,7 +4690,6 @@ const report = {
               : {}),
             job: f.job,
             leave_out: f.leaveOut,
-            also_needs: f.alsoNeeds,
             defining_entities: f.definingEntities,
             origin: f.origin,
             source: f.source,
@@ -4698,6 +4755,11 @@ const report = {
       },
       boundary_decision_count: boundaryDecisionCount,
       optional_features: optionalFeaturesOut,
+      side_effects: sideEffects.map((x) => ({
+        ...x,
+        used: usageSideEffects.get(key(x.name)) ?? null,
+        checks: sideEffectChecks.filter((c) => c.name === x.name).map(({ vendor, included, url }) => ({ vendor, included, ...(url ? { url } : {}) })),
+      })),
       dropped_singletons: droppedSingletons.map((t) => ({
         name: t.name,
         coverage: round(t.coverage),
@@ -4851,7 +4913,6 @@ const result = {
       name: f.name,
       job: f.job,
       leave_out: f.leaveOut,
-      also_needs: f.alsoNeeds,
       defining_entities: f.definingEntities,
       subset_scope: f.subsetScope ?? null,
       expansion_group: f.expansionGroup ?? null,
@@ -4868,6 +4929,22 @@ const result = {
     })),
   entities: inModelSorted("entity"),
   lists: inModelSorted("list"),
+  side_effects: [...sideEffects]
+    .sort((a, b) => (usageSideEffects.get(key(b.name)) ?? 0) - (usageSideEffects.get(key(a.name)) ?? 0) || a.name.localeCompare(b.name))
+    .map((x) => {
+      const included = sideEffectChecks.filter((c) => c.name === x.name && c.included === "yes").map((c) => c.vendor);
+      return {
+        name: x.name,
+        what: x.what,
+        entities: x.entities,
+        used: usageSideEffects.get(key(x.name)) ?? null,
+        used_each: [usageSideEffects.get(key(x.name)) ?? null],
+        provided: percent(included.length, vendors.length),
+        runs: 1,
+        memory: x.origin === "memory" ? 1 : 0,
+        products: productNames(included),
+      };
+    }),
   neighboring_domains: neighboringDomains.map((d) => ({
     name: d.name,
     job: d.job,

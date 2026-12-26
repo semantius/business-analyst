@@ -249,6 +249,8 @@ const result = {
   features,
   entities,
   lists,
+  // Each domain lists its own; one name in two domains is joined by nobody.
+  side_effects: runs.flatMap((r) => (r.result.side_effects ?? []).map((x: Obj) => ({ ...x, entities: x.entities.map((name: string) => nameIn(r, "entity", name)) }))),
   neighboring_domains: [...neighbors.values()],
   obligations: runs.flatMap((r) => r.result.obligations.map((o: Obj) => ({ ...o, records: o.records.map((x: string) => nameIn(r, "entity", x)) }))),
   boundary_decisions: [...decisions.values()],

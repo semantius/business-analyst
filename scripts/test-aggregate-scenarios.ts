@@ -148,14 +148,12 @@ const base = (scenario: Obj): Obj => ({
       name: "Core feature",
       job: "Do the core job",
       leave_out: "The domain does not exist without it.",
-      also_needs: { kind: "integration", what: "Keep in sync with the other tool." },
       defining_entities: ["Core Thing"],
     },
     {
       name: "Wider feature",
       job: "Do wider work",
       leave_out: "Core work continues without wider work.",
-      also_needs: { kind: "nothing" },
       defining_entities: ["Wider Thing"],
     },
   ],
@@ -164,6 +162,7 @@ const base = (scenario: Obj): Obj => ({
     entity("Core Thing", "Core feature"),
     entity("Wider Thing", "Wider feature"),
   ],
+  memory_side_effects: [],
   memory_vendors: [{ name: "Product A" }, { name: "Product B" }],
   vendor_verification: [
     { name: "Product A", exists: true, url: "https://example.com/a" },
@@ -728,7 +727,7 @@ expect(
 const resultJson = JSON.parse(readFileSync(resultFile, "utf8")) as Obj;
 expect(
   Object.keys(resultJson).join(",") ===
-    "runs,request,scenario,segment,products,features,entities,lists,neighboring_domains,obligations,boundary_decisions,completeness,variance",
+    "runs,request,scenario,segment,products,features,entities,lists,side_effects,neighboring_domains,obligations,boundary_decisions,completeness,variance",
   `the result has the fixed top-level structure: ${Object.keys(resultJson).join(",")}`,
 );
 // More than 20 values make an entity, also with only a name.
@@ -793,11 +792,11 @@ expect(
   "every feature needs an estimate.",
 );
 expect(
-  run("usage-entity", usageCase((u) => (u.things = [{ name: "Core Thing", used: 80, reason: "Fixture." }]))).stderr.includes("Only features have an estimate"),
+  run("usage-entity", usageCase((u) => (u.things = [{ name: "Core Thing", used: 80, reason: "Fixture." }]))).stderr.includes("Only features and side effects have an estimate"),
   "an entity has no estimate.",
 );
 expect(
-  run("usage-answers", usageCase((u) => (u.answers = []))).stderr.includes("Only features have an estimate"),
+  run("usage-answers", usageCase((u) => (u.answers = []))).stderr.includes("Only features and side effects have an estimate"),
   "an answer has no estimate: there are none.",
 );
 const inBoth = usageCase(() => {});
@@ -827,22 +826,52 @@ expect(
 const marked = usageCase(() => {});
 (marked.memory_features as Obj[])[0] = { ...(marked.memory_features as Obj[])[0], optional: false };
 expect(run("feature-marked", marked).stderr.includes('has no "optional" or "core" mark'), "nobody marks a feature core.");
-const needsCase = (alsoNeeds: unknown) => {
-  const data = usageCase(() => {});
-  (data.memory_features as Obj[])[0] = { ...(data.memory_features as Obj[])[0], also_needs: alsoNeeds };
+// Side effects: once for the domain, with entities of the model, an
+// estimate, and one check for every vendor.
+const reminder: Obj = { name: "Reminders", what: "Send a text message before the core thing is due.", entities: ["core things"] };
+const check = (vendor: string, included: string, name = "Reminders"): Obj => ({ side_effect: name, vendor, included, ...(included === "not_established" ? {} : { url: "https://example.com/x" }) });
+const effectCase = (change: (data: Obj) => void = () => {}) => {
+  const data = usageCase((u) => (u.side_effects = [{ name: "Reminders", used: 50, reason: "Fixture." }]));
+  data.memory_side_effects = [reminder];
+  data.side_effect_verification = [check("Product A", "yes"), check("Product B", "not_established")];
+  change(data);
   return data;
 };
-expect(run("needs-missing", needsCase(undefined)).stderr.includes('"also_needs" must have "kind"'), "every feature says what it needs besides people entering records.");
-expect(run("needs-kind", needsCase({ kind: "webhook", what: "x" })).stderr.includes('"also_needs" must have "kind"'), "the kind is one of four.");
-expect(run("needs-what", needsCase({ kind: "integration" })).stderr.includes('"what" must be a non-empty string'), "an integration says what has to happen.");
-expect(run("needs-nothing", needsCase({ kind: "nothing", what: "x" })).stderr.includes('it has no "what"'), "nothing has no sentence.");
-const needsFile = join(dir, "needs-result.json");
-run("needs-kept", needsCase({ kind: "requirement", what: "A player." }));
-spawnSync("bun", ["scripts/aggregate.ts", join(dir, "needs-kept.json"), "--result", needsFile], { encoding: "utf8" });
+const refuses = (name: string, change: (data: Obj) => void, text: string, message: string) => {
+  const r = run(name, effectCase(change));
+  expect(r.status !== 0 && r.stderr.includes(text), `${message} ${r.stderr}`);
+};
+const noList = effectCase((d) => delete d.memory_side_effects);
+expect(run("effects-no-list", noList).stderr.includes('Missing section "memory_side_effects"'), "a list of side effects is required, also an empty one.");
+refuses("effects-entity", (d) => (d.memory_side_effects = [{ ...reminder, entities: ["Nowhere"] }]), 'names "Nowhere", which the final model does not list', "a side effect works with entities of the model.");
+refuses("effects-no-entity", (d) => (d.memory_side_effects = [{ ...reminder, entities: [] }]), "at least one entity it works with", "a side effect works with an entity.");
+refuses("effects-what", (d) => (d.memory_side_effects = [{ ...reminder, what: "" }]), '"what" must be a non-empty string', "a side effect says what the system does.");
+refuses("effects-twice", (d) => (d.memory_side_effects = [reminder, reminder]), "is there twice", "a side effect is listed once.");
+refuses("effects-estimate", (d) => delete (d.usage as Obj).side_effects, 'Side effect "Reminders" has no estimate of use', "a side effect has an estimate.");
+refuses("effects-vendor", (d) => (d.side_effect_verification as Obj[]).pop(), "is not checked for Product B", "every vendor is checked.");
+refuses("effects-kind", (d) => ((d.side_effect_verification as Obj[])[1].included = "maybe"), '"included" must be one of', "the check has three answers.");
+refuses("effects-url", (d) => delete (d.side_effect_verification as Obj[])[0].url, '"url" must be a non-empty string', "a yes needs the page.");
+refuses("effects-double", (d) => (d.side_effect_verification as Obj[]).push(check("Product A", "no")), "two entries", "a vendor is checked once.");
+refuses("effects-unknown", (d) => (d.side_effect_verification as Obj[]).push(check("Product A", "no", "Else")), "no side effect of the final model", "a check names a side effect.");
+const late = { name: "Late sync", what: "Take new wider things from the other system every night.", entities: ["Wider Thing"], source: "vendor_page", reason: "Both products have it." };
+const lateCase = effectCase((d) => {
+  ((d.reconciliation as Obj).additions as Obj).side_effects = [late];
+  d.usage_added = { side_effects: [{ name: "Late sync", used: 70, reason: "Fixture." }] };
+  (d.side_effect_verification as Obj[]).push(check("Product A", "yes", "Late sync"), check("Product B", "yes", "Late sync"));
+});
+const effectsFile = join(dir, "effects-result.json");
+const effectsRun = run("effects-kept", lateCase);
+expect(effectsRun.status === 0, `side effects pass: ${effectsRun.stderr}`);
+spawnSync("bun", ["scripts/aggregate.ts", join(dir, "effects-kept.json"), "--result", effectsFile], { encoding: "utf8" });
+const effectsOut = JSON.parse(readFileSync(effectsFile, "utf8")) as Obj;
+const effects = effectsOut.side_effects as Obj[];
 expect(
-  (JSON.parse(readFileSync(needsFile, "utf8")).features as Obj[]).map((f) => (f.also_needs as Obj).kind).sort().join() === "nothing,requirement",
-  "the result keeps what each feature needs.",
+  effects.map((x) => `${x.name} ${x.used} ${x.provided} ${x.memory} ${(x.entities as string[]).join()}`).join("; ") === "Late sync 70 100 0 Wider Thing; Reminders 50 50 1 Core Thing",
+  `the result has every side effect with its rating, products and entities: ${JSON.stringify(effects)}`,
 );
+expect(!JSON.stringify(effectsOut.features).includes("Reminders") && (effectsOut.features as Obj[]).length === 2, "a side effect is no feature.");
+delete ((lateCase.reconciliation as Obj).additions as Obj & { side_effects: Obj[] }).side_effects[0].source;
+expect(run("effects-source", lateCase).stderr.includes('"source" must be one of'), "an added side effect says where it was found.");
 const usageAdded = usageCase((u) => (u.features = (u.features as Obj[]).slice(0, 1)));
 usageAdded.usage_added = { features: [{ name: "Wider feature", used: 60, reason: "Found late." }] };
 expect(run("usage-added", usageAdded).status === 0, "usage_added covers what usage does not.");

@@ -32,7 +32,7 @@ const kindList = (name: string, feature: string, more: Obj = {}) =>
 const neighbor = (name: string, handoff: string) => ({ name, job: `Do ${name}.`, boundary: `Ends at ${name}.`, handoff, runs: 1, memory: 1 });
 const domain = (parts: Obj): Obj => ({
   runs: 1, request: "One system for recruiting and payroll", scenario: "saas_domain", segment: { size: "100 to 1,000 employees", country: "United States" },
-  products: [], features: [], entities: [], lists: [], neighboring_domains: [], obligations: [], boundary_decisions: [],
+  products: [], features: [], entities: [], lists: [], side_effects: [], neighboring_domains: [], obligations: [], boundary_decisions: [],
   completeness: { complete: true, inputs_unclassified: [], vendor_objects_unclassified: [], flows_unclassified: [], closure_contradictions_unexplained: 0, packaging_unchecked: [] },
   variance: { memory_only: [], kind_contradicted: [], feature_contradicted: [], neighboring_domain_contradicted: [], products_dropped: [], closure_contradictions: [] },
   ...parts,
@@ -46,6 +46,7 @@ const recruiting = (): Obj => domain({
   ],
   entities: [thing("Applicant", ["Applications"]), department("Applications", "Recruiting"), thing("Thank-you Gift", ["Referral thanks"])],
   lists: [kindList("Document Kind", "Applications")],
+  side_effects: [{ name: "Applicant import", what: "Take applicants from the career site.", entities: ["Applicant"], used: 60, used_each: [60], provided: 50, runs: 1, memory: 1, products: [] }],
   neighboring_domains: [neighbor("Payroll", "The hired person."), neighbor("Accounting", "Agency invoices.")],
   obligations: [{ name: "Keep records", duty: "Keep them.", country: "United States", applies_to: "all", records: ["Applicant"], status: "confirmed", url: "https://example.com/law", effective: null, runs: 1 }],
   boundary_decisions: [
@@ -158,7 +159,7 @@ try {
   });
   // Different names for one thing, and the same feature in both.
   passes("same-under-two-names", (x) => { x.combine.links = []; x.combine.same = [{ what: "entity", name: "Person", in: { Recruiting: "Applicant", Payroll: "Employee" } }]; }, (o) =>
-    byName(o.entities, "Person").features.join() === "Applications,Pay runs" && byName(o.features, "Pay runs").defining_entities[0] === "Person" && o.obligations[0].records[0] === "Person");
+    byName(o.entities, "Person").features.join() === "Applications,Pay runs" && byName(o.features, "Pay runs").defining_entities[0] === "Person" && o.obligations[0].records[0] === "Person" && o.side_effects[0].entities[0] === "Person");
   passes("same-feature", (x) => {
     x.a.completeness.packaging_unchecked = ["Referral thanks"];
     x.combine.same = [{ what: "feature", name: "Extras", in: { Recruiting: "Referral thanks", Payroll: "Payslips" } }];

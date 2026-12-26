@@ -166,9 +166,10 @@ Path order:
    domain. Then the entities and lists
    inside each feature, fixed bands, and the shared-use
    and ownership check for every thing. Neighboring domains get
-   boundary and handoff, no entities. Then `usage`: of 100
+   boundary and handoff, no entities. Then the side effects of the
+   domain. Then `usage`: of 100
    organizations of the segment, how many would use each
-   feature.
+   feature and each side effect.
 2. Verify the vendors and the obligations with search.
 3. For each vendor, build its entities. One vendor at a time,
    isolated: that vendor's pages only.
@@ -182,9 +183,11 @@ Path order:
    an explicit classification. Additions found from inputs,
    vendor pages or flows go in `reconciliation` with source
    and reason; memory sections are never rewritten. Every
-   feature added gets its estimate of use in `usage_added`.
+   feature and side effect added gets its estimate of use in
+   `usage_added`.
 6. Verify the packaging claims with search, per feature and
-   neighboring domain in the final model, added ones included.
+   neighboring domain in the final model, added ones included,
+   and check every side effect with every vendor.
    Vendor research compares product boundaries and entities
    with the process. Evidence never moves a classification by
    itself. Known user process evidence settles a crossing.
@@ -458,47 +461,15 @@ expansion pass is still required, every modeled feature is
 narrow. Wider work stays in expansion groups.
 Each entry: `name`, `job` saying in plain words what work the
 feature does, `leave_out` saying what
-happens when it is left out whole, the leave-out test,
+happens when it is left out whole, the leave-out test, and
 `defining_entities`, the entities without which the feature
-does not exist, and `also_needs`, below. Every defining entity
+does not exist. Every defining entity
 must belong to that feature and sort as an entity. There is no core or
 optional mark: the feature's estimate in `usage` decides. A name with one entity and no own job is not a
 feature. Name features for the reader, in words users ask
 with. A feature is not an entity: it exists only through the
 entities and lists it holds, and the aggregate refuses a
 feature with no entities.
-
-`also_needs` answers one more question for every feature: what
-has to happen for it to work besides people entering records? It
-has `kind` and `what`, one short sentence:
-
-- `integration`: data comes from or goes to another system. "Keep
-  in sync with the device management tool."
-- `automation`: something repeats, or follows from a change in
-  another record. "When a work order is finished, create the
-  service record."
-- `requirement`: a tool or component the platform does not have,
-  and without it the feature does nothing. `what` starts with
-  that tool: "A SCORM player, which also returns the results."
-- `nothing`: people enter the records and that is all. `what` is
-  left out.
-
-Ask it feature by feature, the main work too: who or what fills
-each entity in daily work? Records people could enter by hand, but
-that such organizations normally get from another system, are an
-integration, not nothing. A feature that is useful with records
-entered by hand is never a requirement. When more than one is true,
-take the one the feature depends on most. Say what has to happen,
-not how or how often: whether it is a webhook, a schedule or an
-import, daily or monthly, depends on the user's tools. Name a time
-only when the work itself sets it, such as a legal deadline. A
-report, reminder or notification is none of them: the agent builds
-it from the records. It changes neither the entities nor the
-estimate of use.
-
-```json
-{ "kind": "integration", "what": "Keep in sync with the device management tool." }
-```
 
 **`neighboring_domains`** holds neighboring domains, separate
 from `memory_features`. Each entry: `name`, `job`, `boundary`
@@ -646,7 +617,27 @@ links to it, and never copies list values into this module.
 Shared identity, feature membership, defining entities, bands and
 the request decide which entities exist; nothing is left open.
 
-**`usage`**: after the features and entities, before
+**`memory_side_effects`**: after the entities, before `usage`.
+A side effect is what a system of this domain does with an entity
+beyond keeping its records. It exchanges data with another system,
+runs by itself on a schedule, or needs a tool the platform does not
+have. A library sends loan reminders to its text message service, or
+takes new books from a publisher's catalog. List them once for the
+domain, each with `name`, `what` in one sentence, and `entities`, the
+entities it works with. It is no feature: nobody chooses it, and it
+adds no entity.
+
+Never a side effect: a report, an alert, or what follows inside the
+system when someone saves a record, such as copying a template or
+asking the next approver.
+
+```json
+[{ "name": "Loan reminders by text message", "what": "Send the reader a text message before a loan is due.", "entities": ["Loan", "Reader"] }]
+```
+
+An empty list says that there is none.
+
+**`usage`**: after the features, entities and side effects, before
 `memory_vendors` and any search. One question for every feature: of
 100 organizations of the `segment`, how many would use this in
 this system? The segment is the one recorded above, whatever its
@@ -660,11 +651,17 @@ used by most.
 - `features`: every feature, the main work too, each with
   `name`, `used` and `reason`. No feature gets 100 because it
   is basic.
+- `side_effects`: every side effect gets the same estimate as a
+  feature, with the same three fields: of 100 organizations of the
+  `segment` that keep this entity, how many would use it?
 
 ```json
 {
   "features": [
     { "name": "Feature A", "used": 60, "reason": "Teams with several sites need it; one-site teams do not." }
+  ],
+  "side_effects": [
+    { "name": "Side effect A", "used": 30, "reason": "Most enter these few records by hand." }
   ]
 }
 ```
@@ -678,10 +675,9 @@ least one feature reaches 75: the domain's main work.
 
 The section cannot change once a search section exists, so
 `set-section.ts` checks it when it is written and names what is
-missing: an estimate, a feature with no entity, or one without its
-`also_needs`.
+missing: an estimate, or a feature with no entity.
 What search adds later gets the same estimate, by the
-same question, in `usage_added`, with the same part.
+same question, in `usage_added`, with the same parts.
 
 **`memory_vendors`** follows the scenario. For `saas_domain`,
 five to six leading products for the domain, for the
@@ -804,6 +800,10 @@ sections:
 - `additions.neighboring_domains`: same fields as
   `neighboring_domains`, plus `source` and `reason`, and still
   no entities modeled inside.
+- `additions.side_effects`: same fields as
+  `memory_side_effects`, plus `source` and `reason`, for what the
+  products include and memory missed (section 5), with its estimate
+  in `usage_added`. `entities` name entities of the final model.
 
 Additions merge into the final model. The aggregate reports
 origin, source and reason on added features, things and
@@ -953,6 +953,17 @@ conflicting process evidence, creates a boundary decision.
 Whether this user needs a feature
 not built for everyone is still the user's decision.
 
+For every side effect, record whether the product includes it out of
+the box. Write `side_effect_verification`, one entry for each side
+effect of the final model and each verified vendor: `side_effect`,
+`vendor`, `included` as `yes`, `no` or `not_established`, and `url`
+of the official page that shows it, except when not established. Out
+of the box means that the customer only turns it on or connects the
+other system: a general API or a general automation tool the customer
+builds it with is `no`. Add what the products include and memory
+missed to `additions.side_effects`, with the same estimate, and check
+it with every vendor too.
+
 ## 6. Aggregate and the result
 
 Run `bun scripts/aggregate.ts research.json --result result.json`,
@@ -965,9 +976,11 @@ claims and the variance, for whoever checks a run.
 
 The checks and the fixed rules:
 
-- Usage: every feature has one estimate, in
+- Usage: every feature and every side effect has one estimate, in
   `usage` or `usage_added`, an entity none, and at least one
   feature reaches 75.
+- Side effects: each names entities of the final model, and has one
+  check for every verified vendor.
 - Scenario, segment and obligations: a missing `scenario` or
   `segment` section is an error
   naming it; no obligations need `obligations_reason`; every
@@ -1007,7 +1020,7 @@ one run and for a merge of runs:
 
 - `runs`, `request`, `scenario`, `segment` (size and
   country), and `products`, each with `runs`.
-- `features`: each with `name`, `job`, `leave_out`, `also_needs`,
+- `features`: each with `name`, `job`, `leave_out`,
   `defining_entities`, `subset_scope`, `expansion_group`,
   `request_named`, `descriptions`, `used`, `used_each`,
   `provided`, `runs`, `memory`, `products`, and the names
@@ -1017,6 +1030,9 @@ one run and for a merge of runs:
   shared-reference fields, `request_named`, `provided`, `runs`,
   and `memory` and `products` each split into `entity` and
   `list`.
+- `side_effects`: each with `name`, `what`, `entities`, `used`,
+  `used_each`, `provided`, `runs`, `memory` and `products`, the
+  products that include it out of the box.
 - `neighboring_domains`: each with `job`, `boundary`,
   `handoff`, `runs` and `memory`.
 - `obligations`: each with `name`, `duty` (the current duty when
@@ -1038,7 +1054,8 @@ questions:
 - `used`: of 100 organizations of the segment, how many would use
   it, from `usage` and `usage_added`. Entities and lists have
   none: they are built with the features that need them. The
-  filter decides from it.
+  filter decides from it. Side effects are not built and no
+  question: the filter leaves them as they are.
 - `provided`: the percentage of the checked products that have it;
   null when none was checked. It is evidence that the thing exists, never a
   reason to build it.
@@ -1074,17 +1091,25 @@ anything the user reads. Check that a name is a term people
 actually use; an invented compound no vendor uses is a naming
 failure, however logical it reads.
 
-A name that obviously means something else in another common
-domain carries the domain's qualifier, in the words people use.
-A prefix added to clarify a name with multiple meanings is
-needed and must stay: "Property Listing" never becomes "Listing"
-again, in no later step, and in a merge it stays also when fewer
-runs have it.
-This is for obvious double meanings only: a domain prefix on
-every entity is a naming failure, and a shared reference entity
-such as Department is the same thing in every domain and is
-never qualified. A conflict that is not obvious is left to the
-build, which checks names against the instance.
+A name gets no word to set it apart from other domains: it is
+"Booking" in a hotel system also when accounting has bookings
+too. The build compares every name with what the user already has
+and settles a clash with the user, and a word added here can hide
+that the entity is already there. When people themselves use the
+longer term, such as "Purchase Order", that is the name. Only two
+entities of the same result that would be confused with each
+other need names that tell them apart, such as "Visit Plan", the
+plan for a single visit, and "Care Plan Visit", a visit a care
+plan asks for.
+
+A feature with only one entity and that entity use the same words
+for the same thing: "Property listings" and "Property Listing",
+never "Property adverts" or "Home listings". The words of the
+entity decide, because other features use the entity too. They
+differ only when the entity is a part or a single entry of what
+the feature names, such as "Time tracking" and "Time Entry", or
+when the feature only leaves out a word or writes out an
+abbreviation.
 
 ## 7. Review before filtering
 
@@ -1117,9 +1142,9 @@ build, which checks names against the instance.
   need: a link with facts of its own, a part with its own steps,
   a shared set or template. Each one is a feature, with its entity,
   or it is not in the model. No entity is there only sometimes.
-- Walk every feature for `also_needs`: with nobody but people
-  entering records, would its entities be filled and stay current
-  in daily work? If not, it is not `nothing`.
+- Read every side effect: when it is a report, an alert or
+  something that happens inside the system when a record is saved,
+  it is none.
 - Plain words in anything a user will hear. Jargon that stops a
   reader gets replaced with what actually happens.
 - No em dashes in generated or published output; colon, comma,
