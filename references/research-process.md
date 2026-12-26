@@ -285,6 +285,18 @@ States. The segment decides which products lead
 (`process.obligations`). The filter judges what it uses
 (`references/filter.md`).
 
+The country also decides the words and the way of working, from
+the first section to the last. For the United States that is
+American English and how the work is done there, by default and
+unless the request or intake names another country or language. It
+holds for every name, job, note and list value. A product from
+another country is evidence for the work, never for the words: a
+British product's "site induction" is a "safety orientation" in an
+American model, and its "snagging list" a "punch list". A practice,
+role, document or tax that exists only in another country, such as
+VAT in an American model, is not in the model at all. Only
+`vendor_entities` keeps a product's own words, as evidence.
+
 **`inputs`** next: every name that entered the process, each
 with `name` and `source` as a plain string, such as `request`
 or `user_named_product`. The same name from two sources is two
@@ -1027,6 +1039,8 @@ build, which checks names against the instance.
 
 ## 7. Review before filtering
 
+- Every name, job and note uses the words and practices of the
+  segment's country, American English for the United States.
 - Closure is zero unclassified, or the draft is not ready.
   Read the scenario first: primary, evidence, vendor role, subset
   answer or `no_domain` answer or assumption. Then read the

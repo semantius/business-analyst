@@ -186,6 +186,8 @@ result, with the features each entity is built with.
 
 ## 4. Review before asking
 
+- Every name and note uses the words and practices of the segment's
+  country, American English for the United States.
 - The same thing appears once: no two features with one job, no
   two entities that are one thing.
 - Nothing most organizations of the segment use is missing from
