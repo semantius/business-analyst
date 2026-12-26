@@ -31,16 +31,17 @@ build and offer from it.
     several; core has no limit.
   - `common`: from 45 to 74, about half or more, the eight highest. Built by default.
   - `also_available`: the next eight highest, whatever their score.
-    Built only when chosen. In a merge, a feature only one run found
-    is not among them.
+    Built only when chosen.
   - `cut`: the rest. Never offered.
+
+  In a merge, a feature only one run found is neither `common` nor
+  `also_available`, however high that run rated it.
 
   In a result combined from several domains each feature has a
   `domain`, and each domain has these two lists of its own.
 
   When the eighth and the ninth of a list have the same score, a merge
-  has let its scorers compare the features with that score directly, and
-  `tie_order` in the result says which are used more: the first of
+  puts those more runs found first, in `tie_order`: the first of
   them fill the list. Where it has none, or puts two in the same place,
   they are equal and always get the same level: the list ends before
   the first of them. Only when fewer than four would be left are all of

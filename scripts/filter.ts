@@ -217,8 +217,8 @@ for (const f of ranked)
     const at = (level: string) => ranked.filter((x) => levels.get(x.name) === level && domainOf(x) === domainOf(f)).map((x) => `${x.name} ${x.share}`).join(", ") || "none";
     err(
       `filter features: "${f.name}" with a score of ${f.share} is ${levels.get(f.name)}. Core: ${CORE_SHARE} or more (${at("core")}). ` +
-        `Common: the highest from ${COMMON_SHARE}, up to ${MAX_LIST} (${at("common")}). Also available: the next highest, up to ${MAX_LIST} more, without those only one of several runs found ` +
-        `(${at("also_available")}). The rest is cut. A tie at the end of a list is decided by "tie_order" when the result has it; without it the same score gets the same status, and the border moves.`,
+        `Common: the highest from ${COMMON_SHARE}, up to ${MAX_LIST} (${at("common")}). Also available: the next highest, up to ${MAX_LIST} more ` +
+        `(${at("also_available")}). Neither has a feature only one of several runs found. The rest is cut. A tie at the end of a list is decided by "tie_order" when the result has it; without it the same score gets the same status, and the border moves.`,
     );
   }
 const keptKeys = new Set(kept.map((f) => key(f.name)));

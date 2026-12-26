@@ -1,19 +1,18 @@
 // The level of every feature by its score (references/filter.md): core,
 // common, also available or cut. scripts/filter.ts checks the filter's
-// decisions with it; a merge of several runs finds the ties with it that
-// its scorers still have to break.
+// decisions with it, and a merge of several runs finds the ties with it.
 
 export const CORE_SHARE = 75; // or more: built for everyone, without a limit
-// About half, as scorers score in steps of 10: can be common.
+// About half, as ratings are in steps of 10: can be common.
 export const COMMON_SHARE = 45;
 // Two lists are offered beside the core: the common features, and those
 // also available. Each ends after at most MAX_LIST.
 export const MAX_LIST = 8;
 export const MIN_LIST = 4;
 
-// share: the rounded score. order: where scorers who compared the
-// features with this score put it, the most used first; without it,
-// features with the same score are equal. runs: how many runs found it.
+// share: the rounded score. order: in a merge, the place among features
+// with this score, those more runs found first; without it, or with the
+// same place, they are equal. runs: how many runs found it.
 export type Scored = { name: string; share: number; order?: number | null; runs?: number };
 export type Level = "core" | "common" | "also_available" | "cut";
 
@@ -32,15 +31,16 @@ const listEnd = (features: Scored[]): number => {
   return tie.indexOf(true) >= MIN_LIST ? tie.indexOf(true) : tie.lastIndexOf(true) + 1;
 };
 
-// In a merge of several runs, what only one run found is not offered in
-// the second list.
+// In a merge of several runs, what only one run found is in neither list,
+// however high that run rated it.
 const lists = (features: Scored[], runs: number, end: (list: Scored[]) => number) => {
   const all = sorted(features);
   const core = all.filter((f) => f.share >= CORE_SHARE);
   const rest = all.slice(core.length);
-  const common = rest.filter((f) => f.share >= COMMON_SHARE);
+  const offered = rest.filter((f) => runs < 2 || (f.runs ?? 1) >= 2);
+  const common = offered.filter((f) => f.share >= COMMON_SHARE);
   const commonEnd = end(common);
-  const others = rest.slice(commonEnd).filter((f) => runs < 2 || (f.runs ?? 1) >= 2);
+  const others = offered.slice(commonEnd);
   return { core, common, commonEnd, others, othersEnd: end(others) };
 };
 
@@ -53,8 +53,8 @@ export const levelsOf = (features: Scored[], runs: number): Map<string, Level> =
   return levels;
 };
 
-// The groups of equal features the end of a list falls into: who
-// compares them decides which of them are still in.
+// The groups of equal features the end of a list falls into: their order
+// decides which of them are still in.
 export const tiesOf = (features: Scored[], runs: number): string[][] => {
   const { common, others } = lists(features, runs, (list) => Math.min(list.length, MAX_LIST));
   const groups = new Map<number, string[]>();

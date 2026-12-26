@@ -133,7 +133,7 @@ try {
   levels("next-tie-at-eight", [70, 44, 43, 42, 41, 40, 38, 36, 30, 30, 20], 1, 8);
   levels("next-tie-at-four", [70, 44, 43, 42, 30, 30, 30, 30, 30, 30, 20], 1, 10);
   levels("both-full", [74, 72, 70, 68, 66, 64, 62, 60, 58, 56, 44, 43, 42, 41, 40, 38, 36], 8, 16);
-  // Scorers who compared the features of a tie decide it; those they
+  // The order of a merge decides a tie; those it
   // put in the same place stay equal.
   const tied = (orders: (number | null)[], statuses: string): Change => (f, r) => {
     const gone = ["Plans", "Surveys", "Twins"];
@@ -159,7 +159,7 @@ try {
   expect(ties(Array(20).fill(60)).split("+").length === 20, "one tie over both ends is compared once.");
   expect(tiesOf(scored([90, 44, 43, 42, 41, 40, 38, 36, 30, 30]).map((x, i) => ({ ...x, order: i })), 5).length === 0, "a tie that is decided is none.");
 
-  // In a merge, what only one run found can be common but is not in
+  // In a merge, what only one run found is neither common nor in
   // the second list, and takes no place there.
   const once = (used: number, status: string, runs = 1, of = 5): Change => (f, r) => {
     r.runs = of;
@@ -170,7 +170,10 @@ try {
   };
   passes("found-once-cut", once(40, "cut"));
   fails("found-once-offered", '"Twins" with a score of 40 is cut', once(40, "also_available"));
-  passes("found-once-common", once(60, "common"));
+  fails("found-once-common", '"Twins" with a score of 60 is cut', once(60, "common"));
+  passes("found-once-cut-high", once(60, "cut"));
+  passes("found-twice-common", once(60, "common", 2));
+  passes("one-run-common", once(60, "common", 1, 1));
   passes("found-twice-offered", once(40, "also_available", 2));
   passes("one-run-offers-all", once(40, "also_available", 1, 1));
 

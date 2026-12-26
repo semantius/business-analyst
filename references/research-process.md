@@ -431,8 +431,17 @@ writing entities:
   from the records that are there, once someone really needs it.
   What people enter for their work is data and stays, also when a
   report or an alert uses it later: a clinic's visits are data, a
-  weekly overview of them is a report. The rating or short note
-  such a report starts from is a field on the record it is about.
+  weekly overview of them is a report.
+  What people state about the same record again and again, each
+  time for a date, is data too, and a thing of its own when the
+  earlier ones are still read next to the latest: the weekly status
+  of a project, with its rating and what is in the way. It is no
+  report, because nothing else holds what it says. The audit log
+  does not replace it: the log keeps who changed which field and
+  when, not a statement made for a date, also when nothing
+  changed. Where only the latest value counts, such as a phone
+  number, it is a field, and the audit log keeps the old ones. A
+  remark with no facts of its own is a note.
 - **Neighboring domain**: separate ownership, process, or
   system of record, or the user wants it split, with a clear
   handoff from this domain. Its own lifecycle, users, vendors
@@ -1034,8 +1043,11 @@ questions:
   null when none was checked. It is evidence that the thing exists, never a
   reason to build it.
 
-In a merge both are the mean over the runs that have the item,
-and `used_each` lists each run's estimate. `descriptions` holds
+In a merge `used` is the middle of two averages: `with_zeros`, over
+all runs, a run without the feature counting 0, and `without_zeros`,
+over the runs that found it. 60, 0, 0, 0, 0 is 12 and 60, so 36.
+`used_each` lists every run's estimate. `provided` is the mean over the runs that have the
+item. `descriptions` holds
 every run's `job` for a feature, with the name that run used, so
 one run's wording never stands for all.
 
@@ -1064,6 +1076,10 @@ failure, however logical it reads.
 
 A name that obviously means something else in another common
 domain carries the domain's qualifier, in the words people use.
+A prefix added to clarify a name with multiple meanings is
+needed and must stay: "Property Listing" never becomes "Listing"
+again, in no later step, and in a merge it stays also when fewer
+runs have it.
 This is for obvious double meanings only: a domain prefix on
 every entity is a naming failure, and a shared reference entity
 such as Department is the same thing in every domain and is
