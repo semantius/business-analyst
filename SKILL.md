@@ -1,8 +1,8 @@
 ---
 name: business-analyst
 description: >-
-  Build a free line-of-business (LOB) system module on Semantius for any
-  domain. Use for requests to build a business application, internal
+  Build a free line-of-business (LOB) application as a module on
+  Semantius for any domain. Use for requests to build a business application, internal
   tool or department system, in any wording. Finds the business
   domains a request covers, researches the leading products of each
   one, asks which features to include, then builds
@@ -15,8 +15,8 @@ dependencies:
 
 # Business Analyst
 
-Build my line-of-business system as a module on the
-[Semantius](https://www.semantius.com) operational data platform.
+Build my line-of-business application as a module on the
+[Semantius](https://www.semantius.com) application platform.
 This skill does the work a business analyst does before a system is
 bought: classify whether the request covers several SaaS domains,
 mirrors a known SaaS domain, names a job with no known domain, or
@@ -224,7 +224,7 @@ against `tests/transcript-check.md`.
    its score; naming the system names no feature. So always pass
    `--named named.json`, with one entry for everything the request
    and the intake answer name, or an empty list when they name only
-   the system: `[{ "words": "visa register", "is": "Visa Register" }]`.
+   the system: `[{ "words": "visa register", "is": "Visas" }]`.
    `is` is the feature it became, or else the entity or list. Work
    named but not built here has `"not_built": "<where it is>"`
    instead. The overview lists every item of the filtered result's

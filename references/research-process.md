@@ -512,7 +512,8 @@ fields, names of states, and whether old values are kept,
 `use-semantius` decides those.
 
 Each entry: `name`, `feature`, fixed bands, and the shared-use
-and ownership check. `feature` names the feature
+and ownership check. `name` is plural for an entity and singular
+for a list (section 6, the naming rules). `feature` names the feature
 whose work the thing serves first, and `also_in_features`, a
 list, names every other feature that needs it. All of them must
 be listed in `memory_features`.
@@ -632,7 +633,7 @@ system when someone saves a record, such as copying a template or
 asking the next approver.
 
 ```json
-[{ "name": "Loan reminders by text message", "what": "Send the reader a text message before a loan is due.", "entities": ["Loan", "Reader"] }]
+[{ "name": "Loan reminders by text message", "what": "Send the reader a text message before a loan is due.", "entities": ["Loans", "Readers"] }]
 ```
 
 An empty list says that there is none.
@@ -1091,23 +1092,32 @@ anything the user reads. Check that a name is a term people
 actually use; an invented compound no vendor uses is a naming
 failure, however logical it reads.
 
+An entity has a plural name, as in Semantius, where every table and
+every navigation entry is plural: "Candidates", "Job Postings",
+"Scorecard Criteria", never "Candidate". A word without a plural
+stays as it is, such as "Equipment". A list has a singular name,
+because it becomes a field that holds one value: "Rejection
+Reason". The result says which of the two each thing is. When a
+name has the other form, correct it in the section and run the
+script again.
+
 A name gets no word to set it apart from other domains: it is
-"Booking" in a hotel system also when accounting has bookings
+"Bookings" in a hotel system also when accounting has bookings
 too. The build compares every name with what the user already has
 and settles a clash with the user, and a word added here can hide
 that the entity is already there. When people themselves use the
-longer term, such as "Purchase Order", that is the name. Only two
+longer term, such as "Purchase Orders", that is the name. Only two
 entities of the same result that would be confused with each
-other need names that tell them apart, such as "Visit Plan", the
-plan for a single visit, and "Care Plan Visit", a visit a care
+other need names that tell them apart, such as "Visit Plans", the
+plans for a single visit, and "Care Plan Visits", the visits a care
 plan asks for.
 
 A feature with only one entity and that entity use the same words
-for the same thing: "Property listings" and "Property Listing",
+for the same thing: "Property listings" and "Property Listings",
 never "Property adverts" or "Home listings". The words of the
 entity decide, because other features use the entity too. They
 differ only when the entity is a part or a single entry of what
-the feature names, such as "Time tracking" and "Time Entry", or
+the feature names, such as "Time tracking" and "Time Entries", or
 when the feature only leaves out a word or writes out an
 abbreviation.
 

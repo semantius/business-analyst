@@ -1,12 +1,12 @@
 # Business Analyst
 
-Free line-of-business (LOB) system skill: give it to Meta Muse, Grok Bot or Claude Code and your agent classifies the request, researches the right product evidence, asks you which features to include, and builds your system for you.
+Free skill for building line-of-business (LOB) applications: give it to Meta Muse, Grok Bot or Claude Code and your agent classifies the request, researches the right product evidence, asks you which features to include, and builds your application for you.
 
-Need a system for your department? Your agent does the business analyst work first. It finds the business domains your request covers: one, several, only a part of one, or none. Then it checks the leading products of each domain from their official pages, asks you about work no known domain covers, combines the results into one system, separates what most organizations use from what only some do, and asks you which of those features to include. Then it builds the system as a module on [Semantius](https://www.semantius.com), the agent-first operational data platform (free tier, or self-host it and keep your data). No per-seat license, no vendor lock-in: the records, rules and permissions are yours.
+Need a system for your department? Your agent does the business analyst work first. It finds the business domains your request covers: one, several, only a part of one, or none. Then it checks the leading products of each domain from their official pages, asks you about work no known domain covers, combines the results into one application, separates what most organizations use from what only some do, and asks you which of those features to include. Then it builds the application as a module on [Semantius](https://www.semantius.com), the agent-first application platform (free tier, or self-host it and keep your data). No per-seat license, no vendor lock-in: the records, rules and permissions are yours.
 
 ## What you get
 
-A working module modeled on your process and the right product evidence, not on a guessed shape. A narrow request such as track applicants gets a plain explanation of the wider ATS scope, while only the narrow job is modeled until you choose wider scope. Features not every organization uses are yours to choose; if a module like this already exists on your instance, it extends it instead of rebuilding. The full research table with sources is yours to check before anything is built.
+A working business application, built as a module in Semantius and modeled on your process and the right product evidence, not on a guessed shape. A narrow request such as track applicants gets a plain explanation of the wider ATS scope, while only the narrow job is modeled until you choose wider scope. Features not every organization uses are yours to choose; if a module like this already exists on your instance, it extends it instead of rebuilding. The full research table with sources is yours to check before anything is built.
 
 ## Install
 
