@@ -1012,9 +1012,11 @@ The checks and the fixed rules:
   classified with zero unclassified; no unexplained closure
   contradiction. A result that is not complete is not ready to
   filter.
-- Questions only a live user answers: the subset scope question,
-  the bundled intake question and the boundary decisions, in the
-  report, each with its process default.
+- Questions only a live user answers: the subset scope question and
+  the bundled intake question, in the report, each with its process
+  default. Boundary decisions are in the report and the result with
+  their process default too, as a record for whoever checks the run:
+  the default counts, and no user is asked.
 
 The result, `result.json`, has one fixed structure, the same for
 one run and for a merge of runs:

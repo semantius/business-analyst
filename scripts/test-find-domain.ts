@@ -54,6 +54,8 @@ try {
   expect(["HR (The HR, 50%)", "core: Employee records, Time off", "on request: Shift swaps, Shifts", "products: Product A, Product B", "not in it: Payroll, Accounting"].every((x) => lines.includes(x)), `the domain is described: ${lines}`);
   expect(!/Time Off Requests|Keep every|tax law/.test(lines), "entities, jobs and notes stay in the file.");
   expect(found.domains.HR.features.core.length === 2 && found.domains.HR.title === "The HR", "the file has the research.");
+  expect(lines.includes("- module: The HR (`hr`)"), "the name and slug of the module are given.");
+  expect(add(empty(), "x", answer("WORK-MGMT")).includes("- module: The WORK-MGMT (`the-work-mgmt`)"), "an internal id is no slug.");
   const again = add(found, "benefits and crm", answer("HR", "CRM"));
   expect(again.includes("HR: as above") && again.includes("CRM: The CRM") && found.asked.length === 2, "a known domain is not described twice.");
   // Nothing found, a match the finder calls none, or research in a shape
@@ -120,7 +122,7 @@ try {
   writeFileSync(at("both.json"), JSON.stringify(both));
   writeFileSync(at("filtered2.json"), JSON.stringify(filteredAgain));
   const two = script("overview.ts", [at("both.json"), at("filtered2.json")]).stdout;
-  expect(["People, core:", "Shifts, core:", "Employees to Shifts: An employee works a shift.", "- Accounting\n- Payroll: Hours worked.", '"salaries": not built, Payroll', "limits:\n- It was rated", "- Time off boundary: Time off, a feature of this module by default"].every((x) => two.includes(x)) && !two.includes("- Accounting, Shift swap"), `overview of two domains: ${two}`);
+  expect(["People, core:", "Shifts, core:", "Employees to Shifts: An employee works a shift.", "- Accounting\n- Payroll: Hours worked.", '"salaries": not built, Payroll', "limits:\n- It was rated"].every((x) => two.includes(x)) && !/boundary/i.test(two) && !two.includes("- Accounting, Shift swap"), `overview of two domains: ${two}`);
   // A file that cannot be read is named, and a bare file name is enough.
   writeFileSync(at("broken.json"), '{"asked":');
   const broken = script("find-domain.ts", ["--extract", "HR", at("broken.json"), at("x.json")]);

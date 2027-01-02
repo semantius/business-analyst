@@ -6,9 +6,10 @@
 //
 // The features by level, each with its job, entities and lists as they are
 // built, what is on request in existing research, what the request names,
-// the boundary decisions, shared entities, links, other domains, automations,
+// shared entities, links, other domains, automations,
 // notes, limits and products. What a run researched besides, such as
-// completeness, variance and the sources, stays in its own files.
+// completeness, variance, boundary decisions and the sources, stays in its
+// own files: nobody is asked about a boundary decision.
 
 import { readFileSync } from "node:fs";
 import { subjectOf } from "./find-domain.ts";
@@ -61,7 +62,6 @@ for (const domain of domains)
 const onRequest = inOrder.filter((f) => f.status === "cut" && features.get(key(f.name))?.level).map((f) => f.name);
 if (onRequest.length) lines.push("", `on request (${onRequest.length}): ${onRequest.join(", ")}`);
 block("named by the request", (filtered.named ?? []).map((n: Obj) => `"${n.words}": ${n.is ? `built, ${n.is}` : `not built, ${n.not_built}`}`));
-block("boundary decisions, to ask", (result.boundary_decisions ?? []).map((d: Obj) => `${d.topic}: ${d.candidate}, ${d.classification === "feature" ? "a feature of this module" : "a neighboring domain"} by default`));
 block("leads to another domain", (result.links ?? []).map((l: Obj) => `${l.from} to ${l.to}: ${l.how}`));
 const isBuilt = (name: string) => built.some((t) => key(t.name) === key(name));
 const shared = result.entities.filter((e: Obj) => e.shared_reference && isBuilt(e.name)).map((e: Obj) => e.name);

@@ -5,14 +5,14 @@ judged. That is better than one run made now, and it takes seconds
 instead of minutes. Use it for every domain it fits, and research the
 rest. A wrong domain is worse than a few minutes of research.
 
-Do sections 1 to 3 before the intake message. They send nothing to
-the user.
+Do sections 1 to 3 before you write any part of the intake message.
+They send nothing to the user.
 
 ## 1. Expect first
 
 Write down the domains you expect for the request before you ask for
-any. Unless the request names one system, find them with
-`references/jobs.md`, section 1. Your list decides which domains there
+any. When the request names one system, that is the list. Otherwise
+find them with `references/jobs.md`, section 1. Your list decides which domains there
 are. An answer seen first is easily believed.
 
 When the request names a country other than the United States, skip the

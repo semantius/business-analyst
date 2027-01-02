@@ -167,14 +167,17 @@ result, with the features each entity is built with.
   chosen. Background is not a note.
 - Decisions: the guided subset scope question first when
   unresolved, then the bundled intake question when present,
-  then boundary decisions, then the features not built for everyone
+  then the features not built for everyone
   as two lists, the common ones and those also available: which of
   them go into the Semantius module, added ones the same as memory
-  ones. There is no other question.
+  ones. There is no other question. The result's
+  `boundary_decisions` are none: each keeps the classification it
+  has, and nobody is asked. A feature stays in the module, and an
+  optional one is accepted or declined in its list.
   Neighboring domains are named in the overview with their
   handoffs and count no question. If the request named
   neighboring work with separate process evidence and no
-  boundary decision or bundled intake question, scope
+  bundled intake question, scope
   expands to a separate domain model
   for it. Completeness gaps are named in the
   draft limits. Numbered questions, lettered answers a, b, c,

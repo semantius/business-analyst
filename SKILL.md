@@ -4,8 +4,9 @@ description: >-
   Build a free line-of-business (LOB) application as a module on
   Semantius for any domain. Use for requests to build a business application, internal
   tool or department system, in any wording. Finds the business
-  domains a request covers, researches the leading products of each
-  one, asks which features to include, then builds
+  domains a request covers, starts from existing research or
+  researches the leading products of each one, asks which features to
+  include, then builds
   the agent-first system of record: entities, relationships, roles,
   permissions, rules and business logic, from a data model driven by
   metadata.
@@ -49,6 +50,15 @@ wait for the reply. This overrides the use-semantius question
 format, which prefers `AskUserQuestion` when it is available. Any
 other question tool or picker your agent has is fine to use.
 
+Never ask for a yes or no, or any other single word, when a message
+holds more than one question: nobody knows which one it answers. When
+several things are to be settled at once, do not ask them. Suggest an
+answer for each, one line each, and close with: Reply "go" to do it this
+way, or tell me what to change. This holds for the whole run, also for
+questions that come from use-semantius. Only the intake can hold two
+questions, and then its last line names the answer "go" gives to each:
+Reply "go" for just this job, with one team for all of it.
+
 Write to the user in plain work words. Internal process terms
 never appear in a message to the user: no settled, no scope
 answer, no unmodeled expansion scope, no scenario names, no
@@ -74,9 +84,10 @@ against `tests/transcript-check.md`.
    this skill via `npx skills` when available (so this run uses
    the latest versions), then verifies install provenance,
    Semantius CLI and Bun. The verdicts are for you:
-   - "ok" or "warn": tell the user only "Environment checked." and
-     go on to step 2 in the same message. No versions, no per-item
-     results, no warnings, no update commands, unless the user asks.
+   - "ok" or "warn": send nothing yet and go on to step 2.
+     "Environment checked." is the first line of the intake message.
+     No versions, no per-item results, no warnings, no update
+     commands, unless the user asks.
    - "stop": name only what is missing, all of it in one message,
      and offer to install it. Install on yes, rerun the check; only
      stop if the user declines. Exception: a use-semantius "stop"
@@ -86,15 +97,21 @@ against `tests/transcript-check.md`.
    changed either. Read a file in `references/` only when a step sends
    you to it. CLI currency per use-semantius docs; outdated
    means warn, never stop; no network, skip silently.
-2. **Intake.** One message that settles what the module must
+2. **Intake.** Look up first, then write. Do not write any part of
+   the intake message before `scripts/find-domain.ts` has printed its
+   answer (`references/existing-research.md`, sections 1 to 3). What the
+   message says a module is based on comes from that answer, never
+   from memory. Only a request that names another country has no
+   lookup.
+   Then one message that settles what the module must
    do, the process facts that change boundaries, its name and
    slug, and which products to model it on. Ask only what the
    request leaves open. Do not turn intake into a long
    interview, and do not re-ask process facts the request
    already states. When intake holds more than one question,
-   label each question on its own line, Scope, Products, Ownership,
-   or Details for any other, so the user can answer by label. Never
-   run two questions together unlabeled:
+   label each question on its own line, Scope, Ownership, or Details
+   for any other, so the user can answer by label. One question has no
+   label:
    - **Scenario first.** Unless the request names one system and
      nothing beyond it, first find its domains with
      `references/jobs.md`. Classify one primary scenario for each
@@ -121,20 +138,22 @@ against `tests/transcript-check.md`.
      as help desk, and so does the main process from its start to its
      end. With several domains ask the scope question once, for the
      whole job, and not when the request names the systems.
-   - **Existing research.** Before the message, follow
-     `references/existing-research.md`, sections 1 to 3, also when the
-     request names one system: it says for each domain whether its
-     existing research is used or the domain is researched.
+   - **Existing research.** The lookup decides for each domain, also
+     when the request names one system, whether its existing research
+     is used or the domain is researched.
    - **What it must do.** A request that says what to track or
      manage has answered this:
-     restate it in one line and do not ask for it again. Ask "What
-     do you need it to do, in your words?" only when the request
-     names just a system ("build me a <system>").
+     restate it in one line and do not ask for it again. When the
+     request names just a system ("build me a <system>"), do not ask
+     the user to describe it: they cannot know what is there anyway.
+     Ask only for what is special about their work, and do not list
+     features: they have their own questions in step 8. What the user
+     answers counts as named by the request; "go", "no" and the like
+     name nothing.
    - **Name and slug.** Propose both from the domain (spelled-out
      name, slug its short form), or take the name the request
-     gives. For a whole domain with existing research the name is the
-     title the lookup printed, and the slug its usual acronym, or else
-     the name with hyphens, so an existing module is found. A narrow
+     gives. For a whole domain with existing research take both from the
+     line `module` the lookup printed, so an existing module is found. A narrow
      job is named after the job. Step 3 needs them to check before research starts. A
      reply that does not change them confirms them.
    - **Size and country.** Take the organization's size and
@@ -159,75 +178,81 @@ against `tests/transcript-check.md`.
      Same team around the same records stays inside the domain
      even when SaaS sells it separately. Plain message only,
      never `AskUserQuestion`.
-   - **Products.** For a domain with existing research do not ask:
-     say in the first line which leading products the module is based
-     on. For a domain that is researched, ask whether to model it on
-     a product the user knows, with two or three examples, unless the
-     request names one or no known domain covers the work.
-     Products named for a researched domain join its research set in
-     step 4 with their scenario role. No product named means this skill picks leading
+   - **Products.** Never a question of its own. With existing research
+     the first line says which leading products the module is based on.
+     For a domain that is researched, the message names two or three
+     leading products that will be looked at, and the user can name
+     another one; one the request names is among them. Products named
+     for a researched domain join its research set in step 4 with their
+     scenario role. No product named means this skill picks leading
      products for a SaaS domain, or wider-domain products for a
-     subset.
+     subset. With no known domain the message names no product.
+
+   Every message has at most one thing to think about, unless the
+   request leaves more open, and its last line says what "go" does.
+   "Go" starts the research or leads to the optional features, never to
+   the build, so do not say that it starts the build. "No", "yes" and
+   "ok" count as "go" when that is what the user means. When the request
+   names only the system, leave out "to <what it must do>": never say
+   that a hotel system is for running a hotel.
 
    Shape, with the blank lines, for a system with existing research
-   when the request names only the system:
+   when the request names only the system. The names come from the lines
+   the lookup printed: three `products`, and as the example of something
+   special one feature `on request` that everybody understands at once:
 
    ```
    I'll build a **<Module Name>** module (`<module-slug>`), based on
    leading products such as <Product A>, <Product B> and <Product C>.
 
-   What do you need it to do, in your words?
+   Is there anything special it has to do for you, such as <feature on
+   request>?
 
-   Reply with what you need, or "go" to start. You can also change
-   the name, or add anything that's missing.
+   Reply "go" and we go on to the optional features, or tell me what's
+   special. You can also change the name.
+   ```
+
+   Shape for a domain that is researched:
+
+   ```
+   I'll build a **<Module Name>** module (`<module-slug>`) to <what it
+   must do, in the user's words>. First I'll look at how leading
+   products such as <Product A>, <Product B> and <Product C> do it,
+   which takes a few minutes.
+
+   Is there a product you'd like it modeled on, or anything special it
+   has to do?
+
+   Reply "go" and I'll start the research, or tell me. You can also
+   change the name.
    ```
 
    When some domains have existing research and others are researched,
-   the first line says what the existing part is based on ("The
-   recruiting part is based on ..."), and the Products question is
-   about the other part only.
+   the first lines say both: "The recruiting part is based on leading
+   products such as ... For the payroll part I'll first look at how
+   leading products such as ... do it, which takes a few minutes."
 
-   Shape for a domain that is researched, when only the products are
-   open. When the request names only the system, the question what it
-   must do comes first, labeled Details, and the other one Products:
-
-   ```
-   I'll build a **<Module Name>** module (`<module-slug>`) to <what it
-   must do, in the user's words>.
-
-   Should it be modeled on a product you know, such as <Product A>,
-   <Product B> or <Product C>? If not, I'll pick the leading ones.
-
-   Reply with product names, or "go" to start. You can also change
-   the name, or add anything that's missing.
-   ```
-
-   Shape, when scope and products are both open. With existing
-   research the Products paragraph and the words about products in the
-   last one are left out, and the first line says what the module is
-   based on:
+   Shape when the scope is open. The first line names the products in
+   one of the two ways above:
 
    ```
    I'll build a **<Module Name>** module (`<module-slug>`) to <what it
-   must do, in the user's words>.
+   must do, in the user's words>, based on leading products such as
+   <Product A>, <Product B> and <Product C>.
 
-   Scope: by "<the request's words>" you might mean just this job:
-   <the narrow job in plain work terms>, replacing a spreadsheet
-   or Airtable list. Or you might mean a whole <system name>: also
-   <the wider work in plain work terms>. Should we build just this
-   job, the whole system, or only parts of it?
+   By "<the request's words>" you might mean just this job: <the narrow
+   job in plain work terms>, replacing a spreadsheet or Airtable list.
+   Or you might mean a whole <system name>: also <the wider work in
+   plain work terms>. Should we build just this job, the whole system,
+   or only parts of it?
 
-   Products: should it be modeled on a product you know, such as
-   <Product A>, <Product B> or <Product C>? If not, I'll pick the
-   leading ones.
-
-   Reply with scope and product names, or "go" for just this job
-   with leading products. You can also change the name, or add
-   anything that's missing.
+   Reply "go" for just this job, or tell me what you want. You can also
+   change the name.
    ```
 
-   When nothing is open, drop the question and close with: Reply
-   "go" to start, or change the name, or add anything that's missing.
+   When nothing is open, leave the question out and close with: Reply
+   "go" and we go on to the optional features (or: and I'll start the
+   research), or tell me what's missing. You can also change the name.
    The outcome the user names is the goal every later step serves; a
    model that does not serve it is wrong however standard it looks.
 3. **Module check, before research.** Research takes minutes; do
@@ -291,25 +316,26 @@ against `tests/transcript-check.md`.
    Then send one message with the model the
    filtered result holds, as section 3 of `references/filter.md`
    drafts it: scenario and vendor role in one line, the process
-   domain and lifecycles in one line, each feature with its
-   entities and lists (core features first), the
+   domain and lifecycles in one line, each feature with its name in
+   bold, its entities and lists (core features first), the
    neighboring domains one line each, and the completeness result
-   in one line. Name additions, boundary decisions, the bundled
+   in one line. Name additions, the bundled
    intake question, the subset scope question, and the
    completeness and variance lines the way that section names them,
    one line each when there are any, in plain words. Then products
    with their scenario role. List the
-   model notes under "Fixed", one
+   model notes under "Design details", one
    short line each with its reason. Name what the research could
    not verify plainly, as limits, not as flaws. Offer the full
    table with sources in one line for anyone who wants to check
    the research; do not force it on users who only want to choose.
    When nothing was researched, the message is shorter: one line that
    the model comes from research already done on these products, by
-   name; the features with their entities and lists; what the user
+   name; the features, each name in bold, with their entities and
+   lists; what the user
    named, built or not built; the other domains in one line, names
-   only; the notes under "Fixed", where the law in brackets is the
-   reason; and the limits when there are any. No scenario,
+   only; the notes under "Design details", where the law in brackets
+   is the reason; and the limits when there are any. No scenario,
    completeness, variance or table: there is nothing to show for them.
    For a whole system add one line with up to five features on request
    and the number of the others: "On request I can also add <Feature
@@ -318,7 +344,7 @@ against `tests/transcript-check.md`.
    One the user then asks for goes into `named.json`, and the filter
    runs again. For a narrow job say in one line instead what of the
    whole system is not built.
-   A user who wants to decide a fixed note or a limit
+   A user who wants to decide a design detail or a limit
    gets it as a decision.
 7. **Module-exists check.** Tell the user "Checking your instance
    for an existing module…". Then, from this skill's directory,
@@ -333,9 +359,11 @@ against `tests/transcript-check.md`.
 8. **Decisions.** The decisions are the filtered result's
    decisions, in the order and with the meaning
    `references/filter.md` gives them, unchanged: the scope
-   question, the bundled intake question and the boundary
-   decisions when there are any, each in its own message, then the
-   optional features in two short lists. Nothing else is asked.
+   question and the bundled intake question when there are any, each
+   in its own message, then the optional features in two short lists.
+   Nothing else is asked. Never ask whether a feature belongs in this
+   module or in a separate system: it stays in the module, and an
+   optional one is accepted or declined in its list, once.
    Every entity is in a feature, so choosing the features decides
    which entities are built.
    The researched entities decide the scope;
@@ -356,7 +384,7 @@ against `tests/transcript-check.md`.
    Ask one decision per message, in order, then wait for the answer
    before the next; each message carries its own context, because
    what was shown earlier is lost by the time the question is read.
-   No reply takes the recommended answer. A scope or boundary
+   No reply takes the recommended answer. A scope
    decision has this shape: the topic, a hint when one helps, the
    options with the recommended one first, and the question last.
    Nothing in it shows a share, what other organizations do, the
@@ -386,7 +414,7 @@ against `tests/transcript-check.md`.
    advice to include them all, then the ones also available. A list
    with nothing in it is not asked. Each feature names its job and
    the entities it holds, so the user chooses a capability with
-   its entities, never a label. The core features are built for
+   its entities, never a label. Its name is always bold. The core features are built for
    everyone and are not listed. Work the request names is never an
    optional feature: named work is inside the module. The reply
    options are all, none, or a selection. Match the grammar to the
@@ -397,9 +425,9 @@ against `tests/transcript-check.md`.
 
    We recommend including all of these. Do you want them all?
 
-   - <Feature A>: <its job>. Holds <Entity X> and <Entity Y>.
+   - **<Feature A>:** <its job>. Holds <Entity X> and <Entity Y>.
 
-   - <Feature B>: <its job>. Holds <Entity Z>.
+   - **<Feature B>:** <its job>. Holds <Entity Z>.
 
    Reply "all", "none", or the ones you want.
    ```
@@ -411,7 +439,7 @@ against `tests/transcript-check.md`.
 
    Do you want any of these too?
 
-   - <Feature C>: <its job>. Holds <Entity W>.
+   - **<Feature C>:** <its job>. Holds <Entity W>.
 
    Reply "none", "all", or the ones you want.
    ```
@@ -423,9 +451,35 @@ against `tests/transcript-check.md`.
    entity's bands and the products line, as the filtered result
    holds them. Entities of a
    feature the user did not choose are not built.
-   Confirm that list with the user as yes, or add, drop or
-   rename. Never ask all-entities versus core-entities; that
-   re-decides scope the answers already settled.
+   First settle what exists on the instance already. The name check of
+   use-semantius finds it, and its table says what to recommend. Instead
+   of one question for each match, send all of them in one message, also
+   when there is only one: what you suggest, and why in a few words. For
+   an existing one say that the module links to it and that its users can
+   view it and not edit it. For a new one say what the existing one is
+   instead:
+
+   ```
+   **Already in your system**
+
+   Some of what <Module Name> needs is there already, or looks similar.
+   I suggest:
+
+   - **<Entity X>:** use the existing one from <Other Module>. <Module
+     Name> links to it, and its users can view it but not edit it.
+
+   - **<Entity Y>:** create it new. <Similar Entity> in <Other Module>
+     is for <what its records are>.
+
+   Reply "go" to do it this way, or tell me what to change.
+   ```
+
+   "Go" is the user's answer to every line, as if each had been asked.
+   Rename an existing entity only when the user asks for it. Nothing is
+   sent when nothing matches.
+   Then confirm the list with the user: Reply "go" to build it, or tell
+   me what to add, drop or rename. Never ask all-entities versus
+   core-entities; that re-decides scope the answers already settled.
    The list is the only recap. Do not repeat the decision answers,
    neither after the last one ("Locked in: ...") nor above the
    list, and never say which of them were or were not the

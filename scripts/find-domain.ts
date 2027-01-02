@@ -7,8 +7,8 @@
 //
 // The first form asks the domain finder through the semantius CLI, adds the
 // answer to <found.json>, and prints what is needed to judge it: the domains
-// found, each with the names of its features by level, its products and its
-// related domains. The research itself stays in the file. Ask as often as
+// found, each with the name and slug for a module of the whole domain, the
+// names of its features by level, its products and its related domains. The research itself stays in the file. Ask as often as
 // needed with the same file. When nothing is found, or the finder cannot be
 // reached, it says so and exits 0: then the domain is researched.
 //
@@ -57,6 +57,10 @@ const unique = (names: string[]) => [...new Map(names.map((n) => [key(n), n])).v
 const usable = (r: Research | undefined): r is Research =>
   Array.isArray(r?.features?.core) && r.features.core.length > 0 && LEVEL.every(([level]) => Array.isArray(r.features[level]));
 
+// The slug is the acronym people use, which is an id of 2 to 6 capital
+// letters. An id such as WORK-MGMT is internal: then it is the whole name.
+const slugOf = (id: string, title: string) => (/^[A-Z]{2,6}$/.test(id) ? id.toLowerCase() : title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""));
+
 // Adds an answer to what was found and returns the lines to print. A domain
 // an earlier answer had is not described again.
 export const add = (found: Found, words: string, answer: Answer): string[] => {
@@ -71,7 +75,7 @@ export const add = (found: Found, words: string, answer: Answer): string[] => {
     }
     const r = answer.domains[domainId];
     found.domains[domainId] = { title: domainTitle, ...r };
-    lines.push("", `${domainId}: ${domainTitle}`);
+    lines.push("", `${domainId}: ${domainTitle}`, `- module: ${domainTitle} (\`${slugOf(domainId, domainTitle)}\`)`);
     for (const [level, , label] of LEVEL) lines.push(`- ${label}: ${r.features[level].map((f) => f.name).join(", ") || "none"}`);
     lines.push(`- products: ${(r.products ?? []).join(", ") || "none"}`);
     lines.push(`- other domains, not in it: ${(r.relatedDomains ?? []).map((d) => d.name).join(", ") || "none"}`);
