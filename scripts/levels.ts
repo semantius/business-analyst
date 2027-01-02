@@ -16,6 +16,13 @@ export const MIN_LIST = 4;
 export type Scored = { name: string; share: number; order?: number | null; runs?: number };
 export type Level = "core" | "common" | "also_available" | "cut";
 
+// A feature from existing research (references/existing-research.md) has
+// its level and no score. Beside features with a score it ranks at the
+// top of its level, so at the same level the existing research wins.
+const TOP: Record<Level, number> = { core: 100, common: CORE_SHARE - 0.5, also_available: COMMON_SHARE - 0.5, cut: 0 };
+export const LEVELS = Object.keys(TOP) as Level[];
+export const weightOf = (f: { used?: number | null; level?: Level }): number => (f.level ? TOP[f.level] : (f.used ?? 0));
+
 const equal = (a: Scored, b: Scored): boolean =>
   a.share === b.share && (a.order == null || b.order == null || a.order === b.order);
 const sorted = (features: Scored[]): Scored[] =>

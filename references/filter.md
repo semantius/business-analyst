@@ -17,6 +17,11 @@ build and offer from it.
   of the segment how many use a feature. Entities have none. The
   filter decides from them. It does not estimate again and cannot
   overrule one: a score that looks wrong goes into the limits.
+- A feature with a `level` is from existing research
+  (`references/existing-research.md`): five runs scored it and a judge
+  reviewed it. It is decided, so it is not in `filter.json`, and its
+  entities are changed only for the same thing in another domain. Its
+  `cut` is "on request". Everything below is for features with a score.
 - Read every run's words: a feature's `descriptions` hold what
   each run said it does. Judge by what most runs say, never by one
   run's wording.
@@ -106,7 +111,7 @@ build and offer from it.
 
 The filter writes its decisions as `filter.json`:
 
-- `features`: each feature of the result with `name`, `status` as
+- `features`: each feature of the result that has a score, with `name`, `status` as
   `core`, `common`, `also_available`, `cut` or `merged`, and
   `reason`. A merged feature names the kept feature it joins in
   `merged_into`; its entities and lists join it.
@@ -118,7 +123,8 @@ The filter writes its decisions as `filter.json`:
   without it, with `held_by` when a field on another entity holds
   it). What is not here is built with the features of the result.
 - The scores stay in the result: no decision gives a share.
-- `notes`: the model notes, each with `text` and `reason`.
+- `notes`: the model notes, each with `text` and `reason`. Those of
+  existing research are in the result and are taken over by the script.
 - `limits`: what the review could not judge.
 
 Then run `bun scripts/filter.ts result.json filter.json

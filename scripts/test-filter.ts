@@ -322,6 +322,28 @@ try {
   fails("named-neither", 'needs either "is"', () => {}, [{ words: "visa register" }]);
   fails("named-unknown", '"Visa Register" is not a feature, entity or list of the result', () => {}, is("Visa Register"));
 
+  // Existing research has levels instead of scores. They are final, except
+  // of what the request names, and its notes are model notes.
+  const given = (levels: Obj): Change => (f, r) => {
+    for (const x of r.features) if (levels[x.name]) Object.assign(x, { used: null, level: levels[x.name] });
+    f.features = f.features.filter((x: Obj) => !levels[x.name]);
+  };
+  const all = { Records: "core", Reviews: "common", Plans: "also_available", Surveys: "cut", Twins: "cut" };
+  passes("given-levels", given(all), (o) => ["core", "common", "also_available", "cut", "cut"].every((x, i) => o.features[i].status === x) && !o.entities.includes("Twin"));
+  passes("given-notes", (f, r) => { given(all)(f, r); r.notes = ["Record has a date."]; }, (o) => o.notes.length === 2 && o.notes[0].text === "Record has a date.");
+  passes("given-named", given(all), (o) => statusOf(o, "Twins") === "core" && statusOf(o, "Surveys") === "cut", is("Twins"));
+  passes("given-named-entity", (f, r) => { given(all)(f, r); byName(r.entities, "Twin").features = ["Twins", "Plans"]; }, (o) => statusOf(o, "Plans") === "core" && statusOf(o, "Twins") === "cut", is("Twin"));
+  passes("given-named-entity-first", (f, r) => { given(all)(f, r); byName(r.entities, "Twin").features = ["Surveys", "Twins"]; }, (o) => statusOf(o, "Surveys") === "core" && statusOf(o, "Twins") === "cut", is("Twin"));
+  fails("given-decided-again", '"Records" is from existing research and decided already', (f, r) => { const d = f.features[0]; given(all)(f, r); f.features.push(d); });
+  fails("given-unknown-level", 'has the level "onRequest"', (f, r) => given({ ...all, Twins: "onRequest" })(f, r));
+  fails("given-no-core", "What the request names is core", given({ ...all, Records: "common" }));
+  passes("given-no-core-named", given({ ...all, Records: "common" }), (o) => statusOf(o, "Plans") === "core", is("Plans"));
+  // Beside features with a score, which keep their own lists.
+  const mixed = given({ Records: "core", Plans: "common" });
+  passes("given-and-scored", mixed, (o) => byName(o.features, "Plans").share === null && byName(o.features, "Reviews").share === 80);
+  passes("given-takes-merge", (f, r) => { mixed(f, r); Object.assign(byName(f.features, "Twins"), { status: "merged", merged_into: "Plans" }); }, (o) => featuresOf(o, "Twin") === "Plans");
+  fails("given-core-takes-no-optional", 'does not join "Records" (core)', (f, r) => { mixed(f, r); Object.assign(byName(f.features, "Twins"), { status: "merged", merged_into: "Records" }); });
+
   // There are no questions: every entity is in a feature.
   fails("questions-in-filter", 'leave "questions" out', (f) => (f.questions = []));
   fails("questions-in-result", "run the research again", (_, r) => (r.questions = []));

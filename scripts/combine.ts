@@ -20,9 +20,13 @@
 // name of two domains is joined or kept apart without a word, except
 // a shared reference entity both have marked as one. "runs" stays 1:
 // the domains are parts of one model, not several runs of the same.
+//
+// A result can also be existing research (references/existing-research.md):
+// its features have a "level" instead of a score, and keep it.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { weightOf } from "./levels.ts";
 
 type Obj = Record<string, any>;
 type What = "feature" | "entity";
@@ -64,7 +68,9 @@ const stop = () => {
   process.exit(1);
 };
 
-// The runs: complete, with verified products, for one segment.
+// The runs: complete, with verified products, for one segment. Existing
+// research is used for an organization of any size, so only its country
+// has to fit.
 const combine = read(combinePath);
 type Run = { domain: string; result: Obj };
 const entries = list(combine.runs, "runs").map((raw, i) => ({ domain: text(raw, "domain", `runs[${i}]`), path: text(raw, "path", `runs[${i}]`) }));
@@ -72,10 +78,17 @@ if (entries.length < 2) err("runs must name two domains or more; the result of o
 stop();
 const runs: Run[] = entries.map((r) => ({ domain: r.domain, result: read(resolve(dirname(combinePath), r.path)) }));
 const segmentOf = (r: Run) => `${low(r.result.segment?.size)}, ${low(r.result.segment?.country)}`;
+const isExisting = (r: Run) => typeof r.result.existing_research === "string";
+// The run whose segment counts: the first one researched for this job.
+const lead = runs.find((r) => !isExisting(r)) ?? runs[0];
+const fits = (r: Run) => low(r.result.segment?.country) === low(lead.result.segment?.country) && (isExisting(r) || low(r.result.segment?.size) === low(lead.result.segment?.size));
 for (const r of runs) {
   if (r.result.completeness?.complete !== true) err(`"${r.domain}": the run is incomplete. Finish its research first.`);
-  if (!r.result.products?.length) err(`"${r.domain}": the run has no verified vendor. A part no domain covers goes into the main domain's run.`);
-  if (segmentOf(r) !== segmentOf(runs[0])) err(`"${r.domain}": the run is for another segment (${segmentOf(r)}) than "${runs[0].domain}" (${segmentOf(runs[0])}).`);
+  // A part no domain covers has a run of its own when the main domain's
+  // result is existing research.
+  if (!r.result.products?.length && !(r.result.scenario === "no_domain" && runs.some(isExisting)))
+    err(`"${r.domain}": the run has no verified vendor. A part no domain covers goes into the main domain's run.`);
+  if (!fits(r)) err(`"${r.domain}": the run is for another segment (${segmentOf(r)}) than "${lead.domain}" (${segmentOf(lead)}).`);
 }
 stop();
 
@@ -147,9 +160,10 @@ const nameIn = (run: Run, what: What, name: string): string => {
 const unique = (names: string[]) => [...new Map(names.map((n) => [key(n), n])).values()];
 const uniqueByName = (items: Obj[]): Obj[] => items.filter((x, i) => items.findIndex((y) => key(y.name) === key(x.name)) === i);
 const larger = (order: string[], values: string[]) => order[Math.max(...values.map((v) => order.indexOf(v)))] ?? null;
-// The share of the checked products of its domains that have it.
+// The share of the checked products of its domains that have it. Existing
+// research does not say which product has what.
 const provided = (parts: Part[], products: Obj[]) =>
-  Math.round((products.length / uniqueByName(parts.flatMap((p) => p.run.result.products)).length) * 100);
+  parts.some((p) => isExisting(p.run)) ? null : Math.round((products.length / uniqueByName(parts.flatMap((p) => p.run.result.products)).length) * 100);
 
 // Entities and lists. Of the same one the larger band wins and the
 // fields are united, so it is a list only when it is one everywhere.
@@ -187,10 +201,14 @@ const isList = (name: string) => lists.some((x) => key(x.name) === key(name));
 
 // Features. The same one keeps the higher estimate of use, with the
 // domain that has it, and brings what each domain needs in it. The
-// filter gives each domain its own lists.
+// filter gives each domain its own lists. Of existing research and a new
+// run the higher level counts, at the same level the existing research.
+// Existing research lists the most used first ("tie_order").
+const order = (x: Obj) => (x.level ? x.tie_order : Infinity);
+const byUse = (a: Obj, b: Obj) => weightOf(b) - weightOf(a) || (order(a) === order(b) ? 0 : order(a) - order(b));
 const features = [...featureGroups.values()]
   .map(({ name, parts }): Obj => {
-    const { item: best, run } = [...parts].sort((a, b) => b.item.used - a.item.used)[0];
+    const { item: best, run } = [...parts].sort((a, b) => byUse(a.item, b.item))[0];
     const items = parts.map((p) => p.item);
     const inside = (field: string) => unique(parts.flatMap((p) => p.item[field].map((x: string) => nameIn(p.run, "entity", x))));
     const holds = unique([...inside("entities"), ...inside("lists")]);
@@ -198,6 +216,7 @@ const features = [...featureGroups.values()]
     return {
       ...best,
       name,
+      job: best.job ?? items.find((x) => x.job)?.job ?? null,
       domain: run.domain,
       defining_entities: inside("defining_entities"),
       request_named: items.some((x) => x.request_named),
@@ -209,7 +228,7 @@ const features = [...featureGroups.values()]
       lists: holds.filter(isList),
     };
   })
-  .sort((a, b) => b.used - a.used || byName(a, b));
+  .sort((a, b) => byUse(a, b) || byName(a, b));
 
 // The request already answered where a domain with its own run belongs:
 // it is no neighbor and no question. Another neighbor that several
@@ -221,7 +240,7 @@ for (const d of runs.flatMap((r) => r.result.neighboring_domains as Obj[])) {
   const known = neighbors.get(key(d.name));
   if (!known) neighbors.set(key(d.name), { ...d });
   else {
-    for (const field of ["boundary", "handoff"]) if (!known[field].includes(d[field])) known[field] += ` ${d[field]}`;
+    for (const field of ["boundary", "handoff"]) if (!known[field].includes(d[field])) known[field] = `${known[field]} ${d[field]}`.trim();
     known.memory = Math.max(known.memory, d.memory);
   }
 }
@@ -240,11 +259,12 @@ const asFeature = (run: Run, name: string) => nameIn(run, "feature", name);
 const asThing = (run: Run, name: string) => nameIn(run, "entity", name);
 const productsOf = new Map(things.map((t) => [key(t.item.name), t.item.products]));
 const first = runs[0].result;
+const notes = [...new Set(runs.flatMap((r) => (r.result.notes ?? []) as string[]))];
 const result = {
   runs: 1,
   request: first.request,
   scenario: first.scenario,
-  segment: first.segment,
+  segment: lead.result.segment,
   products: uniqueByName(runs.flatMap((r) => r.result.products)),
   features,
   entities,
@@ -276,6 +296,7 @@ const result = {
     products_dropped: variance("products_dropped"),
     closure_contradictions: variance("closure_contradictions"),
   },
+  ...(notes.length ? { notes } : {}),
   ...(links.length ? { links } : {}),
 };
 writeFileSync(outPath, JSON.stringify(result, null, 2) + "\n");

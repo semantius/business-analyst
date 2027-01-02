@@ -23,6 +23,8 @@ The run fails when any assistant message before the overview:
 
 - describes a product, a product's entities or fields, or any
   research finding,
+- states an assumed size or country that the user did not name, or
+  offers to change it (in any message of the run, also the overview),
 - announces a step starting, or says what the agent will do
   next ("I'll verify...", "Starting the... check now"),
 - reports module check or research progress beyond the one

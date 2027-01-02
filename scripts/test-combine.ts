@@ -173,6 +173,32 @@ try {
   fails("unknown-name", '"Payroll" has no entity "Missing"', same({ Payroll: "Missing" }));
   fails("unknown-kind", '"what" must be feature or entity', same({ Payroll: "Employee" }, "thing"));
 
+  // Existing research has levels and no scores, and is for an organization
+  // of any size. The segment is that of the run made for this job.
+  const existing = (x: Obj, levels: string[]) => {
+    x.existing_research = "r1";
+    x.segment.size = "about 100 to 1,000 employees";
+    x.notes = ["Applicant records the source."];
+    x.features.forEach((f: Obj, i: number) => Object.assign(f, { level: levels[i], tie_order: i + 1, used: null, used_each: [], provided: null, products: [], descriptions: [], job: null }));
+  };
+  const one: Change = (x) => { existing(x.a, ["core", "also_available"]); x.b.segment.size = "20 employees"; };
+  passes("existing-and-run", one, (o) =>
+    names(o.features) === "Applications,Pay runs,Referral thanks,Payslips" && o.segment.size === "20 employees" && o.notes.length === 1 && byName(o.features, "Pay runs").used === 90);
+  fails("existing-other-country", "the run is for another segment", (x) => { one(x); x.b.segment.country = "Germany"; });
+  passes("existing-both", (x) => { existing(x.a, ["core", "cut"]); existing(x.b, ["common", "core"]); }, (o) =>
+    names(o.features) === "Applications,Payslips,Pay runs,Referral thanks" && o.notes.length === 1);
+  const sameFeature = (used: number): Change => (x) => {
+    one(x);
+    x.b.features[1].used = used;
+    x.combine.same = [{ what: "feature", name: "Extras", in: { Recruiting: "Referral thanks", Payroll: "Payslips" } }];
+  };
+  passes("existing-wins-at-same-level", sameFeature(40), (o) => byName(o.features, "Extras").level === "also_available" && byName(o.features, "Extras").job === "Do Payslips." && byName(o.features, "Extras").provided === null);
+  passes("higher-level-wins", sameFeature(60), (o) => byName(o.features, "Extras").used === 60 && !("level" in byName(o.features, "Extras")));
+  // A part no domain covers has its own run beside existing research only.
+  const part: Change = (x) => { x.b.products = []; x.b.scenario = "no_domain"; };
+  passes("part-beside-existing", (x) => { one(x); part(x); }, (o) => names(o.products) === "Product A,Product B");
+  fails("part-beside-a-run", "the run has no verified vendor", part);
+
   // The filter takes the combined result as it takes one run: the
   // features that are also available stay on offer, the one no product
   // has among them.
