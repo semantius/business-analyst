@@ -25,7 +25,7 @@ Install the business-analyst skill from github.com/semantius/business-analyst
 
 You need a Semantius instance, in the cloud or self-hosted. The skill also uses the use-semantius skill, the Semantius CLI and [Bun](https://bun.sh). Your agent checks for them first and offers to install what is missing.
 
-![](https://um2.us/p/2AtMQ4Ago)
+![](https://um2.us/p/2AtMQ4Ago?utm=semantius/business-analyst)
 
 ## Then instruct your agent
 
@@ -44,6 +44,12 @@ and its drivers. Build my Fleet Management module with Semantius.
 4. **It builds the application.** You confirm the list of entities first. If your Semantius instance already has a module like this, your agent extends it instead of building a second one.
 
 When your agent researches a domain itself, you can check the full results with their sources before anything is built.
+
+## Use it with people, software and agents
+
+- **People** use the Semantius app, a web app with forms and grids generated from your data model. It is included in Semantius Cloud and in self-hosted Semantius.
+- **Other software** uses the REST API, which is compatible with [PostgREST](https://postgrest.org).
+- **AI agents** use the [Semantius CLI](https://github.com/semantius/semantius-cli) and skills.
 
 ## Cloud or self-hosted
 
