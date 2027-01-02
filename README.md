@@ -25,15 +25,38 @@ Install the business-analyst skill from github.com/semantius/business-analyst
 
 You need a Semantius instance, in the cloud or self-hosted. The skill also uses the use-semantius skill, the Semantius CLI and [Bun](https://bun.sh). Your agent checks for them first and offers to install what is missing.
 
-![](https://um2.us/p/2AtMQ4Ago?utm=semantius/business-analyst)
+![](https://um2.us/p/2AtMQ4Ago)
 
 ## Then instruct your agent
 
-Say what you need the application to do, and name similar products if you know any:
+Say what you need the application to do, and name similar products if you know any. You can ask for a lot or a little:
+
+**A whole domain**
 
 ```
 We need a system to track every vehicle in our fleet, its maintenance
 and its drivers. Build my Fleet Management module with Semantius.
+```
+
+**A point solution**, one focused product
+
+```
+Build a visitor management module with Semantius, similar to Envoy
+Visitors, to sign in the guests at our front desk.
+```
+
+**A narrow job**, often a spreadsheet today
+
+```
+I want to know which laptop is assigned to which employee. Build it
+with Semantius.
+```
+
+**A job to be done**, even if no software category exists for it
+
+```
+We are retiring a product and need to shut it down properly: notify
+customers, end contracts, archive the data. Build it with Semantius.
 ```
 
 ## How it works
