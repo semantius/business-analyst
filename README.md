@@ -1,12 +1,19 @@
 # Business Analyst
 
-Free skill for building line-of-business (LOB) applications: give it to Meta Muse, Grok Bot or Claude Code and your agent classifies the request, researches the right product evidence, asks you which features to include, and builds your application for you.
+Build a complete line-of-business (LOB) application for any domain, from A like Applicant Tracking (ATS) to Z like Zero-Based Budgeting (ZBB).
 
-Need a system for your department? Your agent does the business analyst work first. It finds the business domains your request covers: one, several, only a part of one, or none. Many domains are already researched in depth, so your agent starts from that research in seconds. For the others, and for work the existing research does not cover, it checks the leading products from their official pages. It asks you about work no known domain covers, combines the results into one application, separates what most organizations use from what only some do, and asks you which of those features to include. Then it builds the application as a module on [Semantius](https://www.semantius.com), the agent-first application platform (free tier, or self-host it and keep your data). No per-seat license, no vendor lock-in: the records, rules and permissions are yours.
+Business Analyst is a free skill for Meta Muse, Grok Bot, Claude Code and other AI agents. Tell your agent what your team needs to track or manage. It works out what the application should include, asks which optional features you want, and builds it on [Semantius](https://www.semantius.com), the agent-first application platform. It works with Semantius Cloud and with self-hosted Semantius.
 
 ## What you get
 
-A working business application, built as a module in Semantius and modeled on your process and the right product evidence, not on a guessed shape. A narrow request such as track applicants gets a plain explanation of the wider ATS scope, while only the narrow job is modeled until you choose wider scope. Features not every organization uses are yours to choose; if a module like this already exists on your instance, it extends it instead of rebuilding. When your agent researches a domain itself, the full research table with sources is yours to check before anything is built.
+A working application, built as a module in Semantius:
+
+- **Entities and fields:** the records you keep and the details of each one
+- **Relationships:** how those records belong together
+- **Roles and permissions:** who can see and change what
+- **Business logic rules:** the checks and conditions your process depends on
+
+For example, an applicant tracking system covers job postings, interviews, scorecards and offers. Background checks and employee referrals are optional features you can add.
 
 ## Install
 
@@ -16,16 +23,34 @@ Instruct your agent to install the skill. Give this to your always-on agent (lik
 Install the business-analyst skill from github.com/semantius/business-analyst
 ```
 
+You need a Semantius instance, in the cloud or self-hosted. The skill also uses the use-semantius skill, the Semantius CLI and [Bun](https://bun.sh). Your agent checks for them first and offers to install what is missing.
+
+![](https://um2.us/p/2AtMQ4Ago)
+
 ## Then instruct your agent
 
-After installation, instruct your agent to build the module. Say what you need it to do, and name similar products if you know any:
+Say what you need the application to do, and name similar products if you know any:
 
 ```
 We need a system to track every vehicle in our fleet, its maintenance
 and its drivers. Build my Fleet Management module with Semantius.
 ```
 
-Your agent asks what you need, uses existing research or researches the right evidence for the scenario, shows you the entities, asks which features to include, then builds it. New research takes minutes, existing research seconds. You need a Semantius instance; the free tier is enough to start.
+## How it works
+
+1. **It understands the request.** You may need one narrow job, a whole system, or several systems in one. If you ask for something narrow, such as tracking applicants, your agent explains what a whole system would add and builds only the narrow job unless you want more.
+2. **It looks at leading products.** Many domains are already researched, so your agent starts from that research in seconds. It researches the others from official product pages, which takes a few minutes. If part of your work fits no known domain, it asks you what has to be recorded.
+3. **You choose the features.** It separates what most organizations use from what only some do, and asks which optional features to include.
+4. **It builds the application.** You confirm the list of entities first. If your Semantius instance already has a module like this, your agent extends it instead of building a second one.
+
+When your agent researches a domain itself, you can check the full results with their sources before anything is built.
+
+## Cloud or self-hosted
+
+- **Semantius Cloud:** start on the [free tier](https://www.semantius.com/pricing), with no server to run.
+- **Self-hosted:** run Semantius [on your own server](https://www.semantius.com/docs/self-hosted) and keep your data there.
+
+No per-seat license and no vendor lock-in: self-hosted Semantius is free and open source, and the records, rules and permissions are yours.
 
 ## License
 

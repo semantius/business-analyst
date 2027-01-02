@@ -454,27 +454,37 @@ against `tests/transcript-check.md`.
    First settle what exists on the instance already. The name check of
    use-semantius finds it, and its table says what to recommend. Instead
    of one question for each match, send all of them in one message, also
-   when there is only one: what you suggest, and why in a few words. For
-   an existing one say that the module links to it and that its users can
-   view it and not edit it. For a new one say what the existing one is
+   when there is only one: reuse or create new, and why in a few words.
+   For an existing one say that the module's users can view it and not
+   edit it. When it may be the wrong one, because its module looks like
+   sample data or its people may be the Semantius users, say why and name
+   the other possibilities. For a new one say what the existing one is
    instead:
 
    ```
-   **Already in your system**
+   **Reuse or create new?**
 
-   Some of what <Module Name> needs is there already, or looks similar.
-   I suggest:
+   <Module Name> needs these entities, and your system already has the
+   same or similar ones. I suggest:
 
-   - **<Entity X>:** use the existing one from <Other Module>. <Module
-     Name> links to it, and its users can view it but not edit it.
+   - **<Entity X>:** reuse the existing one from <Other Module>. <Module
+     Name> users can view it but not edit it.
 
-   - **<Entity Y>:** create it new. <Similar Entity> in <Other Module>
-     is for <what its records are>.
+   - **<Entity Y>:** reuse the existing one from <Other Module>. <Module
+     Name> users can view it but not edit it. It may be the wrong one:
+     <why>. You could also <the other possibilities>.
+
+   - **<Entity Z>:** create new, as <Name in Full>. The existing
+     <Entity Z> in <Other Module> are <what its records are>.
 
    Reply "go" to do it this way, or tell me what to change.
    ```
 
-   "Go" is the user's answer to every line, as if each had been asked.
+   "Go" to this message is the user's answer to every line, as if each
+   had been asked. Nothing else decides about reuse. After a reply about
+   something else, send the message again with the lines still open, and
+   take no "go" to another message as the answer to it. Until the user
+   has answered, no other message shows the entity as reused.
    Rename an existing entity only when the user asks for it. Nothing is
    sent when nothing matches.
    Then confirm the list with the user: Reply "go" to build it, or tell
